@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٤٤',date:'٢٨-١١-٢٠٢٦',created:'السبت ٢٨ نوفمبر ٢٠٢٦ – ٤:٥٠ م'};
+const VERSION={n:'١٤٥',date:'٢٨-١١-٢٠٢٦',created:'السبت ٢٨ نوفمبر ٢٠٢٦ – ٥:٢٥ م'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1215,6 +1215,23 @@ document.addEventListener('keydown',e=>{
   if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',inline:'nearest',behavior:window.Android?'auto':'smooth'})}
 });
 
+// 🎮 اختبار الريموت: سجل حي على الشاشة لكل زرار بيوصل وكل تغيير تركيز — يصوّرها ويبعتهالنا
+let KEYLOG=null;
+const keyDesc=el=>{if(!el)return'null';const c=el.className&&String(el.className).split?String(el.className).split(' ')[0]:'';return el.id?'#'+el.id:(c?'.'+c:String(el.tagName||'?'))};
+function keyLogPush(s){if(!KEYLOG)return;KEYLOG.push(s);if(KEYLOG.length>60)KEYLOG.shift();
+  const el=$('#klogf');if(el)el.innerHTML='<b style="color:#ff5">KEY TEST v'+VERSION.n+' — صوّر الشاشة 📸 وابعتها</b><br>'+KEYLOG.slice(-12).map(esc).join('<br>')}
+function keyTestStart(){closeModal();KEYLOG=[];
+  let el=$('#klogf');if(!el){el=document.createElement('div');el.id='klogf';el.style.cssText='position:fixed;left:8px;top:8px;z-index:99999;background:#000d;color:#7f7;font:13px/1.7 monospace;direction:ltr;text-align:left;padding:8px 10px;border-radius:8px;max-width:64vw;pointer-events:none';document.body.appendChild(el)}
+  el.style.display='block';
+  keyLogPush('START — دوس أزرار الريموت وشوفها هنا. Back يقفل الاختبار');
+  toast('🎮 اختبار الريموت شغال — دوس الأزرار وصوّر الشاشة')}
+document.addEventListener('keydown',e=>{if(!KEYLOG)return;
+  keyLogPush('dn '+e.key+' code='+e.keyCode+' on '+keyDesc(e.target));
+  if(e.key==='Escape'||e.key==='GoBack'||e.key==='BrowserBack'){KEYLOG=null;const el=$('#klogf');el&&el.remove()}},true);
+document.addEventListener('keyup',e=>{if(KEYLOG)keyLogPush('up '+e.key+' code='+e.keyCode)},true);
+document.addEventListener('focusin',e=>{if(KEYLOG)keyLogPush('focus > '+keyDesc(e.target))},true);
+document.addEventListener('click',e=>{if(KEYLOG&&e.target.closest){const t=e.target.closest('.tile');if(t)keyLogPush('CLICK '+keyDesc(t))}},true);
+
 function backupJson(){return JSON.stringify({app:'shashti',v:1,at:Date.now(),items:[...items.values()].filter(o=>o.kind!=='push'&&o.kind!=='remote')})}
 // once a week: inside the app a backup file is saved by itself; in a browser a reminder shows up
 function autoBackup(){try{
@@ -1259,7 +1276,7 @@ function openSettings(){
    <label>تكملة المشاهدة</label><div class="acts"><button class="fbtn" data-nav data-eps="0">بلاطة لكل مسلسل</button><button class="fbtn" data-nav data-eps="1">كل الحلقات</button></div>
    <label>الخلفية السينمائية</label><div class="acts"><button class="fbtn" data-nav data-cn="0">شغالة</button><button class="fbtn" data-nav data-cn="1">مقفولة</button></div>
    <label>🚀 وضع الأداء (للأجهزة الضعيفة)</label><div class="acts"><button class="fbtn" data-nav data-pf="1">شغّال</button><button class="fbtn" data-nav data-pf="0">مقفول</button></div><div class="hint">بيقفل الخلفية السينمائية وكل الحركات والانتقالات — بيخلي التنقل أخف على البوكس.</div>
-   <label>🔥 الجديد والترند (من مواقعك)</label><div class="acts"><button class="fbtn" data-nav data-tn="0">شغّال</button><button class="fbtn" data-nav data-tn="1">مقفول</button><button class="fbtn" data-nav id="trnow">🔄 حدّث دلوقتي</button><button class="fbtn" data-nav id="trpick">☑ اختار المواقع</button></div><div class="hint" id="trsrc"></div><div class="hint" id="trdiag" style="border-top:1px solid #4a272c;margin-top:6px;padding-top:6px;line-height:1.9"></div>
+   <label>🔥 الجديد والترند (من مواقعك)</label><div class="acts"><button class="fbtn" data-nav data-tn="0">شغّال</button><button class="fbtn" data-nav data-tn="1">مقفول</button><button class="fbtn" data-nav id="trnow">🔄 حدّث دلوقتي</button><button class="fbtn" data-nav id="trpick">☑ اختار المواقع</button><button class="fbtn" data-nav id="keytest">🎮 اختبار الريموت</button></div><div class="hint" id="trsrc"></div><div class="hint" id="trdiag" style="border-top:1px solid #4a272c;margin-top:6px;padding-top:6px;line-height:1.9"></div>
    ${hasSleep?'<label>😴 مؤقّت النوم'+(left>0?' — فاضل '+left+' د':'')+'</label><div class="acts"><button class="fbtn" data-nav data-sl="30">٣٠ د</button><button class="fbtn" data-nav data-sl="60">ساعة</button><button class="fbtn" data-nav data-sl="90">ساعة ونص</button><button class="fbtn del" data-nav data-sl="0">إلغاء</button></div><div class="hint">بعد المدة التطبيق يوقّف الفيديو ويرجع للرئيسية. اضبطه قبل ما تفتح الموقع.</div>':''}
    ${window.Android&&Android.setAutoNext?'<label>▶ الحلقة التالية تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-an="1">شغّالة</button><button class="fbtn" data-nav data-an="0">مقفولة</button></div><div class="hint">لما الحلقة تخلص، اللي بعدها تفتح لوحدها بعد ٨ ثواني. Back بيلغيها.</div>':''}
    ${window.Android&&Android.remoteInfo?'<label>📱 ريموت الموبايل</label><div class="acts"><button class="fbtn" data-nav data-rm="1">شغّال</button><button class="fbtn" data-nav data-rm="0">مقفول</button></div><div class="hint" id="rmi"></div>':''}
@@ -1286,6 +1303,7 @@ function openSettings(){
   const tse=$('#trsrc');if(tse){const all=sites().filter(s=>trEligible(s)&&siteVisible(s)),pick=all.filter(s=>s.tr===true),src=pick.length?pick:all;
     tse.textContent='الصفوف بتاخد من '+src.length+' موقع من '+all.length+(pick.length?' — انت مختار '+pick.length+' بنفسك، و«اختار المواقع» بتوسّعها':'')+'.';}
   $('#trpick').onclick=openTrPick;
+  $('#keytest').onclick=keyTestStart;
   $('#trnow').onclick=async()=>{if(UI.notrend){toast('الجديد والترند مقفول');return}toast('🔄 بيجيب الجديد…');await trRefresh(true);trDiagRender();toast('خلص — النتيجة تحت في التشخيص')};
   trDiagRender();
   const rmi=()=>{const el=$('#rmi');if(!el)return;const r=rmState();
@@ -1354,10 +1372,15 @@ const TR_AR=/عربي|عربى|مصري|مصرى|خليجي|خليجى|سوري|
 const TR_NOISE=/(?:الحلقة|حلقة|episode|ep)\s*\d+|s\d{1,2}\s*e\d{1,3}|مترجم|مدبلج|كامل(?:ة)?|اون\s*لاين|online|hd|4k|2160p|1080p|720p|480p|bluray|blu[- ]?ray|web[- ]?dl|webrip|dvdrip|hdtv|x264|x265|hevc|حصري(?:ا)?|بجودة\s*عالية/gi;
 const trSKey=x=>trKey({t:String(x.t||'').replace(TR_NOISE,' ')});   // series-level: all episodes and quality variants of one title share a key
 const TR_SEASON=/(?:الموسم|الجزء|موسم|جزء|season|part)\s*[\d٠-٩]+/gi;
+const TR_WNW='الأ?ول[ىي]?|الاول|الثاني[ةه]?|الثالث[ةه]?|الرابع[ةه]?|الخامس[ةه]?|السادس[ةه]?|السابع[ةه]?|الثامن[ةه]?|التاسع[ةه]?|العاشر[ةه]?|الحادي[ةه]?|عشر[ةه]?|العشرون|العشرين|الثلاثون|الثلاثين|الأ?ربعون|الأ?ربعين|الخمسون|الخمسين|الستون|الستين|السبعون|السبعين|الثمانون|الثمانين|التسعون|التسعين|المائة|المئة';
+const TR_WNS='(?:'+TR_WNW+')(?:(?:\\s|و)+(?:'+TR_WNW+')){0,3}';   // رقم بالكلمات: الأولى / التاسعة والثلاثون
+const TR_EPW=new RegExp('(?:الحلقة|حلقة)\\s*(?:\\d+\\s*)?'+TR_WNS+'\\s*$');   // «الحلقة الأولى» أو «الحلقة 39 التاسعة والثلاثون»
+const TR_TLN=new RegExp('(?:^|\\s)'+TR_WNS+'\\s*$');   // بقايا رقم بالكلمات في الآخر بعد ما TR_NOISE شال «الحلقة 39»
 // one normal form for "which show is this": no episode/season markers, no quality tags, no leading نوع word, no trailing site name
 const myKey=t=>{let s=String(t||'').replace(TR_NOISE,' ');s=seriesName(s).replace(TR_SEASON,' ').replace(/^(?:مسلسل|فيلم|برنامج|مسرحية|انمي|أنمي)\s+/,'');
   const cut=s.split(/\s[-|–—]\s/);if(cut.length>1&&cut[0].trim().length>=4)s=cut[0];
-  return trKey({t:s})};
+  const k0=trKey({t:s}),k1=trKey({t:s.replace(TR_EPW,' ').replace(TR_TLN,' ')});
+  return k1.length>=2?k1:k0};   // حلقات نفس المسلسل بمفتاح واحد — ولو التنضيف فضّى العنوان نرجع للأصل
 function mySeriesKeys(){const set=new Set();
   [...items.values()].filter(o=>o.kind==='cont').forEach(c=>{const k=myKey(c.title);if(k.length>=4)set.add(k)});
   return set}
