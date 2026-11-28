@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥٠',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ١:٥٢ ص'};
+const VERSION={n:'١٥١',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:٠٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1141,9 +1141,16 @@ const isOk=e=>e.key==='Enter'||e.keyCode===13||e.keyCode===23;
 let okSwallow=false;
 window.addEventListener('keydown',e=>{if(okSwallow&&isOk(e)){e.preventDefault();e.stopImmediatePropagation()}},true);
 window.addEventListener('keyup',e=>{if(okSwallow&&isOk(e)){okSwallow=false;e.preventDefault();e.stopImmediatePropagation()}},true);
-document.addEventListener('keydown',e=>{const a=e.target;if(!isOk(e)||$('#modal').classList.contains('open')||moveId)return;
-  if(!a.classList||!a.classList.contains('tile')){   // التركيز ضاع في إعادة بناء صف: أول OK يرجّعه لكارت واضح بدل ما الضغطة تضيع
-    if(!e.repeat&&(!document.activeElement||document.activeElement===document.body)){e.preventDefault();focusHome()}return}
+let lastTileF=null;   // v151: آخر بلاطة اتركّز عليها (الصف + المفتاح) — لو الفوكس ضاع في إعادة بناء، OK يفتحها بنفس الضغطة
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('tile')&&!(t.closest&&t.closest('#modal'))){const h=t.closest(FOCUS_HOSTS);if(h)lastTileF={h:h.id,k:tileKey(t)}}},true);
+document.addEventListener('keydown',e=>{let a=e.target;if(!isOk(e)||$('#modal').classList.contains('open')||moveId)return;
+  if(!a.classList||!a.classList.contains('tile')){   // التركيز ضاع في إعادة بناء صف
+    if(!e.repeat&&(!document.activeElement||document.activeElement===document.body)){
+      let t=null;if(lastTileF){const h=document.getElementById(lastTileF.h);if(h)t=[...h.querySelectorAll('.tile')].find(x=>tileKey(x)===lastTileF.k)||null}
+      if(KEYLOG)keyLogPush('OK بدون فوكس → '+(t?'فتح آخر بلاطة':'focusHome'));
+      e.preventDefault();
+      if(t){try{t.focus({preventScroll:true})}catch(_){t.focus()}a=t}else{focusHome();return}}
+    else return}
   e.preventDefault();e.stopPropagation();
   if(okTile===a)return;                       // auto-repeat while held
   okTile=a;okHost=a.closest(FOCUS_HOSTS);okKey=tileKey(a);okLong=false;clearTimeout(okTimer);
