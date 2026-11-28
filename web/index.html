@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٤٥',date:'٢٨-١١-٢٠٢٦',created:'السبت ٢٨ نوفمبر ٢٠٢٦ – ٥:٢٥ م'};
+const VERSION={n:'١٤٦',date:'٢٨-١١-٢٠٢٦',created:'السبت ٢٨ نوفمبر ٢٠٢٦ – ٥:٣٥ م'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1263,6 +1263,8 @@ function trDiagRender(){
     const st=(TR.stats||{})[s.id]||{},cs=['sar','mar','sfr','mfr','str'].filter(k=>st[k]).map(k=>CATN[k]+' '+st[k]).join('، ');
     const bad=logs.filter(x=>!x.ok).slice(0,3).map(x=>{try{return decodeURIComponent(new URL(x.u).pathname)}catch(e){return String(x.u).slice(0,60)}});
     h+='• '+esc(s.name||hh)+': '+(logs.length?((ok?'✅ ':'❌ ')+ok+'/'+logs.length+' صفحة ردّت'):'⏳ لسه ماتجربش')+(cs?' — '+cs:'')+(bad.length?' — <span style="opacity:.75">فشلت: '+bad.map(esc).join(' · ')+'</span>':'')+'<br>';
+    const smp=(TR.list||[]).filter(x=>x.sid===s.id).slice(0,3).map(x=>String(x.t||'').slice(0,45));
+    if(smp.length)h+='<span style="opacity:.6">‏↳ '+smp.map(esc).join(' · ')+'</span><br>';   // أمثلة العناوين زي ما وصلت — بتبين في السكرينشوت شكل التكرار
   });
   const cats={};(TR.list||[]).forEach(x=>cats[x.cat]=(cats[x.cat]||0)+1);
   h+='الصفوف الحالية: '+['sar','mar','sfr','mfr','str'].map(k=>CATN[k]+' '+(cats[k]||0)).join(' · ');
@@ -1372,7 +1374,7 @@ const TR_AR=/عربي|عربى|مصري|مصرى|خليجي|خليجى|سوري|
 const TR_NOISE=/(?:الحلقة|حلقة|episode|ep)\s*\d+|s\d{1,2}\s*e\d{1,3}|مترجم|مدبلج|كامل(?:ة)?|اون\s*لاين|online|hd|4k|2160p|1080p|720p|480p|bluray|blu[- ]?ray|web[- ]?dl|webrip|dvdrip|hdtv|x264|x265|hevc|حصري(?:ا)?|بجودة\s*عالية/gi;
 const trSKey=x=>trKey({t:String(x.t||'').replace(TR_NOISE,' ')});   // series-level: all episodes and quality variants of one title share a key
 const TR_SEASON=/(?:الموسم|الجزء|موسم|جزء|season|part)\s*[\d٠-٩]+/gi;
-const TR_WNW='الأ?ول[ىي]?|الاول|الثاني[ةه]?|الثالث[ةه]?|الرابع[ةه]?|الخامس[ةه]?|السادس[ةه]?|السابع[ةه]?|الثامن[ةه]?|التاسع[ةه]?|العاشر[ةه]?|الحادي[ةه]?|عشر[ةه]?|العشرون|العشرين|الثلاثون|الثلاثين|الأ?ربعون|الأ?ربعين|الخمسون|الخمسين|الستون|الستين|السبعون|السبعين|الثمانون|الثمانين|التسعون|التسعين|المائة|المئة';
+const TR_WNW='الأ?ول[ىي]?|الاول|الثاني[ةه]?|الثالث[ةه]?|الرابع[ةه]?|الخامس[ةه]?|السادس[ةه]?|السابع[ةه]?|الثامن[ةه]?|التاسع[ةه]?|العاشر[ةه]?|الحادي[ةه]?|عشر[ةه]?|العشرون|العشرين|الثلاثون|الثلاثين|الأ?ربعون|الأ?ربعين|الخمسون|الخمسين|الستون|الستين|السبعون|السبعين|الثمانون|الثمانين|التسعون|التسعين|المائة|المئة|الأ?خير[ةه]?|الاخير[ةه]?';
 const TR_WNS='(?:'+TR_WNW+')(?:(?:\\s|و)+(?:'+TR_WNW+')){0,3}';   // رقم بالكلمات: الأولى / التاسعة والثلاثون
 const TR_EPW=new RegExp('(?:الحلقة|حلقة)\\s*(?:\\d+\\s*)?'+TR_WNS+'\\s*$');   // «الحلقة الأولى» أو «الحلقة 39 التاسعة والثلاثون»
 const TR_TLN=new RegExp('(?:^|\\s)'+TR_WNS+'\\s*$');   // بقايا رقم بالكلمات في الآخر بعد ما TR_NOISE شال «الحلقة 39»
