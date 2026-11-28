@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٤٩',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ١:٤٨ ص'};
+const VERSION={n:'١٥٠',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ١:٥٢ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -529,7 +529,7 @@ function renderNow(){
     if(c.rate>0)sub='★'+c.rate+' '+sub;
     const t=tileEl({name:nm,url:c.url,icon,sub,agoT:c.lastAt,cap:true,badge:!!c.isNew,onDone:()=>{finishSeries(UI.allEps?[c]:groupOf(c));toast('✓ اتشالت من التكملة')},menu:()=>tileMenu('cont',c)});
     if(pct>0&&pct<0.97){const b=document.createElement('div');b.className='pbar';b.innerHTML='<i style="width:'+Math.round(pct*100)+'%"></i>';t.querySelector('.thumb').appendChild(b)}
-    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{if(remote&&window.Android&&Android.seedWatch){try{Android.seedWatch(c.url,c.pt,c.pd)}catch(_){}}put(Object.assign({},c,{lastAt:Date.now(),isNew:false}));if(c.siteId&&siteById(c.siteId))visit(c.siteId,true)}};
+    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{if(remote&&window.Android&&Android.seedWatch){try{Android.seedWatch(c.url,c.pt,c.pd)}catch(_){}}const cc=Object.assign({},c,{lastAt:Date.now(),isNew:false});if(c.siteId&&siteById(c.siteId))visit(c.siteId,true);setTimeout(()=>put(cc),400)}};   /* v150: حفظ التكملة وإعادة بناء الصفوف بعد ما الرابط يفتح — مش جوه الضغطة نفسها (كانت بتشيل البلاطة من تحت الضغطة وأول ضغطة بتضيع على البوكس) */
     xf.appendChild(t);
   });
   cr.appendChild(xf);
