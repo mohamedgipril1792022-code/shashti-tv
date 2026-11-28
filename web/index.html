@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥١',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:٠٠ ص'};
+const VERSION={n:'١٥٢',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:٠٣ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1224,7 +1224,9 @@ document.addEventListener('keydown',e=>{
 
 // 🎮 اختبار الريموت: سجل حي على الشاشة لكل زرار بيوصل وكل تغيير تركيز — يصوّرها ويبعتهالنا
 let KEYLOG=null;
-const keyDesc=el=>{if(!el)return'null';const c=el.className&&String(el.className).split?String(el.className).split(' ')[0]:'';return el.id?'#'+el.id:(c?'.'+c:String(el.tagName||'?'))};
+const keyDesc=el=>{if(!el)return'null';const c=el.className&&String(el.className).split?String(el.className).split(' ')[0]:'';let d=el.id?'#'+el.id:(c?'.'+c:String(el.tagName||'?'));
+  if(el.classList&&el.classList.contains('tile')){const h=el.closest(FOCUS_HOSTS),n=el.querySelector('.cap b,.name');if(h){const ts=[...h.querySelectorAll('.tile')];d+=' ['+(h.id||'row')+' '+(ts.indexOf(el)+1)+'/'+ts.length+(n?' «'+n.textContent.slice(0,14)+'»':'')+(el.querySelector('.pbar')?' ▶تكملة':'')+']'}}
+  return d};
 function keyLogPush(s){if(!KEYLOG)return;KEYLOG.push(s);if(KEYLOG.length>60)KEYLOG.shift();
   const el=$('#klogf');if(el)el.innerHTML='<b style="color:#ff5">KEY TEST v'+VERSION.n+' — صوّر الشاشة 📸 وابعتها</b><br>'+KEYLOG.slice(-12).map(esc).join('<br>')}
 function keyTestStart(){closeModal();KEYLOG=[];
