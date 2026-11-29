@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥٥',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:١٠ ص'};
+const VERSION={n:'١٥٦',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -382,6 +382,8 @@ const isStream=u=>/\.(m3u8|mp4|webm|mpd|ts)(\?|#|$)/i.test(String(u||''));   // 
 function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}}
 function grad(s){let h=0;for(const ch of s||'x')h=(h*31+ch.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 70% 38%),hsl(${(h+50)%360} 75% 18%))`}
 function ago(t){const m=Math.round((Date.now()-t)/60000);if(m<1)return 'الآن';if(m<60)return `من ${m} د`;const h=Math.round(m/60);if(h<24)return `من ${h} س`;const d=Math.round(h/24);return `من ${d} يوم`}
+/* v156: الضغطة الأولى كانت بتعمل إعادة رسم للصفحة (visit→render بعد 80ms) والموقع بيفتح بعد ~3 ثواني من غير أي إشارة، فكان شكلها «ريفريش ومفتحش» — دلوقتي مفيش إعادة رسم، وفي رسالة «بيفتح…» فورًا */
+function openingToast(n){const el=$('#toast');el.textContent='⏳ بيفتح '+(n||'الموقع')+'…';el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',9000)}
 function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2600)}
 function setStatus(t){$('#status').textContent=t}
 const ord=o=>o.order!=null?o.order:(o.createdAt||0)/1e13;   // your own order; old sites keep the order they were added in
@@ -489,7 +491,7 @@ function renderNow(){
   const gf=document.createDocumentFragment();
   ss.forEach(s=>{
     const t=tileEl({name:s.name,url:s.url,icon:siteIcon(s),cap:'sq',sub:lcBroken(s)?'⚠ الرابط مش شغال':(matchSub(s)||(s.ext?'🌐 بيفتح في متصفح تاني':'')),onWarn:lcBroken(s)?()=>openUpdate(s):null,menu:()=>tileMenu('site',s),fav:!!s.fav,onFav:()=>{put(Object.assign({},s,{fav:!s.fav}));toast(s.fav?'اتشال من المفضلة':'⭐ اتضاف للمفضلة')}});
-    t.onclick=e=>{if(moveId){e.preventDefault();return}if(editMode){e.preventDefault();openSite(s)}else if(isStream(s.url)){e.preventDefault();visit(s.id);playStream(s.url,s.name)}else if(s.ext&&window.Android&&Android.openExternal){e.preventDefault();visit(s.id);Android.openExternal(s.url)}else visit(s.id)};
+    t.onclick=e=>{if(moveId){e.preventDefault();return}if(editMode){e.preventDefault();openSite(s)}else if(isStream(s.url)){e.preventDefault();visit(s.id,true);playStream(s.url,s.name)}else if(s.ext&&window.Android&&Android.openExternal){e.preventDefault();visit(s.id,true);Android.openExternal(s.url)}else{visit(s.id,true);openingToast(s.name)}};
     if(s.id===moveId){t.classList.add('moving');t.dataset.moving='1'}
     gf.appendChild(t);
   });
@@ -503,7 +505,7 @@ function renderNow(){
   vs.forEach(v=>{
     const s=siteById(v.siteId);
     const t=tileEl({name:s.name,url:s.url,icon:s.icon,agoT:v.lastAt,onUpd:()=>openUpdate(s),menu:()=>tileMenu('visit',s,v)});
-    t.onclick=e=>{if(editMode){e.preventDefault();confirmBox('تشيل «'+s.name+'» من آخر ما شاهدت؟',()=>del(v.id))}else visit(s.id)};
+    t.onclick=e=>{if(editMode){e.preventDefault();confirmBox('تشيل «'+s.name+'» من آخر ما شاهدت؟',()=>del(v.id))}else{visit(s.id,true);openingToast(s.name)}};
     vf.appendChild(t);
   });
   vr.appendChild(vf);
