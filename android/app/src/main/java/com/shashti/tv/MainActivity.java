@@ -201,11 +201,12 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
-                if (Build.VERSION.SDK_INT >= 23) logLine("❌ " + e.getDescription() + " ← " + r.getUrl());
+                if (Build.VERSION.SDK_INT >= 23) { logLine("❌ " + e.getDescription() + " ← " + r.getUrl()); if (r.isForMainFrame()) diag("ERR " + e.getErrorCode() + " " + e.getDescription() + " " + r.getUrl()); }
             }
             @Override
             public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
                 logLine("❌ HTTP " + e.getStatusCode() + " ← " + r.getUrl());
+                if (r.isForMainFrame()) diag("HTTP " + e.getStatusCode() + " " + r.getUrl());
             }
             @Override
             public void onReceivedSslError(WebView v, android.webkit.SslErrorHandler h, android.net.http.SslError e) {
@@ -214,6 +215,7 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
+                diag("START " + u);
                 pageHost = (u == null || u.startsWith("https://appassets.androidplatform.net/")) ? null : Uri.parse(u).getHost();
                 pageUrl = pageHost == null ? null : u;
                 boxes = new float[0][];
@@ -226,6 +228,7 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onPageFinished(WebView v, String u) {
+                diag("DONE " + u);
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null); }
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
                 if (!v.hasFocus() && customView == null) v.requestFocus();
@@ -239,8 +242,16 @@ public class MainActivity extends Activity {
                 }
             }
             @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                diag("RENDERER GONE crash=" + d.didCrash());
+                Toast.makeText(MainActivity.this, "⚠ الموقع وقّع المتصفح — برجّعك للرئيسية", Toast.LENGTH_LONG).show();
+                finish(); startActivity(getIntent());
+                return true;
+            }
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String sc = r.getUrl().getScheme();
+                if (r.isForMainFrame()) diag("OVERRIDE " + r.getUrl() + " g=" + r.hasGesture());
                 // frames built from about:/data:/blob: (many players) must load; only app links (intent://, market://) on the page itself stop
                 if (sc == null || sc.equals("about") || sc.equals("data") || sc.equals("blob") || sc.equals("javascript")) return false;
                 if (!"http".equals(sc) && !"https".equals(sc)) { logLine("⛔ رابط تطبيق: " + r.getUrl()); return r.isForMainFrame() || r.hasGesture(); }
@@ -317,6 +328,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        diag("onCreate restored=" + (b != null));
         if (b != null) web.restoreState(b); else web.loadUrl(HOME);
         getSharedPreferences("upd", MODE_PRIVATE).edit().putLong("last", 0).apply();
         web.postDelayed(() -> Updater.check(this, false), 4000);
@@ -353,6 +365,7 @@ public class MainActivity extends Activity {
 
     /** A new window (target=_blank / window.open). */
     private void newWindow(String url, boolean gesture) {
+        diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
         if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast(); return; }  // listed popup ad
@@ -1283,6 +1296,21 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
+    // persistent diagnostics (survive a crash / restart): last events around opening a site
+    private void diag(String l) {
+        try {
+            if (l.length() > 150) l = l.substring(0, 150);
+            android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);
+            String old = sp.getString("d", "");
+            String[] ls = old.isEmpty() ? new String[0] : old.split("\n");
+            StringBuilder b = new StringBuilder();
+            int from = Math.max(0, ls.length - 19);
+            for (int i = from; i < ls.length; i++) b.append(ls[i]).append("\n");
+            b.append(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date())).append(' ').append(l);
+            sp.edit().putString("d", b.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
     private final java.util.ArrayList<String> pageLog = new java.util.ArrayList<>();
     private void logLine(String l) {
         if (l.length() > 220) l = l.substring(0, 220) + "…";
@@ -2197,6 +2225,9 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public String diag() { return getSharedPreferences("diag", MODE_PRIVATE).getString("d", ""); }
 
         @JavascriptInterface
         public void openExternal(String url) { runOnUiThread(() -> MainActivity.this.openExternal(url)); }
