@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥٢',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:٠٣ ص'};
+const VERSION={n:'١٥٣',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1680,7 +1680,7 @@ function trCatList(cat,base){
   const st=TR.stats||{},w=sid=>(st[sid]||{})[cat]||0;
   // 2 = he picked this site for this category, 1 = it is the built-in default for it, 0 = automatic
   const rank=sid=>{const s=siteById(sid);if(!s)return 0;if(s.cats&&typeof s.cats==='object'&&s.cats[cat])return 2;return trPref(s,cat)?1:0};
-  const arr=base.filter(x=>trCatOf(x)===cat&&trContributes(x.sid,cat));
+  const tsel=(UI.tabSites||{})[cat],arr=base.filter(x=>trCatOf(x)===cat&&(tsel?tsel.indexOf(x.sid)>=0:trContributes(x.sid,cat)));   // v153: اختياره لمواقع التبويب بيغلب
   // the leading site comes first, then the strongest one, so on a repeated title the better card stays
   return arr.map((x,i)=>[x,i]).sort((a,b)=>rank(b[0].sid)-rank(a[0].sid)||w(b[0].sid)-w(a[0].sid)||a[1]-b[1]).map(o=>o[0]);
 }
@@ -1746,6 +1746,7 @@ function renderTrend(){
   else fillRow($('#myRow'),$('#myH'),trMix(mine,mySeen,{cap:6,max:20}),{sub:1});
   // one mixed trend row: عربي وأجنبي في صف واحد
   if(EXTRA_ROWS)fillRow($('#trRow'),$('#trH'),trMix(fresh,new Set(mySeen),{cap:6,max:30}),{badge:1});
+  tabSitesBar();tabSitesMark();
   const catSeen=new Set();   // the four rows share one list: a title sits in one category only
   CATS.forEach(c=>{
     if(c[0]==='str'&&!TURK_ROW)return;
@@ -1755,6 +1756,28 @@ function renderTrend(){
     const f=sel?all.filter(x=>(x.g||[]).indexOf(sel)>=0):all;
     fillRow($(c[2]),$(c[1]),trMix(f,catSeen,{cap:8,max:40}),{badge:1});
   });
+}
+/* v153: «✎ اختار المواقع» في كل تبويب من الخمسة — قايمة علامات، محلي، «↺ رجّعه تلقائي» */
+function tabSitesBar(){
+  CATS.forEach(c=>{const sec=document.querySelector('[data-rk="'+c[0]+'"]');if(!sec||sec.querySelector('.tsr'))return;
+    const d=document.createElement('div');d.className='gf tsr';d.innerHTML='<button class="hbtn" data-nav data-tsc="'+c[0]+'">✎ اختار المواقع</button><button class="hbtn" data-nav data-tsr="'+c[0]+'" hidden>↺ رجّعه تلقائي</button>';
+    const h=sec.querySelector('.rhead');h.insertAdjacentElement('afterend',d);
+    d.querySelector('[data-tsc]').onclick=()=>openTabSites(c[0]);
+    d.querySelector('[data-tsr]').onclick=()=>{if(UI.tabSites){delete UI.tabSites[c[0]];saveUI()}renderTrend();toast('↺ رجع تلقائي')}})}
+function tabSitesMark(){CATS.forEach(c=>{const sec=document.querySelector('[data-rk="'+c[0]+'"]');if(!sec)return;
+  const b=sec.querySelector('[data-tsr]'),m=sec.querySelector('[data-tsc]');if(!b||!m)return;const on=!!(UI.tabSites||{})[c[0]];b.hidden=!on;m.textContent=on?'✎ اختار المواقع ('+UI.tabSites[c[0]].length+')':'✎ اختار المواقع'})}
+function openTabSites(cat){
+  const all=sites().filter(siteVisible);
+  const cur=(UI.tabSites||{})[cat];
+  let sel;if(cur)sel=new Set(cur);else{sel=new Set(trCatList(cat,trEligibleList()).map(x=>x.sid))}
+  const paint=()=>{$('#tsl').innerHTML=all.length?all.map(x=>'<button class="fbtn'+(sel.has(x.id)?' red':'')+'" data-nav data-ts="'+esc(x.id)+'" style="display:block;width:100%;margin-top:6px;text-align:right">'+(sel.has(x.id)?'✓ ':'▫ ')+esc(x.name||hostOf(x.url))+'</button>').join(''):'<div class="empty">ضيف مواقع الأول.</div>';
+    $('#tsl').querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{const k=b.dataset.ts;sel.has(k)?sel.delete(k):sel.add(k);const y=$('#tsl').scrollTop;paint();$('#tsl').scrollTop=y;const nb=$('#tsl').querySelector('[data-ts="'+k+'"]');nb&&nb.focus({preventScroll:true})})};
+  openModal('<h3>✎ مواقع «'+esc((CAT_T[cat]||'').replace(/^\S+\s/,''))+'»</h3><div style="color:var(--mut);font-size:13px">علّم على المواقع اللي تظهر في التبويب ده. (لو موقع مفيهوش حاجة من النوع ده مش هيظهر حاجة منه.)</div><div id="tsl" style="max-height:52vh;overflow:auto"></div>'+
+    '<div class="acts"><button class="fbtn red" id="tsok" data-nav>حفظ</button><button class="fbtn" id="tsau" data-nav>↺ رجّعه تلقائي</button><button class="fbtn" id="tsx" data-nav>إلغاء</button></div>');
+  paint();
+  $('#tsx').onclick=closeModal;
+  $('#tsau').onclick=()=>{if(UI.tabSites){delete UI.tabSites[cat];saveUI()}closeModal();renderTrend();toast('↺ رجع تلقائي')};
+  $('#tsok').onclick=()=>{UI.tabSites=UI.tabSites||{};UI.tabSites[cat]=[...sel];saveUI();closeModal();renderTrend();toast('✓ اتحفظ')};
 }
 // عرض الكل: the whole row as one big grid
 function openAllRow(cat){
