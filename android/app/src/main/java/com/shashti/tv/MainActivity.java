@@ -1306,6 +1306,7 @@ public class MainActivity extends Activity {
             if (h == null) return false;
             h = h.toLowerCase();
             String[] pk = null;
+            if (isYt(h) && !getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ytapp", true)) return false;   // user chose Sajo's own player (ad-blocked)
             if (isYt(h)) pk = new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"};
             else if (h.endsWith("tiktok.com")) pk = new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill"};
             else if (h.endsWith("facebook.com") || h.equals("fb.watch")) pk = new String[]{"com.facebook.katana"};
@@ -2271,6 +2272,12 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public boolean ytApp() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ytapp", true); }
+
+        @JavascriptInterface
+        public void setYtApp(boolean on) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("ytapp", on).apply(); }
 
         @JavascriptInterface
         public String diag() { return getSharedPreferences("diag", MODE_PRIVATE).getString("d", ""); }
