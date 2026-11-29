@@ -1324,8 +1324,8 @@ public class MainActivity extends Activity {
                 }
                 if (vid == null && h.equals("youtu.be") && u0.getPathSegments().size() > 0) vid = u0.getPathSegments().get(0);
                 if (vid != null) {
-                    tries.add(Uri.parse("vnd.youtube:" + vid));
                     tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "")));
+                    tries.add(Uri.parse("vnd.youtube://" + vid));
                 } else tries.add(Uri.parse(url));
             } else tries.add(Uri.parse(url));
             for (String p : pk) {
