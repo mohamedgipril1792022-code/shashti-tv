@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٦١',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
+const VERSION={n:'١٦٢',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1058,7 +1058,7 @@ $('#addRm').onclick=openRemote;
 if(document.documentElement.classList.contains('phone'))$('#addRm').hidden=false;
 let qT;$('#q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,120)});
 $('#editBtn').onclick=()=>{editMode=!editMode;render();toast(editMode?'دوس على أي أيقونة لتعديلها أو حذفها':'خلص التعديل')};
-$('#ver').onclick=()=>{openModal(`<h3>نسخة ${VERSION.n}</h3><p>تاريخ إنشاء النسخة دي: ${VERSION.created}</p><div class="acts"><button class="fbtn" id="dgt" data-nav>${localStorage.getItem('dbg')==='1'?'إخفاء صندوق التشخيص':'إظهار صندوق التشخيص'}</button><button class="fbtn" id="cc" data-nav>تمام</button></div>`);$('#cc').onclick=closeModal;$('#dgt').onclick=()=>{localStorage.setItem('dbg',localStorage.getItem('dbg')==='1'?'0':'1');closeModal();toast('اتغيّر — يظهر/يختفي بعد ما ترجع للرئيسية')}};
+$('#ver').onclick=()=>{openModal(`<h3>نسخة ${VERSION.n}</h3><p>تاريخ إنشاء النسخة دي: ${VERSION.created}</p><div class="acts">${window.Android&&Android.ytApp?`<button class="fbtn" id="yta" data-nav>${Android.ytApp()?'يوتيوب: تطبيق يوتيوب (فيه إعلانات) ← غيّر لمشغّل سجو من غير إعلانات':'يوتيوب: مشغّل سجو من غير إعلانات ← غيّر لتطبيق يوتيوب'}</button>`:''}<button class="fbtn" id="dgt" data-nav>${localStorage.getItem('dbg')==='1'?'إخفاء صندوق التشخيص':'إظهار صندوق التشخيص'}</button><button class="fbtn" id="cc" data-nav>تمام</button></div>`);$('#cc').onclick=closeModal;if($('#yta'))$('#yta').onclick=()=>{Android.setYtApp(!Android.ytApp());closeModal();toast(Android.ytApp()?'يوتيوب هيفتح في تطبيق يوتيوب':'يوتيوب هيفتح في مشغّل سجو (بلا إعلانات)')};$('#dgt').onclick=()=>{localStorage.setItem('dbg',localStorage.getItem('dbg')==='1'?'0':'1');closeModal();toast('اتغيّر — يظهر/يختفي بعد ما ترجع للرئيسية')}};
 
 /* ---------- arranging my sites: pick a tile, move it with the arrows, OK/Back to finish ---------- */
 let moveId=null;
