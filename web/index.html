@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥٤',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:١٠ ص'};
+const VERSION={n:'١٥٥',date:'٢٩-١١-٢٠٢٦',created:'الأحد ٢٩ نوفمبر ٢٠٢٦ – ٢:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1149,7 +1149,7 @@ document.addEventListener('keydown',e=>{let a=e.target;if(!isOk(e)||$('#modal').
       let t=null;if(lastTileF){const h=document.getElementById(lastTileF.h);if(h)t=[...h.querySelectorAll('.tile')].find(x=>tileKey(x)===lastTileF.k)||null}
       if(KEYLOG)keyLogPush('OK بدون فوكس → '+(t?'فتح آخر بلاطة':'focusHome'));
       e.preventDefault();
-      if(t){try{t.focus({preventScroll:true})}catch(_){t.focus()}a=t}else{focusHome();const f=document.activeElement;if(f&&f.classList&&f.classList.contains('tile'))a=f;else return}}   // v154: أول OK قبل ما الفوكس يتحط بيفتح أول بلاطة بدل ما يتاكل
+      if(t){try{t.focus({preventScroll:true})}catch(_){t.focus()}a=t}else{focusHome();const f=document.activeElement;if(f&&f.classList&&f.classList.contains('tile'))a=f;else if(f&&f.classList&&f.classList.contains('mcard')){f.click();return}else return}}   // v154: أول OK قبل ما الفوكس يتحط بيفتح أول بلاطة بدل ما يتاكل
     else return}
   e.preventDefault();e.stopPropagation();
   if(okTile===a)return;                       // auto-repeat while held
@@ -1844,7 +1844,8 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!/androidplatform
 guardInputs(document);
 applyUI();
 applyRowOrder();
-loadLocal();applyRedirects();render();focusBoot();setTimeout(focusBoot,400);setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VERSION.n||Date.now()-TR.at>10*60e3),2500);setInterval(()=>trRefresh(false),10*60e3);requestAnimationFrame(trTick);setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);setInterval(checkMatches,60e3);setInterval(checkLinks,10*60e3);renderMatches();setTimeout(()=>matchRefresh(false),4000);setInterval(()=>matchRefresh(false),20*60e3);
+loadLocal();applyRedirects();render();focusBoot();setTimeout(focusBoot,400);window.addEventListener('pageshow',()=>setTimeout(focusBoot,50));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(focusBoot,50)});window.addEventListener('focus',()=>setTimeout(focusBoot,50));   // v155: رجوع من موقع/تطبيق = نفس تثبيت الفوكس
+setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VERSION.n||Date.now()-TR.at>10*60e3),2500);setInterval(()=>trRefresh(false),10*60e3);requestAnimationFrame(trTick);setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);setInterval(checkMatches,60e3);setInterval(checkLinks,10*60e3);renderMatches();setTimeout(()=>matchRefresh(false),4000);setInterval(()=>matchRefresh(false),20*60e3);
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
 </script>
 </body>
