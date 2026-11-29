@@ -1300,14 +1300,21 @@ public class MainActivity extends Activity {
 
     // persistent diagnostics (survive a crash / restart): last events around opening a site
     /** A YouTube link opened from the launcher goes straight to the YouTube app (no redirect chain / sign-in detour inside the WebView). */
+    private int ytMode() {
+        android.content.SharedPreferences sp = getSharedPreferences("adblock", MODE_PRIVATE);
+        return sp.getInt("ytmode", sp.getBoolean("ytapp", true) ? 0 : 1);   // 0 = YouTube app, 1 = Sajo player, 2 = SmartTube
+    }
+
     private boolean tryYoutubeApp(String url) {
         try {
             String h = Uri.parse(url).getHost();
             if (h == null) return false;
             h = h.toLowerCase();
             String[] pk = null;
-            if (isYt(h) && !getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ytapp", true)) return false;   // user chose Sajo's own player (ad-blocked)
-            if (isYt(h)) pk = new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"};
+            int ytm = ytMode();
+            if (isYt(h) && ytm == 1) return false;   // user chose Sajo's own player (ad-blocked)
+            if (isYt(h) && ytm == 2) pk = new String[]{"org.smarttube.stable", "org.smarttube.beta", "com.liskovsoft.smarttubetv.beta", "com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv"};   // SmartTube (ad-free)
+            else if (isYt(h)) pk = new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"};
             else if (h.endsWith("tiktok.com")) pk = new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill"};
             else if (h.endsWith("facebook.com") || h.equals("fb.watch")) pk = new String[]{"com.facebook.katana"};
             else if (h.endsWith("instagram.com")) pk = new String[]{"com.instagram.android"};
@@ -1337,6 +1344,15 @@ public class MainActivity extends Activity {
                         diag("APP " + p + " " + tu);
                         return true;
                     } catch (Exception ex) { diag("APP-FAIL " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }
+                }
+            }
+            if (isYt(h) && ytm == 2) {
+                diag("SmartTube not installed -> YouTube app");
+                runOnUiThread(() -> Toast.makeText(this, "SmartTube مش منصّب — فتحت يوتيوب العادي", Toast.LENGTH_LONG).show());
+                for (String p2 : new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"}) {
+                    for (Uri tu : tries) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, tu).setPackage(p2).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); diag("APP " + p2 + " " + tu); return true; } catch (Exception ignored) { }
+                    }
                 }
             }
             diag("APP none installed for " + h + ", WebView fallback");
@@ -2272,6 +2288,12 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public int ytMode() { return MainActivity.this.ytMode(); }
+
+        @JavascriptInterface
+        public void setYtMode(int m) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("ytmode", m).apply(); }
 
         @JavascriptInterface
         public boolean ytApp() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ytapp", true); }
