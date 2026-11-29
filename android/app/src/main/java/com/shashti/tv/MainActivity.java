@@ -1300,6 +1300,24 @@ public class MainActivity extends Activity {
 
     // persistent diagnostics (survive a crash / restart): last events around opening a site
     /** A YouTube link opened from the launcher goes straight to the YouTube app (no redirect chain / sign-in detour inside the WebView). */
+    /** Saved stop position (seconds) of this YouTube video, from Sajo's own watch records; 0 = none / basically finished. */
+    private int savedSeconds(String vid, String url) {
+        try {
+            org.json.JSONObject all = watchAll();
+            double best = 0; long bestAt = -1;
+            java.util.Iterator<String> it = all.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                if (!(k.equals(url) || k.contains("v=" + vid) || k.contains("youtu.be/" + vid))) continue;
+                org.json.JSONObject o = all.optJSONObject(k);
+                if (o == null) continue;
+                long at = o.optLong("at", 0);
+                if (at > bestAt) { bestAt = at; double t = o.optDouble("t", 0), d = o.optDouble("d", 0); best = (d > 0 && t / d >= 0.95) ? 0 : t; }
+            }
+            return best >= 10 ? (int) best : 0;
+        } catch (Exception e) { return 0; }
+    }
+
     private int ytMode() {
         android.content.SharedPreferences sp = getSharedPreferences("adblock", MODE_PRIVATE);
         return sp.getInt("ytmode", sp.getBoolean("ytapp", true) ? 0 : 1);   // 0 = YouTube app, 1 = Sajo player, 2 = SmartTube
@@ -1332,7 +1350,10 @@ public class MainActivity extends Activity {
                 }
                 if (vid == null && h.equals("youtu.be") && u0.getPathSegments().size() > 0) vid = u0.getPathSegments().get(0);
                 if (vid != null) {
-                    tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "")));
+                    int ts = savedSeconds(vid, url);
+                    if (u0.getQueryParameter("t") != null) ts = 0;   // the link already carries a start time
+                    if (ts > 0) diag("RESUME t=" + ts + " " + vid);
+                    tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "") + (ts > 0 ? "&t=" + ts : "")));
                     tries.add(Uri.parse("vnd.youtube://" + vid));
                 } else tries.add(Uri.parse(url));
             } else tries.add(Uri.parse(url));
