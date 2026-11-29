@@ -252,6 +252,7 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String sc = r.getUrl().getScheme();
                 if (r.isForMainFrame()) diag("OVERRIDE " + r.getUrl() + " g=" + r.hasGesture());
+                if (r.isForMainFrame() && pageHost == null && tryYoutubeApp(r.getUrl().toString())) return true;
                 // frames built from about:/data:/blob: (many players) must load; only app links (intent://, market://) on the page itself stop
                 if (sc == null || sc.equals("about") || sc.equals("data") || sc.equals("blob") || sc.equals("javascript")) return false;
                 if (!"http".equals(sc) && !"https".equals(sc)) { logLine("⛔ رابط تطبيق: " + r.getUrl()); return r.isForMainFrame() || r.hasGesture(); }
@@ -365,6 +366,7 @@ public class MainActivity extends Activity {
 
     /** A new window (target=_blank / window.open). */
     private void newWindow(String url, boolean gesture) {
+        if (atHome() && tryYoutubeApp(url)) return;
         diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
@@ -1297,6 +1299,25 @@ public class MainActivity extends Activity {
     }
 
     // persistent diagnostics (survive a crash / restart): last events around opening a site
+    /** A YouTube link opened from the launcher goes straight to the YouTube app (no redirect chain / sign-in detour inside the WebView). */
+    private boolean tryYoutubeApp(String url) {
+        try {
+            String h = Uri.parse(url).getHost();
+            if (!isYt(h)) return false;
+            String[] pk = {"com.google.android.youtube.tv", "com.google.android.youtube"};
+            for (String p : pk) {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    diag("YT-APP " + p + " " + url);
+                    return true;
+                } catch (Exception ignored) { }
+            }
+            diag("YT-APP none installed, WebView fallback");
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     private void diag(String l) {
         try {
             if (l.length() > 150) l = l.substring(0, 150);
