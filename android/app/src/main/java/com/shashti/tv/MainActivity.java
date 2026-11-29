@@ -1312,13 +1312,31 @@ public class MainActivity extends Activity {
             else if (h.endsWith("instagram.com")) pk = new String[]{"com.instagram.android"};
             else if (h.endsWith("netflix.com")) pk = new String[]{"com.netflix.ninja", "com.netflix.mediaclient"};
             if (pk == null) return false;
+            // YouTube: pull the video id (+ playlist) out of /watch?v=, youtu.be/ID or the TV page's #/watch?v= and hand the app a clean link
+            java.util.ArrayList<Uri> tries = new java.util.ArrayList<>();
+            if (isYt(h)) {
+                String vid = null, list = null;
+                Uri u0 = Uri.parse(url);
+                vid = u0.getQueryParameter("v"); list = u0.getQueryParameter("list");
+                if (vid == null && u0.getFragment() != null) {
+                    Uri uf = Uri.parse("x://x/" + (u0.getFragment().startsWith("/") ? u0.getFragment().substring(1) : u0.getFragment()));
+                    vid = uf.getQueryParameter("v"); if (list == null) list = uf.getQueryParameter("list");
+                }
+                if (vid == null && h.equals("youtu.be") && u0.getPathSegments().size() > 0) vid = u0.getPathSegments().get(0);
+                if (vid != null) {
+                    tries.add(Uri.parse("vnd.youtube:" + vid));
+                    tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "")));
+                } else tries.add(Uri.parse(url));
+            } else tries.add(Uri.parse(url));
             for (String p : pk) {
-                try {
-                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(i);
-                    diag("APP " + p + " " + url);
-                    return true;
-                } catch (Exception ignored) { }
+                for (Uri tu : tries) {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, tu).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        diag("APP " + p + " " + tu);
+                        return true;
+                    } catch (Exception ex) { diag("APP-FAIL " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }
+                }
             }
             diag("APP none installed for " + h + ", WebView fallback");
         } catch (Exception ignored) { }
