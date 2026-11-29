@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥٦',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
+const VERSION={n:'١٥٧',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -383,7 +383,9 @@ function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){
 function grad(s){let h=0;for(const ch of s||'x')h=(h*31+ch.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 70% 38%),hsl(${(h+50)%360} 75% 18%))`}
 function ago(t){const m=Math.round((Date.now()-t)/60000);if(m<1)return 'الآن';if(m<60)return `من ${m} د`;const h=Math.round(m/60);if(h<24)return `من ${h} س`;const d=Math.round(h/24);return `من ${d} يوم`}
 /* v156: الضغطة الأولى كانت بتعمل إعادة رسم للصفحة (visit→render بعد 80ms) والموقع بيفتح بعد ~3 ثواني من غير أي إشارة، فكان شكلها «ريفريش ومفتحش» — دلوقتي مفيش إعادة رسم، وفي رسالة «بيفتح…» فورًا */
-function openingToast(n){const el=$('#toast');el.textContent='⏳ بيفتح '+(n||'الموقع')+'…';el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',9000)}
+function openingToast(n){let el=document.getElementById('opening');if(!el){el=document.createElement('div');el.id='opening';el.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#e50914;color:#fff;border-radius:22px;padding:22px 44px;font-size:34px;font-weight:800;z-index:99999;box-shadow:0 10px 60px rgba(0,0,0,.8);text-align:center;pointer-events:none';document.body.appendChild(el)}
+  el.textContent='⏳ بيفتح '+(n||'الموقع')+'… استنى ثواني';el.style.display='block';clearTimeout(openingToast.t);openingToast.t=setTimeout(()=>el.style.display='none',15000)}
+window.addEventListener('pageshow',()=>{const el=document.getElementById('opening');if(el)el.style.display='none'});
 function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2600)}
 function setStatus(t){$('#status').textContent=t}
 const ord=o=>o.order!=null?o.order:(o.createdAt||0)/1e13;   // your own order; old sites keep the order they were added in
@@ -531,7 +533,7 @@ function renderNow(){
     if(c.rate>0)sub='★'+c.rate+' '+sub;
     const t=tileEl({name:nm,url:c.url,icon,sub,agoT:c.lastAt,cap:true,badge:!!c.isNew,onDone:()=>{finishSeries(UI.allEps?[c]:groupOf(c));toast('✓ اتشالت من التكملة')},menu:()=>tileMenu('cont',c)});
     if(pct>0&&pct<0.97){const b=document.createElement('div');b.className='pbar';b.innerHTML='<i style="width:'+Math.round(pct*100)+'%"></i>';t.querySelector('.thumb').appendChild(b)}
-    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{if(remote&&window.Android&&Android.seedWatch){try{Android.seedWatch(c.url,c.pt,c.pd)}catch(_){}}const cc=Object.assign({},c,{lastAt:Date.now(),isNew:false});if(c.siteId&&siteById(c.siteId))visit(c.siteId,true);setTimeout(()=>put(cc),400)}};   /* v150: حفظ التكملة وإعادة بناء الصفوف بعد ما الرابط يفتح — مش جوه الضغطة نفسها (كانت بتشيل البلاطة من تحت الضغطة وأول ضغطة بتضيع على البوكس) */
+    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{if(remote&&window.Android&&Android.seedWatch){try{Android.seedWatch(c.url,c.pt,c.pd)}catch(_){}}const cc=Object.assign({},c,{lastAt:Date.now(),isNew:false});if(c.siteId&&siteById(c.siteId))visit(c.siteId,true);openingToast(c.title||c.name||'');setTimeout(()=>put(cc),400)}};   /* v150: حفظ التكملة وإعادة بناء الصفوف بعد ما الرابط يفتح — مش جوه الضغطة نفسها (كانت بتشيل البلاطة من تحت الضغطة وأول ضغطة بتضيع على البوكس) */
     xf.appendChild(t);
   });
   cr.appendChild(xf);
