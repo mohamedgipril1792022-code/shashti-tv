@@ -237,7 +237,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٥٧',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
+const VERSION={n:'١٥٨',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1848,6 +1848,8 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!/androidplatform
 guardInputs(document);
 applyUI();
 applyRowOrder();
+/* v158: تشخيص الفتح — آخر أحداث التطبيق الأصلي (بتفضل حتى لو التطبيق اتقفل/رجع) بتظهر 40 ثانية بعد فتح الرئيسية */
+try{if(window.Android&&Android.diag){const dg=Android.diag();if(dg){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;max-height:46%;overflow:hidden;background:rgba(0,0,0,.88);color:#7fff7f;font:600 15px/1.35 monospace;direction:ltr;text-align:left;padding:8px 12px;border-radius:10px;z-index:99998;pointer-events:none;word-break:break-all';d.innerHTML='<b style="color:#ff5">DIAG v158</b><br>'+dg.split('\n').slice(-12).map(esc).join('<br>');document.body.appendChild(d);setTimeout(()=>d.remove(),40000)}}}catch(_){}
 loadLocal();applyRedirects();render();focusBoot();setTimeout(focusBoot,400);window.addEventListener('pageshow',()=>setTimeout(focusBoot,50));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(focusBoot,50)});window.addEventListener('focus',()=>setTimeout(focusBoot,50));   // v155: رجوع من موقع/تطبيق = نفس تثبيت الفوكس
 setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VERSION.n||Date.now()-TR.at>10*60e3),2500);setInterval(()=>trRefresh(false),10*60e3);requestAnimationFrame(trTick);setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);setInterval(checkMatches,60e3);setInterval(checkLinks,10*60e3);renderMatches();setTimeout(()=>matchRefresh(false),4000);setInterval(()=>matchRefresh(false),20*60e3);
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
