@@ -1303,17 +1303,24 @@ public class MainActivity extends Activity {
     private boolean tryYoutubeApp(String url) {
         try {
             String h = Uri.parse(url).getHost();
-            if (!isYt(h)) return false;
-            String[] pk = {"com.google.android.youtube.tv", "com.google.android.youtube"};
+            if (h == null) return false;
+            h = h.toLowerCase();
+            String[] pk = null;
+            if (isYt(h)) pk = new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"};
+            else if (h.endsWith("tiktok.com")) pk = new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill"};
+            else if (h.endsWith("facebook.com") || h.equals("fb.watch")) pk = new String[]{"com.facebook.katana"};
+            else if (h.endsWith("instagram.com")) pk = new String[]{"com.instagram.android"};
+            else if (h.endsWith("netflix.com")) pk = new String[]{"com.netflix.ninja", "com.netflix.mediaclient"};
+            if (pk == null) return false;
             for (String p : pk) {
                 try {
                     Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(i);
-                    diag("YT-APP " + p + " " + url);
+                    diag("APP " + p + " " + url);
                     return true;
                 } catch (Exception ignored) { }
             }
-            diag("YT-APP none installed, WebView fallback");
+            diag("APP none installed for " + h + ", WebView fallback");
         } catch (Exception ignored) { }
         return false;
     }
