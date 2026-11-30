@@ -29,7 +29,7 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
 .fav{position:absolute;top:8px;right:8px;z-index:2;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.25);color:#ffd54a;border-radius:12px;width:clamp(30px,2.6vw,44px);height:clamp(30px,2.6vw,44px);font-size:clamp(16px,1.6vw,26px);cursor:pointer;line-height:1}
 .fav:focus-visible,.fav:hover{background:var(--red);outline:none}
 .editing .fav{display:none}
-body.kids #addSite,body.kids #addCont,body.kids #addRm,body.kids #editBtn{display:none}
+body.kids #addSite,body.kids #addCont,body.kids #addRm,body.kids #editBtn,body.kids #up,body.kids #st{display:none}
 body.kids footer{display:none}
 body.kids #chips{display:none}
 #push{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:16px}
@@ -198,6 +198,8 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
   <button class="hbtn" data-nav id="addRm" hidden>🎮<span class="t"> ريموت</span></button>
   <button class="hbtn" data-nav id="editBtn">✎<span class="t"> تعديل</span></button>
   <button class="hbtn" data-nav id="kidsBtn">🧒<span class="t"> أطفال</span></button>
+  <button class="hbtn" id="up" data-nav hidden>🔄<span class="t"> تحديث</span></button>
+  <button class="hbtn" id="st" data-nav>⚙<span class="t"> إعدادات</span></button>
 </header>
 <div class="search"><input id="q" type="search" placeholder="🔍 دور في مواقعك وتكملاتك…" data-nav><a id="gq" class="hbtn" target="_blank" rel="noopener" data-nav hidden>🔎 جوجل</a><button class="hbtn" id="gall" data-nav hidden>🔎 كل مواقعي</button></div>
 <div id="status"></div>
@@ -228,7 +230,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
   <section class="rb" data-rk="matches"><h2 id="mH" hidden>⚽ ماتشات الكورة <small>أهم الماتشات المصرية والعالمية</small></h2>
   <div class="row tr" id="matchRow" hidden></div></section>
 </main>
-<footer><button class="hbtn" id="ab" data-nav hidden></button> <button class="hbtn" id="up" data-nav hidden>🔄 تحديث</button> <button class="hbtn" id="bk" data-nav>💾 نسخة احتياطية</button> <button class="hbtn" id="rs" data-nav>📥 استرجاع</button> <button class="hbtn" id="ar" data-nav>🗂 الأرشيف</button> <button class="hbtn" id="st" data-nav>⚙ إعدادات</button><br><button id="ver" data-nav></button></footer>
+<footer><button class="hbtn" id="ab" data-nav hidden></button> <button class="hbtn" id="bk" data-nav>💾 نسخة احتياطية</button> <button class="hbtn" id="rs" data-nav>📥 استرجاع</button> <button class="hbtn" id="ar" data-nav>🗂 الأرشيف</button><br><button id="ver" data-nav></button></footer>
 
 <div id="ply" hidden><div class="pbar"><span id="plyT"></span><button class="hbtn" id="plyX" data-nav>✕ إغلاق</button></div><video id="plyV" controls autoplay playsinline></video></div>
 <div id="modal"><div class="box" id="box"></div></div>
@@ -237,7 +239,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٦٥',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
+const VERSION={n:'١٦٦',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1204,7 +1206,7 @@ document.addEventListener('keydown',e=>{
     add([...blk.querySelectorAll('.rhead,.gf .hbtn')]);
     add([...blk.querySelectorAll('.row .tile:not(.dup),.row .mcard:not(.dup)')]);
   });
-  add([$('#ab'),$('#up'),$('#bk'),$('#rs'),$('#ar'),$('#st')]);
+  add([$('#ab'),$('#bk'),$('#rs'),$('#ar')]);
   add([$('#ver')]);
   const cur=document.activeElement;
   let ri=rows.findIndex(row=>row.includes(cur));
