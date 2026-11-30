@@ -252,7 +252,7 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String sc = r.getUrl().getScheme();
                 if (r.isForMainFrame()) diag("OVERRIDE " + r.getUrl() + " g=" + r.hasGesture());
-                if (r.isForMainFrame() && pageHost == null && tryYoutubeApp(r.getUrl().toString())) return true;
+                if (r.isForMainFrame() && (pageHost == null || (!isYt(pageHost) && r.hasGesture())) && tryYoutubeApp(r.getUrl().toString())) return true;
                 // frames built from about:/data:/blob: (many players) must load; only app links (intent://, market://) on the page itself stop
                 if (sc == null || sc.equals("about") || sc.equals("data") || sc.equals("blob") || sc.equals("javascript")) return false;
                 if (!"http".equals(sc) && !"https".equals(sc)) { logLine("⛔ رابط تطبيق: " + r.getUrl()); return r.isForMainFrame() || r.hasGesture(); }
@@ -372,6 +372,12 @@ public class MainActivity extends Activity {
         String host = Uri.parse(url).getHost();
         if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast(); return; }  // listed popup ad
         if (!gesture) { blockedToast(); return; }                                   // opened without a click
+        // a link the user clicked that opens in a new window: YouTube goes to the chosen external player (or opens here if there is none), the match site's own links open here, in front
+        if (isYt(host) && (pageHost == null || !isYt(pageHost))) {
+            if (!tryYoutubeApp(url)) web.loadUrl(url);
+            return;
+        }
+        if (host != null && (host.toLowerCase().endsWith("ysscores.com"))) { web.loadUrl(url); return; }
         if (FilterEngine.sameSite(pageHost, host)) { web.loadUrl(url); return; }    // same site: open here
         // another site after a click: keep the page you are on, open it quietly behind (Menu can show it)
         bgUrl = url;
