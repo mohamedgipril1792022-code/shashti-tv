@@ -1477,6 +1477,7 @@ public class MainActivity extends Activity {
             it.putExtra("ua", c[3] != null ? c[3] : web.getSettings().getUserAgentString());
             it.putExtra("cookie", android.webkit.CookieManager.getInstance().getCookie(c[0]));
             it.putExtra("pageUrl", pageUrl);
+            it.putExtra("title", pageTitle);
             startActivityForResult(it, 77);
         } catch (Throwable t) {
             android.widget.Toast.makeText(this, "مشغّل ساجو ما اشتغلش، كمّل بمشغّل الموقع", android.widget.Toast.LENGTH_LONG).show();
