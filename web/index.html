@@ -239,7 +239,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٧١',date:'٠١-١٢-٢٠٢٦',created:'الثلاثاء ١ ديسمبر ٢٠٢٦ – ١١:٢٠ م'};
+const VERSION={n:'١٧٢',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ١٢:٣٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1300,6 +1300,7 @@ function openSettings(){
    ${hasSleep?'<label>😴 مؤقّت النوم'+(left>0?' — فاضل '+left+' د':'')+'</label><div class="acts"><button class="fbtn" data-nav data-sl="30">٣٠ د</button><button class="fbtn" data-nav data-sl="60">ساعة</button><button class="fbtn" data-nav data-sl="90">ساعة ونص</button><button class="fbtn del" data-nav data-sl="0">إلغاء</button></div><div class="hint">بعد المدة التطبيق يوقّف الفيديو ويرجع للرئيسية. اضبطه قبل ما تفتح الموقع.</div>':''}
    ${window.Android&&Android.setAutoNext?'<label>▶ الحلقة التالية تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-an="1">شغّالة</button><button class="fbtn" data-nav data-an="0">مقفولة</button></div><div class="hint">لما الحلقة تخلص، اللي بعدها تفتح لوحدها بعد ٨ ثواني. Back بيلغيها.</div>':''}
    ${window.Android&&Android.remoteInfo?'<label>📱 ريموت الموبايل</label><div class="acts"><button class="fbtn" data-nav data-rm="1">شغّال</button><button class="fbtn" data-nav data-rm="0">مقفول</button></div><div class="hint" id="rmi"></div>':''}
+   ${window.Android&&Android.setOwnPlayer?'<label>🎬 مشغّل ساجو (تجريبي)</label><div class="acts"><button class="fbtn" data-nav data-op="1">شغّال</button><button class="fbtn" data-nav data-op="0">مقفول</button></div><div class="hint">لما يتفتح فيديو على موقع، دوس Menu واختار «شغّل في مشغّل ساجو». لو الموقع محمي أو الفيديو ما اتلقطش، بيكمل بمشغّل الموقع عادي. تحريك ١٠ ثواني بالأسهم.</div>':''}
    ${window.Android&&Android.setIntroAuto?'<label>⏭ تخطّي المقدمة تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-ia="1">شغّال</button><button class="fbtn" data-nav data-ia="0">مقفول</button></div><div class="hint">قدّم المقدمة بإيدك مرة في أول أي حلقة، والتطبيق بيفتكر المدة لنفس الموقع ويتخطّاها لوحده بعد كده.</div>':''}
    <label>↕ ترتيب الصفوف</label><div id="roL"></div><div class="hint">حرّك أي صف فوق أو تحت بالأسهم — الترتيب بيتحفظ على الجهاز ده.</div>
    <label>🧒 وضع الأطفال</label><div class="acts"><button class="fbtn" id="kdb" data-nav>إعداد وضع الأطفال</button></div>
@@ -1310,6 +1311,7 @@ function openSettings(){
     bx.querySelectorAll('[data-eps]').forEach(b=>b.classList.toggle('red',(b.dataset.eps==='1')===!!UI.allEps));bx.querySelectorAll('[data-cn]').forEach(b=>b.classList.toggle('red',(b.dataset.cn==='1')===!!UI.nocine));
     bx.querySelectorAll('[data-pf]').forEach(b=>b.classList.toggle('red',(b.dataset.pf==='1')===!!UI.perf));
     let an=false;try{an=!!(window.Android&&Android.autoNext&&Android.autoNext())}catch(e){}bx.querySelectorAll('[data-an]').forEach(b=>b.classList.toggle('red',(b.dataset.an==='1')===an));
+    let op=false;try{op=!!(window.Android&&Android.ownPlayer&&Android.ownPlayer())}catch(e){}bx.querySelectorAll('[data-op]').forEach(b=>b.classList.toggle('red',(b.dataset.op==='1')===op));
     let ia=false;try{ia=!!(window.Android&&Android.introAuto&&Android.introAuto())}catch(e){}bx.querySelectorAll('[data-ia]').forEach(b=>b.classList.toggle('red',(b.dataset.ia==='1')===ia));
     bx.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('red',(b.dataset.rm==='1')===rmState().on))};
   mark();
@@ -1331,6 +1333,7 @@ function openSettings(){
     el.innerHTML=r.ip?'افتح من الموبايل (على نفس الواي فاي):<br><b dir="ltr" style="word-break:break-all">http://'+esc(r.ip)+':'+r.port+'/?k='+esc(r.pin)+'</b><br>الرقم السري '+esc(r.pin)+' — بيمنع أي حد تاني على الشبكة. <button class="fbtn" id="np" data-nav style="min-width:0;padding:4px 10px;font-size:13px">غيّر الرقم</button>':'التلفزيون مش متصل بواي فاي.';
     const n=$('#np');if(n)n.onclick=()=>{try{Android.newRemotePin()}catch(e){}setTimeout(rmi,500)}};
   bx.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{try{Android.setRemote(b.dataset.rm==='1')}catch(e){}setTimeout(()=>{mark();rmi()},500)});
+  bx.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{try{Android.setOwnPlayer(b.dataset.op==='1')}catch(e){}mark();toast(b.dataset.op==='1'?'🎬 مشغّل ساجو شغّال':'🎬 مشغّل ساجو اتقفل')});
   bx.querySelectorAll('[data-ia]').forEach(b=>b.onclick=()=>{try{Android.setIntroAuto(b.dataset.ia==='1')}catch(e){}mark();toast(b.dataset.ia==='1'?'⏭ هيتخطّى المقدمة لوحده':'اتقفل تخطّي المقدمة')});
   rmi();
   bx.querySelectorAll('[data-an]').forEach(b=>b.onclick=()=>{try{Android.setAutoNext(b.dataset.an==='1')}catch(e){}mark();toast(b.dataset.an==='1'?'▶ الحلقة التالية هتفتح لوحدها':'اتقفل التشغيل التلقائي')});
