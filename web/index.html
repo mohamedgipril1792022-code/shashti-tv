@@ -108,7 +108,7 @@ footer{text-align:center;margin-top:30px}
 #modal.open{display:flex}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:22px;width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px}
 .box h3{margin:0 0 14px;font-size:clamp(18px,1.8vw,28px)}
-.box label{display:block;font-weight:700;margin:12px 0 4px;font-size:clamp(14px,1.3vw,20px)}
+.box label{display:block;font-weight:700;margin:9px 0 3px;font-size:clamp(14px,1.3vw,20px)}
 .box input,.box select{width:100%;background:#0f0a0b;color:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:16px Cairo,sans-serif}
 .box input[dir=ltr]{text-align:left}
 .prev{display:flex;gap:12px;align-items:center;margin-top:6px}
@@ -239,7 +239,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٧٥',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ١٢:٤٠ ص'};
+const VERSION={n:'١٧٦',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ١٢:٤٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1295,16 +1295,15 @@ function openSettings(){
    <label>حجم الخط</label><div class="acts"><button class="fbtn" data-nav data-z="0.9">صغير</button><button class="fbtn" data-nav data-z="1">عادي</button><button class="fbtn" data-nav data-z="1.15">كبير</button></div>
    <label>تكملة المشاهدة</label><div class="acts"><button class="fbtn" data-nav data-eps="0">بلاطة لكل مسلسل</button><button class="fbtn" data-nav data-eps="1">كل الحلقات</button></div>
    <label>الخلفية السينمائية</label><div class="acts"><button class="fbtn" data-nav data-cn="0">شغالة</button><button class="fbtn" data-nav data-cn="1">مقفولة</button></div>
-   <label>🚀 وضع الأداء (للأجهزة الضعيفة)</label><div class="acts"><button class="fbtn" data-nav data-pf="1">شغّال</button><button class="fbtn" data-nav data-pf="0">مقفول</button></div><div class="hint">بيقفل الخلفية السينمائية وكل الحركات والانتقالات — بيخلي التنقل أخف على البوكس.</div>
-   <label>🔥 الجديد والترند (من مواقعك)</label><div class="acts"><button class="fbtn" data-nav data-tn="0">شغّال</button><button class="fbtn" data-nav data-tn="1">مقفول</button><button class="fbtn" data-nav id="trnow">🔄 حدّث دلوقتي</button><button class="fbtn" data-nav id="trpick">☑ اختار المواقع</button><button class="fbtn" data-nav id="keytest">🎮 اختبار الريموت</button></div><div class="hint" id="trsrc"></div>
-   ${hasSleep?'<label>😴 مؤقّت النوم'+(left>0?' — فاضل '+left+' د':'')+'</label><div class="acts"><button class="fbtn" data-nav data-sl="30">٣٠ د</button><button class="fbtn" data-nav data-sl="60">ساعة</button><button class="fbtn" data-nav data-sl="90">ساعة ونص</button><button class="fbtn del" data-nav data-sl="0">إلغاء</button></div><div class="hint">بعد المدة التطبيق يوقّف الفيديو ويرجع للرئيسية. اضبطه قبل ما تفتح الموقع.</div>':''}
-   ${window.Android&&Android.setAutoNext?'<label>▶ الحلقة التالية تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-an="1">شغّالة</button><button class="fbtn" data-nav data-an="0">مقفولة</button></div><div class="hint">لما الحلقة تخلص، اللي بعدها تفتح لوحدها بعد ٨ ثواني. Back بيلغيها.</div>':''}
+   <label>🚀 وضع الأداء (للأجهزة الضعيفة)</label><div class="acts"><button class="fbtn" data-nav data-pf="1">شغّال</button><button class="fbtn" data-nav data-pf="0">مقفول</button></div>
+   <label>🔥 الجديد والترند (من مواقعك)</label><div class="acts"><button class="fbtn" data-nav data-tn="0">شغّال</button><button class="fbtn" data-nav data-tn="1">مقفول</button><button class="fbtn" data-nav id="trnow">🔄 حدّث دلوقتي</button><button class="fbtn" data-nav id="trpick">☑ اختار المواقع</button><button class="fbtn" data-nav id="keytest">🎮 اختبار الريموت</button></div>
+   ${hasSleep?'<label>😴 مؤقّت النوم'+(left>0?' — فاضل '+left+' د':'')+'</label><div class="acts"><button class="fbtn" data-nav data-sl="30">٣٠ د</button><button class="fbtn" data-nav data-sl="60">ساعة</button><button class="fbtn" data-nav data-sl="90">ساعة ونص</button><button class="fbtn del" data-nav data-sl="0">إلغاء</button></div>':''}
+   ${window.Android&&Android.setAutoNext?'<label>▶ الحلقة التالية تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-an="1">شغّالة</button><button class="fbtn" data-nav data-an="0">مقفولة</button></div>':''}
    ${window.Android&&Android.remoteInfo?'<label>📱 ريموت الموبايل</label><div class="acts"><button class="fbtn" data-nav data-rm="1">شغّال</button><button class="fbtn" data-nav data-rm="0">مقفول</button></div><div class="hint" id="rmi"></div>':''}
-   ${window.Android&&Android.setOwnPlayer?'<label>🎬 مشغّل ساجو (تجريبي)</label><div class="acts"><button class="fbtn" data-nav data-op="1">شغّال</button><button class="fbtn" data-nav data-op="0">مقفول</button></div><div class="hint">لما يتفتح فيديو على موقع، دوس Menu واختار «شغّل في مشغّل ساجو». لو الموقع محمي أو الفيديو ما اتلقطش، بيكمل بمشغّل الموقع عادي. تحريك ١٠ ثواني بالأسهم.</div>':''}
-   ${window.Android&&Android.setIntroAuto?'<label>⏭ تخطّي المقدمة تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-ia="1">شغّال</button><button class="fbtn" data-nav data-ia="0">مقفول</button></div><div class="hint">قدّم المقدمة بإيدك مرة في أول أي حلقة، والتطبيق بيفتكر المدة لنفس الموقع ويتخطّاها لوحده بعد كده.</div>':''}
-   <label>↕ ترتيب الصفوف</label><div id="roL"></div><div class="hint">حرّك أي صف فوق أو تحت بالأسهم — الترتيب بيتحفظ على الجهاز ده.</div>
-   <label>🧒 وضع الأطفال</label><div class="acts"><button class="fbtn" id="kdb" data-nav>إعداد وضع الأطفال</button></div>
-   <label>🔒 قفل المجموعات</label><div class="acts"><button class="fbtn" id="lkb" data-nav>إدارة القفل</button></div>
+   ${window.Android&&Android.setOwnPlayer?'<label>🎬 مشغّل ساجو </label><div class="acts"><button class="fbtn" data-nav data-op="1">شغّال</button><button class="fbtn" data-nav data-op="0">مقفول</button></div>':''}
+   ${window.Android&&Android.setIntroAuto?'<label>⏭ تخطّي المقدمة تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-ia="1">شغّال</button><button class="fbtn" data-nav data-ia="0">مقفول</button></div>':''}
+   <label>↕ ترتيب الصفوف</label><div class="acts"><button class="fbtn" id="roT" data-nav>تعديل الترتيب</button></div><div id="roL" style="display:none"></div>
+   <label>🧒 الأطفال والقفل</label><div class="acts"><button class="fbtn" id="kdb" data-nav>🧒 وضع الأطفال</button><button class="fbtn" id="lkb" data-nav>🔒 قفل المجموعات</button></div>
    <div class="acts"><button class="fbtn red" id="cc" data-nav>تمام</button></div>`);
   const bx=$('#box');
   const mark=()=>{bx.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('red',b.dataset.th===UI.theme));bx.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('red',+b.dataset.z===+UI.zoom));
@@ -1338,6 +1337,7 @@ function openSettings(){
   rmi();
   bx.querySelectorAll('[data-an]').forEach(b=>b.onclick=()=>{try{Android.setAutoNext(b.dataset.an==='1')}catch(e){}mark();toast(b.dataset.an==='1'?'▶ الحلقة التالية هتفتح لوحدها':'اتقفل التشغيل التلقائي')});
   bx.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{try{Android.sleepTimer(+b.dataset.sl)}catch(e){}toast(+b.dataset.sl?'😴 هيقفل بعد '+b.dataset.sl+' دقيقة':'اتلغى مؤقّت النوم');closeModal()});
+  const roT=$('#roT');if(roT)roT.onclick=()=>{const r=$('#roL');const on=r.style.display==='none';r.style.display=on?'block':'none';roT.textContent=on?'إخفاء الترتيب':'تعديل الترتيب'};
   const roL=$('#roL'),paintRO=()=>{roL.innerHTML=rowOrder().map((k,i)=>'<div class="ro"><b>'+esc(ROW_LABELS[k]||k)+'</b><button class="hbtn" data-nav data-up="'+i+'">▲</button><button class="hbtn" data-nav data-dn="'+i+'">▼</button></div>').join('');
     roL.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mvRO(+b.dataset.up,-1));
     roL.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mvRO(+b.dataset.dn,1))};
