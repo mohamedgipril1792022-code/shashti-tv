@@ -239,7 +239,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٧٠',date:'٣٠-١١-٢٠٢٦',created:'الإثنين ٣٠ نوفمبر ٢٠٢٦ – ١:١٠ ص'};
+const VERSION={n:'١٧١',date:'٠١-١٢-٢٠٢٦',created:'الثلاثاء ١ ديسمبر ٢٠٢٦ – ١١:٢٠ م'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -673,7 +673,9 @@ function seriesKey(c){
   if(c.solo)return 'i:'+c.id;
   if(c.sgroup)return 'm:'+c.sgroup;
   const t=String(c.title||'');
-  if(!/[\d٠-٩]/.test(t)||vkey(c.url).indexOf('yt:')===0)return 'i:'+c.id;
+  if(!/[\d٠-٩]/.test(t))return 'i:'+c.id;
+  // v171: يوتيوب بيتجمّع بس لو العنوان نفسه بيقول مسلسل/حلقة (فيفا اطاطا ٣ و٤ = بلاطة واحدة)؛ أي فيديو تاني لوحده
+  if(vkey(c.url).indexOf('yt:')===0&&!/حلق|مسلسل|\bep(?:isode)?\.?\s*\d/i.test(t))return 'i:'+c.id;
   return 'a:'+hostOf(c.url)+'|'+t.replace(/[\d٠-٩]+/g,'#').replace(/\s+/g,' ').trim().toLowerCase();
 }
 // the continue row is for series and films: a YouTube video only belongs in it when its title says episode
@@ -1255,7 +1257,9 @@ function autoBackup(){try{
   else{const r=+localStorage.getItem('shashti-bkremind')||0;if(Date.now()-r>864e5){localStorage.setItem('shashti-bkremind',String(Date.now()));toast('💾 عدّى أسبوع على آخر نسخة احتياطية — دوس «نسخة احتياطية»')}}
 }catch(e){}}
 /* ---------- settings: theme + text size ---------- */
-const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.parse(localStorage.getItem(UIK)||'{}'))}catch(e){}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
+const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.parse(localStorage.getItem(UIK)||'{}'))}catch(e){}
+// v171: طلبه: المسلسل بلاطة واحدة في تكملة المشاهدة — مرة واحدة بس نرجّع «كل الحلقات» لوضع التجميع (يقدر يغيّره بعدها من الإعدادات)
+if(!UI.m171){UI.allEps=false;UI.m171=1;try{localStorage.setItem(UIK,JSON.stringify(UI))}catch(e){}}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
 const ROW_LABELS={cont:'▶ تكملة المشاهدة',my:'📺 مسلسلاتك',trend:'🔥 الجديد والترند',sar:'📺 مسلسلات عربية',sfr:'🎭 مسلسلات أجنبية',str:'🇹🇷 مسلسلات تركية',mar:'🎬 أفلام عربية',mfr:'🍿 أفلام أجنبية',later:'⏳ هتفرج عليه بعدين',visit:'🕘 آخر ما شاهدت',sites:'⭐ مواقعي',matches:'⚽ ماتشات الكورة'};
 const ROW_DEF=['cont','sites','matches','my','trend','sar','sfr','str','mar','mfr','later','visit'];   // ترتيب البيت اللي طلبه: تكملة ← مواقعي ← الماتشات ← الباقي
 function rowOrder(){const o=(UI.rowOrder||[]).filter(k=>ROW_DEF.indexOf(k)>=0);ROW_DEF.forEach(k=>{if(o.indexOf(k)<0)o.push(k)});return o}
