@@ -31,4 +31,39 @@
       if (t > 30 && v.currentTime < 5 && t < v.duration * 0.97) { try { v.currentTime = t - 3; } catch (e) { } }
     }, true);
   })();
+  // Sajo's own player: tell the app which video address this page (or this embedded frame) is really playing
+  (function () {
+    var seen = {};
+    function report(u, why) {
+      try {
+        if (!u || typeof u !== 'string' || /^(blob|data|javascript):/i.test(u)) return;
+        u = new URL(u, location.href).href;
+        if (seen[u]) return;
+        seen[u] = 1;
+        if (A.mediaFound) A.mediaFound(u, location.href, why || '');
+      } catch (e) { }
+    }
+    var RE = /m3u8|\.mpd|\.mp4/i;
+    function fromEl(v) {
+      try {
+        if (!v || v.tagName !== 'VIDEO') return;
+        report(v.currentSrc || v.src, 'el');
+        var ss = v.querySelectorAll('source');
+        for (var i = 0; i < ss.length; i++) report(ss[i].src, 'src');
+      } catch (e) { }
+    }
+    ['loadedmetadata', 'playing', 'play'].forEach(function (n) {
+      document.addEventListener(n, function (ev) { fromEl(ev.target); }, true);
+    });
+    try {
+      var xo = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (m, u) { try { if (RE.test(String(u))) report(String(u), 'xhr'); } catch (e) { } return xo.apply(this, arguments); };
+    } catch (e) { }
+    try {
+      var of = window.fetch;
+      if (of) window.fetch = function (i) { try { var u = typeof i === 'string' ? i : (i && i.url); if (RE.test(String(u))) report(String(u), 'fetch'); } catch (e) { } return of.apply(this, arguments); };
+    } catch (e) { }
+    // a player that started before this script ran
+    setTimeout(function () { try { var vs = document.querySelectorAll('video'); for (var i = 0; i < vs.length; i++) fromEl(vs[i]); } catch (e) { } }, 1500);
+  })();
 })();
