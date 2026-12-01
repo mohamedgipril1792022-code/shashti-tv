@@ -72,7 +72,7 @@ public class PlayerActivity extends Activity {
         long start = sp.getLong(key, 0);
         player.setMediaItem(MediaItem.fromUri(url), start > 10000 ? start : 0);
         player.addListener(new Player.Listener() {
-            @Override public void onPlayerError(PlaybackException e) { fallback(); }
+            @Override public void onPlayerError(PlaybackException e) { String m = e.getErrorCodeName(); try { Throwable c = e.getCause(); if (c != null && c.getMessage() != null) m += " " + c.getMessage(); } catch (Throwable ignored) { } fallback(m.length() > 90 ? m.substring(0, 90) : m); }
             @Override public void onPlaybackStateChanged(int st) {
                 if (st == Player.STATE_ENDED) { sp.edit().remove(key).apply(); }
             }
@@ -83,10 +83,10 @@ public class PlayerActivity extends Activity {
         h.postDelayed(saver, 5000);
     }
 
-    private void fallback() {
+    private void fallback(String err) {
         if (failed) return;
         failed = true;
-        setResult(RESULT_FALLBACK);
+        setResult(RESULT_FALLBACK, new android.content.Intent().putExtra("err", err));
         finish();
     }
 

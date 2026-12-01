@@ -1425,20 +1425,28 @@ public class MainActivity extends Activity {
     // ---- Sajo's own player: the video address the page asked for (m3u8 / mpd / mp4), played in PlayerActivity
     private final java.util.concurrent.CopyOnWriteArrayList<String[]> mediaCands = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile boolean mediaToasted = false;
-    private static final java.util.regex.Pattern MEDIA_RE = java.util.regex.Pattern.compile("\\.(m3u8|mpd|mp4)(\\?|#|$)");
+    private static final java.util.regex.Pattern MEDIA_RE = java.util.regex.Pattern.compile("m3u8|\\.mpd|\\.mp4");
+    private String lastPlayerErr = "";
 
     private boolean ownPlayerOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ownplayer", false); }
 
     private void captureMedia(WebResourceRequest r) {
         if (!ownPlayerOn() || isYt(pageHost)) return;
         String u = r.getUrl().toString();
-        String low = u.toLowerCase(java.util.Locale.US);
-        if (!MEDIA_RE.matcher(low).find()) return;
-        if (low.contains("doubleclick") || low.contains("/ads/") || low.contains("preroll") || low.contains("googlevideo.com")) return;
-        for (String[] c : mediaCands) if (c[0].equals(u)) return;
+        if (!MEDIA_RE.matcher(u.toLowerCase(java.util.Locale.US)).find()) return;
         java.util.Map<String, String> h = r.getRequestHeaders();
-        mediaCands.add(new String[]{u, h == null ? null : h.get("Referer"), h == null ? null : h.get("Origin"), h == null ? null : h.get("User-Agent")});
-        while (mediaCands.size() > 8) mediaCands.remove(0);
+        addMedia(u, h == null ? null : h.get("Referer"), h == null ? null : h.get("Origin"), h == null ? null : h.get("User-Agent"), "net");
+    }
+
+    /** from the network layer or from the page's own script (video element / XHR / fetch) */
+    private void addMedia(String u, String referer, String origin, String ua, String how) {
+        if (!ownPlayerOn() || isYt(pageHost) || u == null || !u.startsWith("http")) return;
+        String low = u.toLowerCase(java.util.Locale.US);
+        if (low.contains("doubleclick") || low.contains("/ads/") || low.contains("preroll") || low.contains("googlevideo.com")
+            || low.endsWith(".vtt") || low.endsWith(".srt") || low.endsWith(".jpg") || low.endsWith(".png") || low.contains(".ts?") || low.endsWith(".ts")) return;
+        for (String[] c : mediaCands) if (c[0].equals(u)) return;
+        mediaCands.add(new String[]{u, referer, origin, ua, how});
+        while (mediaCands.size() > 12) mediaCands.remove(0);
         if (!mediaToasted) {
             mediaToasted = true;
             runOnUiThread(() -> android.widget.Toast.makeText(this, "▶ مشغّل ساجو جاهز: دوس Menu واختار «شغّل في مشغّل ساجو»", android.widget.Toast.LENGTH_LONG).show());
@@ -1455,6 +1463,7 @@ public class MainActivity extends Activity {
             }
             if (best != null) return best;
         }
+        for (int i = mediaCands.size() - 1; i >= 0; i--) { String[] c = mediaCands.get(i); if ("el".equals(c[4]) || "src".equals(c[4])) return c; }
         return null;
     }
 
@@ -1475,11 +1484,34 @@ public class MainActivity extends Activity {
     }
 
     private void showSiteMenu() {
-        final String[] media = ownPlayerOn() ? bestMedia() : null;
-        if (media == null) { showSiteMenuFull(); return; }
+        if (!ownPlayerOn()) { showSiteMenuFull(); return; }
+        final String[] media = bestMedia();
+        String[] items = {
+            media != null ? "▶ شغّل في مشغّل ساجو" : "🎬 مشغّل ساجو: ما لقيتش فيديو لسه (شغّل الفيديو الأول وارجع)",
+            "🔎 اللي اتلقط في الصفحة دي (" + mediaCands.size() + ")",
+            "⋯ باقي القايمة"
+        };
         new android.app.AlertDialog.Builder(this).setTitle("🎬 مشغّل ساجو")
-            .setItems(new String[]{"▶ شغّل في مشغّل ساجو", "⋯ باقي القايمة"}, (d, w) -> { if (w == 0) openOwnPlayer(media); else showSiteMenuFull(); })
+            .setItems(items, (d, w) -> {
+                if (w == 0 && media != null) openOwnPlayer(media);
+                else if (w == 1) showMediaDiag();
+                else showSiteMenuFull();
+            })
             .show();
+    }
+
+    private void showMediaDiag() {
+        StringBuilder b = new StringBuilder();
+        for (String[] c : mediaCands) {
+            String u = c[0];
+            String host = "", path = "";
+            try { Uri x = Uri.parse(u); host = String.valueOf(x.getHost()); path = String.valueOf(x.getLastPathSegment()); } catch (Exception ignored) { }
+            if (path.length() > 40) path = path.substring(0, 40);
+            b.append("• [").append(c[4]).append("] ").append(host).append(" / ").append(path).append("\n");
+        }
+        if (b.length() == 0) b.append("مفيش حاجة اتلقطت في الصفحة دي.\n");
+        if (!lastPlayerErr.isEmpty()) b.append("\nآخر خطأ في المشغّل: ").append(lastPlayerErr);
+        new android.app.AlertDialog.Builder(this).setTitle("اللي اتلقط").setMessage(b.toString()).setPositiveButton("تمام", null).show();
     }
 
     private void showSiteMenuFull() {
@@ -1615,7 +1647,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         if (req == 77) {
-            if (res == PlayerActivity.RESULT_FALLBACK) android.widget.Toast.makeText(this, "رجعنا لمشغّل الموقع (المشغّل بتاعنا مقدرش يشغّل الفيديو ده)", android.widget.Toast.LENGTH_LONG).show();
+            if (res == PlayerActivity.RESULT_FALLBACK) {
+                lastPlayerErr = data != null && data.getStringExtra("err") != null ? data.getStringExtra("err") : "";
+                android.widget.Toast.makeText(this, "رجعنا لمشغّل الموقع (مشغّل ساجو مقدرش يشغّل الفيديو ده" + (lastPlayerErr.isEmpty() ? "" : ": " + lastPlayerErr) + ")", android.widget.Toast.LENGTH_LONG).show();
+            }
             return;
         }
         if (req == FILE_REQ && fileCallback != null) {
@@ -2189,6 +2224,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (remoteSrv != null) { stopRemote(); startRemote(); } });
         }
         /** intro skipping: learned from the viewer, applied by itself when the setting is on */
+        @JavascriptInterface
+        public void mediaFound(String url, String frame, String why) {
+            try { addMedia(url, frame, null, null, "el".equals(why) || "src".equals(why) ? why : "js"); } catch (Throwable ignored) { }
+        }
         @JavascriptInterface
         public boolean ownPlayer() { return ownPlayerOn(); }
         @JavascriptInterface
