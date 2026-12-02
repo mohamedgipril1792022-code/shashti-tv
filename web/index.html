@@ -249,7 +249,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٨٢',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ١١:٥٠ م'};
+const VERSION={n:'١٨٣',date:'٠٣-١٢-٢٠٢٦',created:'الخميس ٣ ديسمبر ٢٠٢٦ – ١٢:٠٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -270,7 +270,7 @@ function cloudWrite(id,fn){
   });
 }
 function put(o){items.set(o.id,o);saveLocal();render();if(col){const c=col;cloudWrite(o.id,()=>c.doc(o.id).set(o))}}
-function del(id){if(id==='s-goals-ys'){try{localStorage.setItem('goals-del','1')}catch(e){}}items.delete(id);saveLocal();render();if(col){const c=col;cloudWrite(id,()=>c.doc(id).delete())}}
+function del(id){if(id==='s-goals-ys'){try{localStorage.setItem('goals-del','1')}catch(e){}}if(/^s-(akwam|brsteej)$/.test(id)){try{localStorage.setItem('tile-del-'+id,'1')}catch(e){}}items.delete(id);saveLocal();render();if(col){const c=col;cloudWrite(id,()=>c.doc(id).delete())}}
 
 async function initCloud(){
   if(!window.claude||!claude.use)return;
@@ -1884,6 +1884,12 @@ function ensureGoals(){try{if(localStorage.getItem('goals-del')==='1')return;con
   if(cur&&sites().some(x=>x.id==='s-goals-ys'))return;
   put({id:'s-goals-ys',kind:'site',name:'⚽ مباريات وأهداف اليوم',url:NEW,icon:'auto:www.ysscores.com',fav:true,order:-1,createdAt:Date.now()})}catch(e){}}
 [3500,9000,20000].forEach(t=>setTimeout(ensureGoals,t));
+/* v183: بلاطتا «أكوام» و«برستيج» — بتتضافوا لو مش موجودين (على أي عنوان ليهم) ومفيش حذف صريح منك */
+function ensureTiles(){try{[['s-akwam','أكوام','https://akwam.ss/','akwam.ss',/akwam|أكوام|اكوام/i],['s-brsteej','برستيج','https://brsteej.cfd/home03','brsteej.cfd',/brsteej|brstej|برستيج/i]].forEach(t=>{
+  if(localStorage.getItem('tile-del-'+t[0])==='1'||items.has(t[0]))return;
+  if(sites().some(x=>t[4].test((x.url||'')+' '+(x.name||''))))return;
+  put({id:t[0],kind:'site',name:t[1],url:t[2],icon:'auto:'+t[3],fav:true,createdAt:Date.now()})})}catch(e){}}
+[3800,9500,20500].forEach(t=>setTimeout(ensureTiles,t));
 setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VERSION.n||Date.now()-TR.at>10*60e3),2500);setInterval(()=>trRefresh(false),10*60e3);requestAnimationFrame(trTick);setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);setInterval(checkMatches,60e3);setInterval(checkLinks,10*60e3);renderMatches();setTimeout(()=>matchRefresh(false),4000);setInterval(()=>matchRefresh(false),20*60e3);
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
 </script>
