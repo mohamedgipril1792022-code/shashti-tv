@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
-                    blockedToast();
+                    blockedToast("قائمة", r.getUrl().toString());
                     return true;
                 }
                 // a jump to another site after a tap (popunder ads ride the first tap): keep this page, open it behind like a popup.
@@ -383,10 +383,10 @@ public class MainActivity extends Activity {
         diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
-        if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast(); return; }  // listed popup ad
+        if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast("قائمة", url); return; }  // listed popup ad
         // WebView sometimes reports gesture=false for a window.open fired inside a real tap handler
         // (krmzy opens the episode like that while the ad takes the page); a tap in the last 3s counts as a click
-        if (!gesture && System.currentTimeMillis() - lastTapAt > 3000) { blockedToast(); return; }   // opened without a click
+        if (!gesture && System.currentTimeMillis() - lastTapAt > 3000) { blockedToast("بدون-ضغطة", url); return; }   // opened without a click
         // only on ysscores.com (match site): a clicked new-window link opens in front; YouTube goes to the chosen player
         if (pageHost != null && pageHost.toLowerCase().endsWith("ysscores.com")) {
             if (isYt(host) && tryYoutubeApp(url)) return;
@@ -425,10 +425,16 @@ public class MainActivity extends Activity {
             root.addView(bgTab, 0, new FrameLayout.LayoutParams(1, 1));
         }
         bgTab.loadUrl(url);
-        toast("📑 صفحة اتفتحت في الخلفية (Menu لو عايز تشوفها)");
+        toast("📑 خلفية: " + (host != null ? host : url));
     }
 
-    private void blockedToast() { toast("🛡 اتمنع إعلان"); }
+    private void blockedToast() { blockedToast("؟", null); }
+    // diagnostic: says which rule fired and for which host, so a single tap report tells us the exact path
+    private void blockedToast(String why, String url) {
+        String h = null;
+        try { h = url != null ? Uri.parse(url).getHost() : null; } catch (Exception ignored) { }
+        toast("🛡 اتمنع إعلان [" + why + "]" + (h != null ? ": " + h : ""));
+    }
 
     private void toast(String t) {
         long now = System.currentTimeMillis();
@@ -2294,13 +2300,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void probe(String line) { synchronized (probeLines) { if (probeLines.size() < 12) probeLines.add(line); } }
         @JavascriptInterface
-        public void fsOn() { runOnUiThread(() -> { setStretched(true); autoCloseAds(); showMediaBar("⛶ ملء الشاشة — Back للخروج"); }); }
+        public void fsOn() { runOnUiThread(() -> { setStretched(true); autoCloseAds(); showMediaBar("⛶ ملء الشاشة"); }); }
         @JavascriptInterface
         public void fsOff() { runOnUiThread(() -> setStretched(false)); }
         @JavascriptInterface
         public void mediaInfo(String cmd, double cur, double dur, boolean paused) {
             runOnUiThread(() -> {
-                String t = (paused ? "⏸" : "▶") + "   " + hms(cur) + (dur > 0 ? " / " + hms(dur) : "") + "\n◀ ترجيع   ·   OK " + (paused ? "تشغيل" : "إيقاف") + "   ·   تقديم ▶";
+                String t = (paused ? "⏸" : "▶") + "   " + hms(cur) + (dur > 0 ? " / " + hms(dur) : "");   // the remote-key explanation line was removed at his request
                 if (customView != null && mediaToast == null) { /* the full-screen view covers our views: use a toast there */ }
                 if (customView != null) {
                     if (mediaToast != null) mediaToast.cancel();
