@@ -239,7 +239,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٧٢',date:'٠١-١٢-٢٠٢٦',created:'الثلاثاء ١ ديسمبر ٢٠٢٦ – ١١:٢٠ م'};
+const VERSION={n:'١٧٣',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ٣:١٠ م'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1477,7 +1477,15 @@ const TR_CATALOG=[
    ['/category/arabic-movies/','m','mar'],['/category/arabic-series/','s','sar']]],
  // شوف لايف: هو مختاره للتركي — بنقرا منه صفوفه التركية بس
  [/shooflive|shoof|شوف/i,[
-   ['/turkish-series/','s','str'],['/dubbed-series/','s','str']]]
+   ['/turkish-series/','s','str'],['/dubbed-series/','s','str']]],
+ // أكوام: أقسامه بالأرقام — 29 عربي، 30 أجنبي، 32 تركي (المسلسلات والأفلام نفس الأرقام)
+ [/akwam|أكوام|اكوام/i,[
+   ['/series?section=29','s','sar'],['/movies?section=29','m','mar'],
+   ['/series?section=32','s','str'],['/series?section=30','s','sfr'],['/movies?section=30','m','mfr']]],
+ // برستيج: أقسامه سنة بسنة (arab8 مسلسلات عربية، eg8 مصرية، aflam02 أفلام عربية)
+ [/brstee?j|برستيج/i,[
+   ['/cat03.php?cat=arab8-2025','s','sar'],['/cat03.php?cat=eg8-2025','s','sar'],
+   ['/cat03.php?cat=aflam02-2024','m','mar'],['/cat03.php?cat=aflamajnby3-2024','m','mfr']]]
 ];
 function trCatCfg(s){
   const h=(s.name||'')+' '+(hostOf(s.url)||'');
@@ -1675,7 +1683,7 @@ function trEligibleList(){
 }
 // sites that lead a category by default (his call). The name or the host has to match, and his own
 // per-site pick still wins over this: ticking a category in a site's settings makes that site lead it.
-const TR_PREF=[[/توب\s*سينما|top\s*-?cinema|topcinema/i,['sfr','mfr']],[/عرب\s*سيد|arab\s*s?eed|arabs?eed/i,['sar','mar']],[/توك\s*توك|توك\s*تيك|toc?k\s*-?toc?k|toktok|tiktok/i,['sfr','mfr']],[/شوف\s*تي\s*في|شوف\s*تيفي|شوف\s*تى\s*فى|شوف\s*لايف|shoo?f\s*-?tv|shof\s*-?tv|shooflive/i,['str']]];
+const TR_PREF=[[/توب\s*سينما|top\s*-?cinema|topcinema/i,['sfr','mfr']],[/عرب\s*سيد|arab\s*s?eed|arabs?eed/i,['sar','mar']],[/توك\s*توك|توك\s*تيك|toc?k\s*-?toc?k|toktok|tiktok/i,['sfr','mfr']],[/شوف\s*تي\s*في|شوف\s*تيفي|شوف\s*تى\s*فى|شوف\s*لايف|shoo?f\s*-?tv|shof\s*-?tv|shooflive/i,['str']],[/أكوام|اكوام|akwam/i,['sar','mar']],[/برستيج|brstee?j/i,['sar','mar']]];
 function trPref(s,cat){
   if(!s)return false;
   const h=(s.name||'')+' '+(hostOf(s.url)||'');
