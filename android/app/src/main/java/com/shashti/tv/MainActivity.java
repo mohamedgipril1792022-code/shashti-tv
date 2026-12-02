@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     private String launchUrl = null;
     private long launchAt = 0;
     private volatile long lastTapAt = 0;   // last real tap on the page (WebView sometimes reports gesture=false for a clicked window.open)
+    private volatile String tapPageUrl = null;   // where the page was when that tap landed: the popunder rescue only fires while the page never moved
     private boolean launchNoted = false;
 
     // the hiding rules of the lists, applied in every frame (players included) as soon as a document starts
@@ -110,7 +111,7 @@ public class MainActivity extends Activity {
         // jumps to its first button («＋») instead of acting on the tile that was pressed
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
-        web.setOnTouchListener((tv, ev) -> { if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { lastTapAt = System.currentTimeMillis(); if (!tv.hasFocus()) tv.requestFocus(); } return false; });
+        web.setOnTouchListener((tv, ev) -> { if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { lastTapAt = System.currentTimeMillis(); tapPageUrl = web.getUrl(); if (!tv.hasFocus()) tv.requestFocus(); } return false; });
 
         // seeded with his approval (Dec 2): fasselhd.com's backend is dead for everyone (its panel API is gone), the working official flow is faselhd.cc — the launcher's applyRedirects moves his «فاصل hd» tile by itself
         try {
@@ -273,7 +274,8 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
-                    blockedToast("قائمة", r.getUrl().toString());
+                    blockedToast("صفحة", r.getUrl().toString());
+                    rescueTap();
                     return true;
                 }
                 // a jump to another site after a tap (popunder ads ride the first tap): keep this page, open it behind like a popup.
@@ -393,7 +395,7 @@ public class MainActivity extends Activity {
         diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
-        if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast("قائمة", url); return; }  // listed popup ad
+        if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast("قائمة", url); rescueTap(); return; }  // listed popup ad
         // WebView sometimes reports gesture=false for a window.open fired inside a real tap handler
         // (krmzy opens the episode like that while the ad takes the page); a tap in the last 3s counts as a click
         if (!gesture && System.currentTimeMillis() - lastTapAt > 3000) { blockedToast("بدون-ضغطة", url); return; }   // opened without a click
@@ -436,6 +438,26 @@ public class MainActivity extends Activity {
         }
         bgTab.loadUrl(url);
         toast("📑 خلفية: " + (host != null ? host : url));
+    }
+
+    /** popunder arm: the tap fires an ad (blocked above) and the site swallows the real navigation.
+        The injected click recorder (SK_JS) remembers the tapped link: follow it ourselves while the page never moved. */
+    private void rescueTap() {
+        if (pageHost == null || atHome()) return;
+        if (System.currentTimeMillis() - lastTapAt > 2500) return;
+        web.evaluateJavascript("(function(){try{var t=window.__sajoTap;return (t&&Date.now()-t.t<2500)?t.u:''}catch(e){return ''}})()", val -> {
+            String u = val == null ? "" : val.trim();
+            if (u.length() >= 2 && u.charAt(0) == '"' && u.charAt(u.length() - 1) == '"') u = u.substring(1, u.length() - 1);
+            if (u.isEmpty() || u.equals("null")) return;
+            String cur = web.getUrl();
+            if (cur != null && tapPageUrl != null && !cur.equals(tapPageUrl)) return;   // the page already moved on its own
+            if (u.equals(cur)) return;
+            Uri pu = Uri.parse(u);
+            String h = pu.getHost(), sch = pu.getScheme();
+            if (h == null || sch == null || !(sch.equals("http") || sch.equals("https"))) return;
+            if (adblock.shouldBlock(u, pageHost, FilterEngine.POPUP)) return;   // the tapped link itself is the ad
+            if (FilterEngine.sameSite(pageHost, h) || navAllowed(h)) { diag("RESCUE " + u); web.loadUrl(u); }
+        });
     }
 
     private void blockedToast() { blockedToast("؟", null); }
@@ -1731,6 +1753,7 @@ public class MainActivity extends Activity {
         "if(from<180&&to-from>=25&&to-from<=240&&to<=330&&window.Android&&Android.introLearn){try{Android.introLearn(location.hostname,Math.round(to))}catch(e){}}})}" +
         "function scan(){var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++)watch(vs[i])}" +
         "try{scan();setInterval(scan,2000)}catch(e){}" +
+        "document.addEventListener('click',function(e){try{var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/^https?:/i.test(a.href))window.__sajoTap={u:a.href,t:Date.now()}}catch(x){}},true);" +
         "})()";
 
     // auto-next: when an episode ends, the next one opens by itself after a short countdown (opt-in, from the launcher's settings)
