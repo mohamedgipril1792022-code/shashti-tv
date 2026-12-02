@@ -1826,6 +1826,7 @@ public class MainActivity extends Activity {
         "function scan(){var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++)watch(vs[i])}" +
         "try{scan();setInterval(scan,2000)}catch(e){}" +
         "document.addEventListener('click',function(e){try{var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/^https?:/i.test(a.href))window.__sajoTap={u:a.href,t:Date.now()}}catch(x){}},true);" +
+        "document.addEventListener('timeupdate',function(e){if(e.target&&e.target.tagName==='VIDEO'&&!e.target.paused)window.__sajoLP=Date.now()},true);" +
         "})()";
 
     // auto-next: when an episode ends, the next one opens by itself after a short countdown (opt-in, from the launcher's settings)
@@ -1861,7 +1862,7 @@ public class MainActivity extends Activity {
     private int bgIdle = 0;
     private android.os.PowerManager.WakeLock bgLock;
     private static final String PLAYING_JS =
-        "(function(){var v=document.querySelectorAll('video');for(var i=0;i<v.length;i++){if(!v[i].paused&&!v[i].ended&&v[i].currentTime>0)return true}return false})()";
+        "(function(){var v=document.querySelectorAll('video');for(var i=0;i<v.length;i++){if(!v[i].paused&&!v[i].ended&&v[i].currentTime>0)return true}return !!window.__sajoLP&&Date.now()-window.__sajoLP<6000&&v.length>0})()";
     // YouTube pauses itself when the page turns "hidden": while we are in the background the page is told it is still visible
     private static final String VIS_LOCK_JS =
         "(function(){if(window.__sajoVis)return;window.__sajoVis=1;" +
@@ -1893,7 +1894,13 @@ public class MainActivity extends Activity {
     }
 
     private void keepPlaying() {
-        PlayService.start(this);   // keep playing: the page is not paused
+        PlayService.ctl = new PlayService.Ctl() {
+            @Override public void toggle() { ui.post(() -> bgToggle()); }
+            @Override public void stopAll() { ui.post(() -> {
+                web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})", null);
+                stopKeeping(); }); }
+        };
+        PlayService.start(this, true, pageTitle);   // keep playing: the page is not paused
         holdCpu(true);
         // the page's renderer keeps its priority while the app is out of sight (else Android slows/stops it)
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
@@ -1907,6 +1914,22 @@ public class MainActivity extends Activity {
             web.removeCallbacks(bgKeeper);
             web.post(bgKeeper);
         });
+    }
+
+    /** play/pause from the notification, the lock screen or a headset button */
+    private void bgToggle() {
+        if (bgPlay) {
+            bgPlay = false;
+            web.removeCallbacks(bgKeeper);
+            web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){try{v.pause()}catch(e){}})", null);
+            PlayService.start(this, false, pageTitle);
+        } else {
+            bgIdle = 0; bgPlay = true;
+            web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){try{if(v.paused)v.play()}catch(e){}})", null);
+            PlayService.start(this, true, pageTitle);
+            web.removeCallbacks(bgKeeper);
+            web.post(bgKeeper);
+        }
     }
 
     /** the video is over (or gone) for good: let go of the service and the wake lock */
