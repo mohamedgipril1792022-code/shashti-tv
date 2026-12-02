@@ -1454,7 +1454,7 @@ function trParse(html,base,s,ty,fc){
     const sec=a.closest('section,[class*=section],[class*=block],[class*=widget],[class*=slider],[class*=box]'),sh=sec&&sec.querySelector('h1,h2,h3,h4');
     let path=href.pathname;try{path=decodeURIComponent(path)}catch(e){}
     const secT=sh?sh.textContent:'',ctx=title+' '+path+' '+secT,kk=trKind(ctx,s);
-    out.push({t:title,u:href.href,i:img,k:kk,ty:ty||trCatBase(path,secT,title),fc:fc||'',g:trGen(ctx)});
+    out.push({t:title,u:href.href,i:img,k:kk,ty:ty||trCatBase(path,secT,title),fc:fc||trSecCat(secT),g:trGen(ctx)});
   });
   return out;
 }
