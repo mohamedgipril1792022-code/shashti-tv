@@ -468,11 +468,10 @@
     for (var i = 0; i < frames.length; i++) { try { frames[i].postMessage({ sajoCloseAd: 1 }, '*'); } catch (e) { } }
     if (closeAd(false) && A.adClosed) A.adClosed();
   });
-  var cfg;
-  try { cfg = JSON.parse(A.sl(location.hostname) || 'null'); } catch (e) { return; }
-  if (!cfg) return;                       // blocking off for this site / launcher
-
-  // ads that come back every minute over the video (closing with ✕ doesn't stick): closed again as soon as they show
+  // ads that come back every minute over the video (closing with ✕ doesn't stick): closed again as soon as they show.
+  // This MUST run in every frame, before the blocking-config check: overlays like the QR
+  // "Confirm you're not a robot" card live inside the video host's iframe, and that host
+  // often has no blocking config, so a closer placed after the cfg check never runs there.
   setInterval(function () {
     try {
       if (!document.querySelector('video')) return;     // only where a video plays (keeps phones light)
@@ -480,6 +479,10 @@
       closeAd(window === window.top, true);
     } catch (e) { }
   }, 1500);
+
+  var cfg;
+  try { cfg = JSON.parse(A.sl(location.hostname) || 'null'); } catch (e) { return; }
+  if (!cfg) return;                       // blocking off for this site / launcher
 
   var MAGIC = 'sajo' + Math.random().toString(36).slice(2);
 
