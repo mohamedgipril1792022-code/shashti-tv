@@ -2019,8 +2019,38 @@ public class MainActivity extends Activity {
         if (f && customView == null && !web.hasFocus()) web.requestFocus();
     }
 
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); }
+
+    /** a tap on the "match in 5 minutes" notification: the first site that answers opens, the rest are the fallback */
+    private void openMatchSite() {
+        Intent in = getIntent();
+        String us = in == null ? null : in.getStringExtra("matchUrls");
+        if (us == null) return;
+        in.removeExtra("matchUrls");
+        final String list = us;
+        new Thread(() -> {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(list);
+                if (a.length() == 0) return;
+                String pick = a.getString(0);
+                for (int i = 0; i < a.length(); i++) {
+                    try {
+                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(a.getString(i)).openConnection();
+                        c.setConnectTimeout(5000); c.setReadTimeout(5000); c.setInstanceFollowRedirects(true);
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                        int code = c.getResponseCode(); c.disconnect();
+                        if (code < 500 && code != 404 && code != 410) { pick = a.getString(i); break; }
+                    } catch (Exception ignored) { }
+                }
+                final String go = pick;
+                runOnUiThread(() -> { Toast.makeText(MainActivity.this, "⚽ بفتحلك الماتش", Toast.LENGTH_SHORT).show(); web.loadUrl(go); });
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        openMatchSite();
         activityPaused = false;
         CastContext cc = castContext();
         if (cc != null) { cc.getSessionManager().addSessionManagerListener(castListener, CastSession.class); castSession = cc.getSessionManager().getCurrentCastSession(); }
@@ -2331,6 +2361,39 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /** {"m":[{"id":"..","when":ms,"t":"title"}],"u":["https://site1","https://site2"]}: alarms 5 minutes before each match (phone only) */
+        @JavascriptInterface
+        public void setMatchAlerts(String json) {
+            if (isTv) return;
+            new Thread(() -> {
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject(json);
+                    org.json.JSONArray m = o.optJSONArray("m"), u = o.optJSONArray("u");
+                    android.content.SharedPreferences sp = getSharedPreferences("matchalerts", MODE_PRIVATE);
+                    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+                    for (String old : sp.getStringSet("ids", new java.util.HashSet<String>())) {
+                        int code = Integer.parseInt(old);
+                        PendingIntent op = PendingIntent.getBroadcast(MainActivity.this, code, new Intent(MainActivity.this, MatchReceiver.class), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                        if (op != null) am.cancel(op);
+                    }
+                    java.util.HashSet<String> ids = new java.util.HashSet<>();
+                    long now = System.currentTimeMillis();
+                    for (int i = 0; m != null && i < m.length() && i < 40; i++) {
+                        org.json.JSONObject x = m.getJSONObject(i);
+                        long at = x.getLong("when") - 5 * 60 * 1000L;
+                        if (at <= now + 15000) continue;
+                        int code = 0x4d000000 | (x.getString("id").hashCode() & 0xffffff);
+                        Intent in = new Intent(MainActivity.this, MatchReceiver.class).putExtra("t", x.optString("t")).putExtra("id", code);
+                        PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, code, in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                        if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                        else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                        ids.add(String.valueOf(code));
+                    }
+                    sp.edit().putStringSet("ids", ids).putString("urls", u == null ? "[]" : u.toString()).apply();
+                    diag("MATCHALERTS " + ids.size());
+                } catch (Exception e) { diag("MATCHALERTS-ERR " + e); }
+            }).start();
+        }
         /** phone remote: {"on":true,"ip":"192.168.1.5","port":8765,"pin":"123456"} */
         @JavascriptInterface
         public String remoteInfo() {
