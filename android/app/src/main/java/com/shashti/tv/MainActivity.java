@@ -91,6 +91,9 @@ public class MainActivity extends Activity {
     private volatile long lastRescueAt = 0;
     private volatile String pendingRescueUrl = null;   // the rescued link still fighting the hijack: retried while the hidden ad finishes
     private volatile int rescueRetries = 0;
+    private volatile String lastUnwrap = null;   // loop guard for the ad-link unwrapper
+    private volatile int unwrapCount = 0;
+    private volatile long unwrapAt = 0;
     private boolean launchNoted = false;
 
     // the hiding rules of the lists, applied in every frame (players included) as soon as a document starts
@@ -278,6 +281,16 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
+                    // the hijack link often carries the real page inside it (sayyarh.com/late1501?url=<base64 of the
+                    // krmzy episode URL, seen on his diag log): unwrap it and go straight there, no ad, no toast
+                    String un = unwrapAdLink(r.getUrl().toString());
+                    if (un != null) {
+                        long un2 = System.currentTimeMillis();
+                        unwrapCount = (un.equals(lastUnwrap) && un2 - unwrapAt < 5000) ? unwrapCount + 1 : 0;
+                        lastUnwrap = un; unwrapAt = un2;
+                        String cur0 = web.getUrl();
+                        if (unwrapCount <= 2 && (cur0 == null || !cur0.equals(un))) { diag("UNWRAP " + un); web.loadUrl(un); return true; }
+                    }
                     // a hard block alone starves the hijack: krmzy holds the episode link (server redirect) until the ad
                     // loads once, so every retry is hijacked again and the page never moves. Let the ad finish hidden,
                     // follow the tapped link, and keep retrying the link while the hidden ad completes.
@@ -466,6 +479,30 @@ public class MainActivity extends Activity {
         }
         bgTab.loadUrl(url);
         if (!quiet) { String host = Uri.parse(url).getHost(); toast("📑 خلفية: " + (host != null ? host : url)); }
+    }
+
+    /** Ad links that carry the real page as a parameter: sayyarh.com/late1501?url=<base64 of the krmzy URL>.
+        Returns the real same-site page, or null when the link carries nothing usable (a normal block then applies). */
+    private String unwrapAdLink(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            for (String p : new String[]{"url", "u", "to", "target", "redirect", "redir", "link", "dest"}) {
+                String v = uri.getQueryParameter(p);
+                if (v == null || v.isEmpty()) continue;
+                String cand = v.trim();
+                if (!cand.startsWith("http")) {
+                    try {
+                        String b = cand.replace('-', '+').replace('_', '/').replace(' ', '+');
+                        while (b.length() % 4 != 0) b += "=";
+                        cand = new String(android.util.Base64.decode(b, android.util.Base64.DEFAULT), "UTF-8").trim();
+                    } catch (Exception e) { continue; }
+                }
+                if (!cand.startsWith("http")) continue;
+                String h = Uri.parse(cand).getHost();
+                if (h != null && pageHost != null && FilterEngine.sameSite(pageHost, h) && !adblock.shouldBlock(cand, pageHost, FilterEngine.POPUP)) return cand;
+            }
+        } catch (Exception ignored) { }
+        return null;
     }
 
     /** popunder arm: the tap fires an ad (blocked above) and the site swallows the real navigation.
