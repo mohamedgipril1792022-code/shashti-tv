@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
     // a site that moved to a new address: remembered so the launcher can update its tile by itself
     private String launchUrl = null;
     private long launchAt = 0;
+    private volatile long lastTapAt = 0;   // last real tap on the page (WebView sometimes reports gesture=false for a clicked window.open)
     private boolean launchNoted = false;
 
     // the hiding rules of the lists, applied in every frame (players included) as soon as a document starts
@@ -109,7 +110,7 @@ public class MainActivity extends Activity {
         // jumps to its first button («＋») instead of acting on the tile that was pressed
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
-        web.setOnTouchListener((tv, ev) -> { if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !tv.hasFocus()) tv.requestFocus(); return false; });
+        web.setOnTouchListener((tv, ev) -> { if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { lastTapAt = System.currentTimeMillis(); if (!tv.hasFocus()) tv.requestFocus(); } return false; });
         buildNavButtons();
         cursor = new CursorView(this);
         cursor.setVisibility(View.GONE);
@@ -251,6 +252,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String sc = r.getUrl().getScheme();
+                if (r.hasGesture()) lastTapAt = System.currentTimeMillis();
                 if (r.isForMainFrame()) diag("OVERRIDE " + r.getUrl() + " g=" + r.hasGesture());
                 if (r.isForMainFrame() && pageHost == null && tryYoutubeApp(r.getUrl().toString())) return true;
                 // frames built from about:/data:/blob: (many players) must load; only app links (intent://, market://) on the page itself stop
@@ -382,13 +384,15 @@ public class MainActivity extends Activity {
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
         if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast(); return; }  // listed popup ad
-        if (!gesture) { blockedToast(); return; }                                   // opened without a click
+        // WebView sometimes reports gesture=false for a window.open fired inside a real tap handler
+        // (krmzy opens the episode like that while the ad takes the page); a tap in the last 3s counts as a click
+        if (!gesture && System.currentTimeMillis() - lastTapAt > 3000) { blockedToast(); return; }   // opened without a click
         // only on ysscores.com (match site): a clicked new-window link opens in front; YouTube goes to the chosen player
         if (pageHost != null && pageHost.toLowerCase().endsWith("ysscores.com")) {
             if (isYt(host) && tryYoutubeApp(url)) return;
             web.loadUrl(url); return;
         }
-        if (FilterEngine.sameSite(pageHost, host)) { web.loadUrl(url); return; }    // same site: open here
+        if (FilterEngine.sameSite(pageHost, host) || navAllowed(host)) { web.loadUrl(url); return; }   // same site or a known chain/player domain: open here
         // another site after a click: keep the page you are on, open it quietly behind (Menu can show it)
         bgUrl = url;
         if (bgTab == null) {
