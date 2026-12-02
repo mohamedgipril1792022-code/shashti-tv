@@ -180,7 +180,7 @@ public class MainActivity extends Activity {
                 String page = pageHost;
                 if (page == null || r.isForMainFrame()) return null;
                 String m = adblock.match(r.getUrl().toString(), page, typeOf(r));
-                if (m == null) { try { captureMedia(r); } catch (Throwable ignored) { } return null; }
+                if (m == null) return null;
                 // a neutered stand-in (empty ad script, empty VAST...) keeps players that expect the ad code working,
                 // and an answer that looks successful keeps anti-adblock checks from noticing
                 WebResourceResponse rep = fullMode() ? adblock.resource(m) : null;
@@ -216,7 +216,6 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
                 diag("START " + u);
-                mediaCands.clear(); mediaToasted = false;
                 pageHost = (u == null || u.startsWith("https://appassets.androidplatform.net/")) ? null : Uri.parse(u).getHost();
                 pageUrl = pageHost == null ? null : u;
                 boxes = new float[0][];
@@ -1422,100 +1421,7 @@ public class MainActivity extends Activity {
             }).show();
     }
 
-    // ---- Sajo's own player: the video address the page asked for (m3u8 / mpd / mp4), played in PlayerActivity
-    private final java.util.concurrent.CopyOnWriteArrayList<String[]> mediaCands = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private volatile boolean mediaToasted = false;
-    private static final java.util.regex.Pattern MEDIA_RE = java.util.regex.Pattern.compile("m3u8|\\.mpd|\\.mp4");
-    private String lastPlayerErr = "";
-
-    private boolean ownPlayerOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ownplayer", false); }
-
-    private void captureMedia(WebResourceRequest r) {
-        if (!ownPlayerOn() || isYt(pageHost)) return;
-        String u = r.getUrl().toString();
-        if (!MEDIA_RE.matcher(u.toLowerCase(java.util.Locale.US)).find()) return;
-        java.util.Map<String, String> h = r.getRequestHeaders();
-        addMedia(u, h == null ? null : h.get("Referer"), h == null ? null : h.get("Origin"), h == null ? null : h.get("User-Agent"), "net");
-    }
-
-    /** from the network layer or from the page's own script (video element / XHR / fetch) */
-    private void addMedia(String u, String referer, String origin, String ua, String how) {
-        if (!ownPlayerOn() || isYt(pageHost) || u == null || !u.startsWith("http")) return;
-        String low = u.toLowerCase(java.util.Locale.US);
-        if (low.contains("doubleclick") || low.contains("/ads/") || low.contains("preroll") || low.contains("googlevideo.com")
-            || low.endsWith(".vtt") || low.endsWith(".srt") || low.endsWith(".jpg") || low.endsWith(".png") || low.contains(".ts?") || low.endsWith(".ts")) return;
-        for (String[] c : mediaCands) if (c[0].equals(u)) return;
-        mediaCands.add(new String[]{u, referer, origin, ua, how});
-        while (mediaCands.size() > 12) mediaCands.remove(0);
-        if (!mediaToasted) {
-            mediaToasted = true;
-            runOnUiThread(() -> android.widget.Toast.makeText(this, "▶ مشغّل ساجو جاهز: دوس Menu واختار «شغّل في مشغّل ساجو»", android.widget.Toast.LENGTH_LONG).show());
-        }
-    }
-
-    /** the stream to play: the newest m3u8, else mpd, else mp4 */
-    private String[] bestMedia() {
-        String[] best = null;
-        for (String ext : new String[]{".m3u8", ".mpd", ".mp4"}) {
-            for (int i = mediaCands.size() - 1; i >= 0; i--) {
-                String[] c = mediaCands.get(i);
-                if (c[0].toLowerCase(java.util.Locale.US).contains(ext)) { best = c; break; }
-            }
-            if (best != null) return best;
-        }
-        for (int i = mediaCands.size() - 1; i >= 0; i--) { String[] c = mediaCands.get(i); if ("el".equals(c[4]) || "src".equals(c[4])) return c; }
-        return null;
-    }
-
-    private void openOwnPlayer(String[] c) {
-        try {
-            web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){try{v.pause()}catch(e){}})", null);
-            Intent it = new Intent(this, PlayerActivity.class);
-            it.putExtra("url", c[0]);
-            it.putExtra("referer", c[1] != null ? c[1] : pageUrl);
-            it.putExtra("origin", c[2]);
-            it.putExtra("ua", c[3] != null ? c[3] : web.getSettings().getUserAgentString());
-            it.putExtra("cookie", android.webkit.CookieManager.getInstance().getCookie(c[0]));
-            it.putExtra("pageUrl", pageUrl);
-            it.putExtra("title", pageTitle);
-            startActivityForResult(it, 77);
-        } catch (Throwable t) {
-            android.widget.Toast.makeText(this, "مشغّل ساجو ما اشتغلش، كمّل بمشغّل الموقع", android.widget.Toast.LENGTH_LONG).show();
-        }
-    }
-
     private void showSiteMenu() {
-        if (!ownPlayerOn()) { showSiteMenuFull(); return; }
-        final String[] media = bestMedia();
-        String[] items = {
-            media != null ? "▶ شغّل في مشغّل ساجو" : "🎬 مشغّل ساجو: ما لقيتش فيديو لسه (شغّل الفيديو الأول وارجع)",
-            "🔎 اللي اتلقط في الصفحة دي (" + mediaCands.size() + ")",
-            "⋯ باقي القايمة"
-        };
-        new android.app.AlertDialog.Builder(this).setTitle("🎬 مشغّل ساجو")
-            .setItems(items, (d, w) -> {
-                if (w == 0 && media != null) openOwnPlayer(media);
-                else if (w == 1) showMediaDiag();
-                else showSiteMenuFull();
-            })
-            .show();
-    }
-
-    private void showMediaDiag() {
-        StringBuilder b = new StringBuilder();
-        for (String[] c : mediaCands) {
-            String u = c[0];
-            String host = "", path = "";
-            try { Uri x = Uri.parse(u); host = String.valueOf(x.getHost()); path = String.valueOf(x.getLastPathSegment()); } catch (Exception ignored) { }
-            if (path.length() > 40) path = path.substring(0, 40);
-            b.append("• [").append(c[4]).append("] ").append(host).append(" / ").append(path).append("\n");
-        }
-        if (b.length() == 0) b.append("مفيش حاجة اتلقطت في الصفحة دي.\n");
-        if (!lastPlayerErr.isEmpty()) b.append("\nآخر خطأ في المشغّل: ").append(lastPlayerErr);
-        new android.app.AlertDialog.Builder(this).setTitle("اللي اتلقط").setMessage(b.toString()).setPositiveButton("تمام", null).show();
-    }
-
-    private void showSiteMenuFull() {
         final String url = web.getUrl();
         final String title = web.getTitle() == null ? "" : web.getTitle();
         if (url == null) return;
@@ -1647,13 +1553,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
-        if (req == 77) {
-            if (res == PlayerActivity.RESULT_FALLBACK) {
-                lastPlayerErr = data != null && data.getStringExtra("err") != null ? data.getStringExtra("err") : "";
-                android.widget.Toast.makeText(this, "رجعنا لمشغّل الموقع (مشغّل ساجو مقدرش يشغّل الفيديو ده" + (lastPlayerErr.isEmpty() ? "" : ": " + lastPlayerErr) + ")", android.widget.Toast.LENGTH_LONG).show();
-            }
-            return;
-        }
         if (req == FILE_REQ && fileCallback != null) {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             fileCallback = null;
@@ -2225,14 +2124,6 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (remoteSrv != null) { stopRemote(); startRemote(); } });
         }
         /** intro skipping: learned from the viewer, applied by itself when the setting is on */
-        @JavascriptInterface
-        public void mediaFound(String url, String frame, String why) {
-            try { addMedia(url, frame, null, null, "el".equals(why) || "src".equals(why) ? why : "js"); } catch (Throwable ignored) { }
-        }
-        @JavascriptInterface
-        public boolean ownPlayer() { return ownPlayerOn(); }
-        @JavascriptInterface
-        public void setOwnPlayer(boolean on) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("ownplayer", on).apply(); }
         @JavascriptInterface
         public boolean introAuto() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", false); }
         @JavascriptInterface
