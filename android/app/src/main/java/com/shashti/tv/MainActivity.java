@@ -264,6 +264,17 @@ public class MainActivity extends Activity {
                     blockedToast();
                     return true;
                 }
+                // a jump to another site after a tap (popunder ads ride the first tap): keep this page, open it behind like a popup.
+                // silent redirects (a site that moved to a new domain) still go through — noteRedirect tracks those moves
+                if (pageHost != null && r.isForMainFrame()) {
+                    String host = r.getUrl().getHost();
+                    boolean siteMove = (Build.VERSION.SDK_INT >= 24 && r.isRedirect())
+                            || (!r.hasGesture() && System.currentTimeMillis() - launchAt < 8000);
+                    if (host != null && !siteMove && !FilterEngine.sameSite(pageHost, host) && !navAllowed(host)) {
+                        newWindow(r.getUrl().toString(), r.hasGesture());
+                        return true;
+                    }
+                }
                 return false;
             }
         });
@@ -392,6 +403,18 @@ public class MainActivity extends Activity {
                 @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                     String sc = r.getUrl().getScheme();
                     return !"http".equals(sc) && !"https".equals(sc);
+                }
+                @Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
+                    // a parked page that finds its way back to the site on screen (link redirectors like /loadon/?link=...)
+                    // comes to the front instead of staying hidden
+                    if (u != null && u.startsWith("http") && pageHost != null) {
+                        String h = Uri.parse(u).getHost();
+                        if (h != null && FilterEngine.sameSite(pageHost, h) && !u.equals(web.getUrl())) {
+                            v.stopLoading();
+                            bgUrl = null;
+                            web.loadUrl(u);
+                        }
+                    }
                 }
             });
             bgTab.setAlpha(0f);
@@ -1567,6 +1590,17 @@ public class MainActivity extends Activity {
     private static final String TV_UA = "Mozilla/5.0 (Linux; Android 9; SMART-TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Cobalt/25.lts.30.1034943-gold (unlike Gecko) v8/8.8.278.17-jit gles Starboard/15, SystemIntegratorName_TV_2025/FirmwareVersion (Brand, Model, Wired)";
     private boolean ytTv() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("yttv", true); }
     private static boolean isYt(String host) { return host != null && (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be")); }
+
+    /** Sites a page may jump to and stay in front: the big platforms and the player libraries' servers.
+     *  A jump anywhere else after a tap (a popunder ad) opens behind like a popup. Extend this if a site's own flow breaks. */
+    private static final String[] NAV_OK = {"youtube.com", "youtu.be", "google.com", "googleapis.com", "gstatic.com", "googlevideo.com",
+            "facebook.com", "instagram.com", "tiktok.com", "netflix.com", "ysscores.com",
+            "freex2line.online", "cimanow.cc",
+            "jwpcdn.com", "jwplayer.com", "jwpsrv.com", "jwplatform.com", "jsdelivr.net", "cloudflare.com", "unpkg.com"};
+    private static boolean navAllowed(String host) {
+        for (String d : NAV_OK) if (FilterEngine.onDomain(host, d)) return true;
+        return false;
+    }
     private boolean ytTvPage() { String u = web.getUrl(); return ytTv() && u != null && isYt(Uri.parse(u).getHost()) && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/tv"); }
 
     /** true = handled (we load the TV interface instead) */

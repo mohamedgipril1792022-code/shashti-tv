@@ -87,8 +87,16 @@ public class AdBlock {
     public boolean enabled() { return prefs.getBoolean("on", true); }
     public void setEnabled(boolean on) { prefs.edit().putBoolean("on", on).apply(); }
 
+    /** Sites whose anti-adblock wall can't be spoofed yet: the blocker stays off there, like the user's own per-site switch. */
+    private static final String[] SITE_ALLOW = {"freex2line.online"};
+
     /** Sites the user switched blocking off for. */
-    public boolean isAllowed(String host) { return host != null && prefs.getStringSet("allow2", new HashSet<>()).contains(FilterEngine.base(host)); }
+    public boolean isAllowed(String host) {
+        if (host == null) return false;
+        String b = FilterEngine.base(host);
+        for (String s : SITE_ALLOW) if (b.equals(s)) return true;
+        return prefs.getStringSet("allow2", new HashSet<>()).contains(b);
+    }
     public void toggleAllow(String host) {
         Set<String> a = new HashSet<>(prefs.getStringSet("allow2", new HashSet<>()));
         String b = FilterEngine.base(host);
@@ -125,15 +133,22 @@ public class AdBlock {
 
     private boolean active(String pageHost) { return enabled() && ready && !isAllowed(pageHost); }
 
+    /** Ad landing pages the filter lists miss — blocked everywhere, whatever the request type. */
+    private static final String[] LOCAL_BLOCK = {"sayyarh.com"};
+
     public boolean shouldBlock(String url, String pageHost, int type) { return match(url, pageHost, type) != null; }
 
     /** null = let through, "" = block, otherwise a replacement resource name (see {@link #resource}). */
     public String match(String url, String pageHost, int type) {
         if (!active(pageHost)) return null;
         if (playerFile(url)) return null;
+        String h = FilterEngine.hostOf(url.toLowerCase(java.util.Locale.ROOT));
+        for (String b : LOCAL_BLOCK) if (FilterEngine.onDomain(h, b)) {
+            synchronized (log) { log.remove(h); log.add(h); if (log.size() > 60) log.remove(log.iterator().next()); }
+            return "";
+        }
         String r = engine.match(url, pageHost, type);
         if (r == null) return null;
-        String h = FilterEngine.hostOf(url.toLowerCase(java.util.Locale.ROOT));
         if (hostAllowed(pageHost, h)) return null;
         synchronized (log) { log.remove(h); log.add(h); if (log.size() > 60) log.remove(log.iterator().next()); }
         return r;
@@ -205,9 +220,13 @@ public class AdBlock {
         } catch (Exception e) { return null; }
     }
 
+    /** Sites whose anti-adblock wall keys on hidden ad boxes: block the ads over the network but leave the boxes in place. */
+    private static final String[] NO_CSS_HIDE = {"cimanow.cc"};
+
     /** CSS rule hiding the list's ad elements on this host ("" when none). */
     public String css(String host, String pageHost) {
         if (!active(pageHost) || host == null) return "";
+        if (pageHost != null) { String pb = FilterEngine.base(pageHost); for (String s : NO_CSS_HIDE) if (pb.equals(s)) return ""; }
         // inside another site's frame (usually the video player) only that site's own rules apply
         boolean sameSite = FilterEngine.sameSite(host, pageHost);
         String sel = engine.hideSelectors(host, sameSite);
