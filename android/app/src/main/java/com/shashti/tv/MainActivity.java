@@ -1928,6 +1928,8 @@ public class MainActivity extends Activity {
     private void keepPlaying() {
         PlayService.ctl = new PlayService.Ctl() {
             @Override public void toggle() { ui.post(() -> bgToggle()); }
+            @Override public void seekBy(long ms) { ui.post(() -> bgSeek("v.currentTime+" + (ms / 1000.0))); }
+            @Override public void seekTo(long ms) { ui.post(() -> bgSeek("" + (ms / 1000.0))); }
             @Override public void stopAll() { ui.post(() -> {
                 web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})", null);
                 stopKeeping(); }); }
@@ -1946,6 +1948,24 @@ public class MainActivity extends Activity {
             web.removeCallbacks(bgKeeper);
             web.post(bgKeeper);
         });
+    }
+
+    private static final String PROG_JS =
+        "(function(){var v=document.querySelector('video');if(!v)return '';var d=v.duration;return Math.round(v.currentTime*1000)+'|'+(isFinite(d)?Math.round(d*1000):-1)+'|'+(v.paused?0:1)})()";
+    private int progTick = 0;
+    /** reads the video's position and length and hands them to the notification's seek bar */
+    private void bgProgress() {
+        web.evaluateJavascript(PROG_JS, r -> {
+            try {
+                if (r == null) return;
+                String[] a = r.replace("\"", "").split("\\|");
+                if (a.length == 3) PlayService.progress(Long.parseLong(a[0]), Long.parseLong(a[1]), "1".equals(a[2]));
+            } catch (Exception ignored) { }
+        });
+    }
+    /** jump to a position (a JS expression in seconds) from the notification or lock screen */
+    private void bgSeek(String expr) {
+        web.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v||!(v.duration>0))return;try{v.currentTime=Math.max(0,Math.min(v.duration-1,"+expr+"))}catch(e){}})()", v -> bgProgress());
     }
 
     /** play/pause from the notification, the lock screen or a headset button */
@@ -1985,6 +2005,7 @@ public class MainActivity extends Activity {
             if (!bgPlay) return;
             web.evaluateJavascript(KEEP_JS, r -> {
                 if (!bgPlay) return;
+                if (++progTick % 3 == 0) bgProgress();
                 if (r != null && r.contains("p")) bgIdle = 0;
                 else if (++bgIdle >= 40) { stopKeeping(); return; }   // ~40 s without a video: stop holding the phone awake
                 web.postDelayed(bgKeeper, 1000);
