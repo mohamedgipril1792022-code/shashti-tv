@@ -111,6 +111,16 @@ public class MainActivity extends Activity {
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         web.setOnTouchListener((tv, ev) -> { if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { lastTapAt = System.currentTimeMillis(); if (!tv.hasFocus()) tv.requestFocus(); } return false; });
+
+        // seeded with his approval (Dec 2): fasselhd.com's backend is dead for everyone (its panel API is gone), the working official flow is faselhd.cc — the launcher's applyRedirects moves his «فاصل hd» tile by itself
+        try {
+            android.content.SharedPreferences rsp = getSharedPreferences("redirects", MODE_PRIVATE);
+            org.json.JSONObject rall = new org.json.JSONObject(rsp.getString("m", "{}"));
+            if (!rall.has("https://fasselhd.com")) {
+                rall.put("https://fasselhd.com", new org.json.JSONObject().put("to", "https://www.faselhd.cc").put("n", 2));
+                rsp.edit().putString("m", rall.toString()).apply();
+            }
+        } catch (Exception ignored) { }
         buildNavButtons();
         cursor = new CursorView(this);
         cursor.setVisibility(View.GONE);
