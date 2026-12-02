@@ -249,7 +249,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٨٣',date:'٠٣-١٢-٢٠٢٦',created:'الخميس ٣ ديسمبر ٢٠٢٦ – ١٢:٠٠ ص'};
+const VERSION={n:'١٨٤',date:'٠٣-١٢-٢٠٢٦',created:'الخميس ٣ ديسمبر ٢٠٢٦ – ١٢:٢٠ ص'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -354,9 +354,24 @@ async function matchRefresh(force){
   const rank=m=>m.state==='in'?0:m.state==='pre'?1:2;
   out.sort((a,b)=>rank(a)-rank(b)||(b.eg-a.eg)||(a.state==='post'?b.when-a.when:a.when-b.when));
   MATCH={at:now,list:out.slice(0,16)};
+  try{pushMatchAlerts(out)}catch(e){}
   try{localStorage.setItem(MATCH_K,JSON.stringify(MATCH))}catch(e){}
   renderMatches();
 }
+/* v184: «الماتش يلاقيك» — إشعار قبل بداية الماتش بـ٥ دقايق: الزمالك والأهلي وبيراميدز، دوري أبطال أوروبا، وقمم الدوري الإنجليزي والإسباني. بيفتح أول موقع كورة بيرد (ياسين تي في الأول) */
+const BIG_CLUBS=/real madrid|barcelona|atletico|manchester city|man city|manchester united|man utd|liverpool|arsenal|chelsea|tottenham|spurs|bayern|dortmund|juventus|milan|inter|paris saint|psg|napoli|newcastle|aston villa/i;
+const MY_CLUBS=/zamalek|al ahly|ahly|pyramids/i;
+function pushMatchAlerts(list){
+  if(!(window.Android&&Android.setMatchAlerts))return;
+  const now=Date.now();
+  const m=list.filter(x=>x.state==='pre'&&x.when>now&&x.when-now<6*864e5).filter(x=>{const n=x.hn+' '+x.an;
+    return MY_CLUBS.test(n)||x.lg==='دوري أبطال أوروبا'||((x.lg==='الدوري الإنجليزي'||x.lg==='الدوري الإسباني')&&BIG_CLUBS.test(x.hn)&&BIG_CLUBS.test(x.an))})
+    .map(x=>({id:String(x.id),when:x.when,t:arTeam(x.hn)+' × '+arTeam(x.an)}));
+  const rx=/yacine|yasin|yacin|ياسين/i,fx=/kora|koora|كورة|bein|ysscores|goal|match|يلا|مباريات/i;
+  const ss=sites().filter(x=>x.url&&/^https?:/.test(x.url)),u=[];
+  ss.filter(x=>rx.test((x.url||'')+' '+(x.name||''))).forEach(x=>u.push(x.url));
+  ss.filter(x=>!rx.test((x.url||'')+' '+(x.name||''))&&fx.test((x.url||'')+' '+(x.name||''))).forEach(x=>u.push(x.url));
+  Android.setMatchAlerts(JSON.stringify({m:m.slice(0,40),u:u.slice(0,6)}))}
 function fmtWhen(t){const d=new Date(t),now=new Date(),day=x=>x.toDateString();
   if(day(d)===day(now))return 'اليوم';
   if(day(d)===day(new Date(now.getTime()+864e5)))return 'بكرة';
