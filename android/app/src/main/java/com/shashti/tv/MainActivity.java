@@ -89,6 +89,11 @@ public class MainActivity extends Activity {
     private volatile String tapPageUrl = null;   // where the page was when that tap landed: the popunder rescue only fires while the page never moved
     private volatile String lastRescueUrl = null;   // the link the rescue last followed: a hijacked link that re-blocks right away is not retried in a tight loop
     private volatile long lastRescueAt = 0;
+    private volatile String pendingRescueUrl = null;   // the rescued link still fighting the hijack: retried while the hidden ad finishes
+    private volatile int rescueRetries = 0;
+    private volatile String lastUnwrap = null;   // loop guard for the ad-link unwrapper
+    private volatile int unwrapCount = 0;
+    private volatile long unwrapAt = 0;
     private boolean launchNoted = false;
 
     // the hiding rules of the lists, applied in every frame (players included) as soon as a document starts
@@ -247,7 +252,7 @@ public class MainActivity extends Activity {
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
                 if (!v.hasFocus() && customView == null) v.requestFocus();
                 if (pageHost != null) noteRedirect(u);
-                if (pageHost != null) { pageUrl = u; pageTitle = v.getTitle() == null ? "" : v.getTitle(); }   // the remote's box map: TV only
+                if (pageHost != null) { pageUrl = u; pageTitle = v.getTitle() == null ? "" : v.getTitle(); rescueRetries = 0; pendingRescueUrl = null; }   // the remote's box map: TV only
                 updatePhoneButton();
                 if (pendingAdd != null && atHome()) {
                     final String js = pendingAdd;
@@ -276,12 +281,35 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
-                    blockedToast("صفحة", r.getUrl().toString());
+                    // the hijack link often carries the real page inside it (sayyarh.com/late1501?url=<base64 of the
+                    // krmzy episode URL, seen on his diag log): unwrap it and go straight there, no ad, no toast
+                    String un = unwrapAdLink(r.getUrl().toString());
+                    if (un != null) {
+                        long un2 = System.currentTimeMillis();
+                        unwrapCount = (un.equals(lastUnwrap) && un2 - unwrapAt < 5000) ? unwrapCount + 1 : 0;
+                        lastUnwrap = un; unwrapAt = un2;
+                        String cur0 = web.getUrl();
+                        if (unwrapCount <= 2 && (cur0 == null || !cur0.equals(un))) { diag("UNWRAP " + un); web.loadUrl(un); return true; }
+                    }
                     // a hard block alone starves the hijack: krmzy holds the episode link (server redirect) until the ad
-                    // loads once, so every retry is hijacked again and the page never moves. Let the ad finish hidden and
-                    // follow the tapped link — the next tap comes back clean.
+                    // loads once, so every retry is hijacked again and the page never moves. Let the ad finish hidden,
+                    // follow the tapped link, and keep retrying the link while the hidden ad completes.
                     park(r.getUrl().toString(), true);
-                    rescueTap();
+                    long now = System.currentTimeMillis();
+                    if (pendingRescueUrl != null && now - lastRescueAt < 8000) {
+                        // the rescue itself is still being hijacked: the hidden ad has not finished yet
+                        if (rescueRetries < 3) {
+                            rescueRetries++;
+                            final String ru = pendingRescueUrl;
+                            web.postDelayed(() -> {
+                                String cur2 = web.getUrl();
+                                if (pageHost != null && !atHome() && (cur2 == null || !cur2.equals(ru))) { lastRescueAt = System.currentTimeMillis(); web.loadUrl(ru); }
+                            }, 3500);
+                        } else { pendingRescueUrl = null; rescueRetries = 0; blockedToast("صفحة", r.getUrl().toString()); }
+                    } else {
+                        rescueRetries = 0;
+                        rescueTap(r.getUrl().toString());
+                    }
                     return true;
                 }
                 // a jump to another site after a tap (popunder ads ride the first tap): keep this page, open it behind like a popup.
@@ -401,7 +429,7 @@ public class MainActivity extends Activity {
         diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
-        if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast("قائمة", url); rescueTap(); return; }  // listed popup ad
+        if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast("قائمة", url); rescueTap(null); return; }  // listed popup ad
         // WebView sometimes reports gesture=false for a window.open fired inside a real tap handler
         // (krmzy opens the episode like that while the ad takes the page); a tap in the last 3s counts as a click
         if (!gesture && System.currentTimeMillis() - lastTapAt > 3000) { blockedToast("بدون-ضغطة", url); return; }   // opened without a click
@@ -453,24 +481,54 @@ public class MainActivity extends Activity {
         if (!quiet) { String host = Uri.parse(url).getHost(); toast("📑 خلفية: " + (host != null ? host : url)); }
     }
 
+    /** Ad links that carry the real page as a parameter: sayyarh.com/late1501?url=<base64 of the krmzy URL>.
+        Returns the real same-site page, or null when the link carries nothing usable (a normal block then applies). */
+    private String unwrapAdLink(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            for (String p : new String[]{"url", "u", "to", "target", "redirect", "redir", "link", "dest"}) {
+                String v = uri.getQueryParameter(p);
+                if (v == null || v.isEmpty()) continue;
+                String cand = v.trim();
+                if (!cand.startsWith("http")) {
+                    try {
+                        String b = cand.replace('-', '+').replace('_', '/').replace(' ', '+');
+                        while (b.length() % 4 != 0) b += "=";
+                        cand = new String(android.util.Base64.decode(b, android.util.Base64.DEFAULT), "UTF-8").trim();
+                    } catch (Exception e) { continue; }
+                }
+                if (!cand.startsWith("http")) continue;
+                String h = Uri.parse(cand).getHost();
+                if (h != null && pageHost != null && FilterEngine.sameSite(pageHost, h) && !adblock.shouldBlock(cand, pageHost, FilterEngine.POPUP)) return cand;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
     /** popunder arm: the tap fires an ad (blocked above) and the site swallows the real navigation.
-        The injected click recorder (SK_JS) remembers the tapped link: follow it ourselves while the page never moved. */
-    private void rescueTap() {
+        The injected click recorder (SK_JS) remembers the tapped link: follow it ourselves while the page never moved.
+        blockedUrl is the ad blocked from the page itself (its failures keep the diagnostic toast); null from the popup path. */
+    private void rescueTap(final String blockedUrl) {
         if (pageHost == null || atHome()) return;
-        if (System.currentTimeMillis() - lastTapAt > 4000) return;
+        if (System.currentTimeMillis() - lastTapAt > 4000) { if (blockedUrl != null) blockedToast("صفحة", blockedUrl); return; }
         web.evaluateJavascript("(function(){try{var t=window.__sajoTap;return (t&&Date.now()-t.t<4000)?t.u:''}catch(e){return ''}})()", val -> {
             String u = val == null ? "" : val.trim();
             if (u.length() >= 2 && u.charAt(0) == '"' && u.charAt(u.length() - 1) == '"') u = u.substring(1, u.length() - 1);
-            if (u.isEmpty() || u.equals("null")) return;
+            if (u.isEmpty() || u.equals("null")) { if (blockedUrl != null) blockedToast("صفحة", blockedUrl); return; }
             String cur = web.getUrl();
-            if (cur != null && tapPageUrl != null && !cur.equals(tapPageUrl)) return;   // the page already moved on its own
-            if (u.equals(cur)) return;
+            if (cur != null && tapPageUrl != null && !cur.equals(tapPageUrl)) { if (blockedUrl != null) blockedToast("صفحة", blockedUrl); return; }   // the page already moved on its own
+            if (u.equals(cur)) { if (blockedUrl != null) blockedToast("صفحة", blockedUrl); return; }
             Uri pu = Uri.parse(u);
             String h = pu.getHost(), sch = pu.getScheme();
-            if (h == null || sch == null || !(sch.equals("http") || sch.equals("https"))) return;
-            if (adblock.shouldBlock(u, pageHost, FilterEngine.POPUP)) return;   // the tapped link itself is the ad
-            if (u.equals(lastRescueUrl) && System.currentTimeMillis() - lastRescueAt < 3000) return;   // already retried: let the hidden ad finish instead of spinning
-            if (FilterEngine.sameSite(pageHost, h) || navAllowed(h)) { lastRescueUrl = u; lastRescueAt = System.currentTimeMillis(); diag("RESCUE " + u); web.loadUrl(u); }
+            if (h == null || sch == null || !(sch.equals("http") || sch.equals("https"))) { if (blockedUrl != null) blockedToast("صفحة", blockedUrl); return; }
+            if (adblock.shouldBlock(u, pageHost, FilterEngine.POPUP)) { if (blockedUrl != null) blockedToast("صفحة", blockedUrl); return; }   // the tapped link itself is the ad
+            if (u.equals(lastRescueUrl) && System.currentTimeMillis() - lastRescueAt < 3000) return;   // already in flight: the pending-retry machinery above handles it
+            if (FilterEngine.sameSite(pageHost, h) || navAllowed(h)) {
+                lastRescueUrl = u; lastRescueAt = System.currentTimeMillis(); pendingRescueUrl = u;
+                toast("🛡 قفلت إعلان، بفتح اللينك");
+                diag("RESCUE " + u);
+                web.loadUrl(u);
+            } else if (blockedUrl != null) blockedToast("صفحة", blockedUrl);
         });
     }
 
