@@ -40,5 +40,6 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
         <service android:name=".PlayService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <receiver android:name=".MatchReceiver" android:exported="false" />
     </application>
 </manifest>
