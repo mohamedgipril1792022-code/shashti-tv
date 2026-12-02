@@ -1599,7 +1599,7 @@ public class MainActivity extends Activity {
      *  A jump anywhere else after a tap (a popunder ad) opens behind like a popup. Extend this if a site's own flow breaks. */
     private static final String[] NAV_OK = {"youtube.com", "youtu.be", "google.com", "googleapis.com", "gstatic.com", "googlevideo.com",
             "facebook.com", "instagram.com", "tiktok.com", "netflix.com", "ysscores.com",
-            "freex2line.online", "cimanow.cc",
+            "freex2line.online", "cimanow.cc", "qesen.net", "krmzi.org",
             "jwpcdn.com", "jwplayer.com", "jwpsrv.com", "jwplatform.com", "jsdelivr.net", "cloudflare.com", "unpkg.com"};
     private static boolean navAllowed(String host) {
         for (String d : NAV_OK) if (FilterEngine.onDomain(host, d)) return true;
