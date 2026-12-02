@@ -2373,7 +2373,7 @@ public class MainActivity extends Activity {
                     android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
                     for (String old : sp.getStringSet("ids", new java.util.HashSet<String>())) {
                         int code = Integer.parseInt(old);
-                        PendingIntent op = PendingIntent.getBroadcast(MainActivity.this, code, new Intent(MainActivity.this, MatchReceiver.class), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                        android.app.PendingIntent op = android.app.PendingIntent.getBroadcast(MainActivity.this, code, new Intent(MainActivity.this, MatchReceiver.class), android.app.PendingIntent.FLAG_NO_CREATE | android.app.PendingIntent.FLAG_IMMUTABLE);
                         if (op != null) am.cancel(op);
                     }
                     java.util.HashSet<String> ids = new java.util.HashSet<>();
@@ -2384,14 +2384,14 @@ public class MainActivity extends Activity {
                         if (at <= now + 15000) continue;
                         int code = 0x4d000000 | (x.getString("id").hashCode() & 0xffffff);
                         Intent in = new Intent(MainActivity.this, MatchReceiver.class).putExtra("t", x.optString("t")).putExtra("id", code);
-                        PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, code, in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                        android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(MainActivity.this, code, in, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
                         if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
                         else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
                         ids.add(String.valueOf(code));
                     }
                     sp.edit().putStringSet("ids", ids).putString("urls", u == null ? "[]" : u.toString()).apply();
-                    diag("MATCHALERTS " + ids.size());
-                } catch (Exception e) { diag("MATCHALERTS-ERR " + e); }
+                    MainActivity.this.diag("MATCHALERTS " + ids.size());
+                } catch (Exception e) { MainActivity.this.diag("MATCHALERTS-ERR " + e); }
             }).start();
         }
         /** phone remote: {"on":true,"ip":"192.168.1.5","port":8765,"pin":"123456"} */
