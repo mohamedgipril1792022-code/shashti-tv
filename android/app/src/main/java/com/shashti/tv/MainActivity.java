@@ -316,6 +316,7 @@ public class MainActivity extends Activity {
                 // silent redirects (a site that moved to a new domain) still go through — noteRedirect tracks those moves
                 if (pageHost != null && r.isForMainFrame()) {
                     String host = r.getUrl().getHost();
+                    if (host != null && !FilterEngine.sameSite(pageHost, host) && learnedUnwrap(r.getUrl().toString(), host, r.hasGesture())) return true;
                     boolean siteMove = (Build.VERSION.SDK_INT >= 24 && r.isRedirect())
                             || (!r.hasGesture() && System.currentTimeMillis() - launchAt < 8000);
                     if (host != null && !siteMove && !FilterEngine.sameSite(pageHost, host) && !navAllowed(host)) {
@@ -429,6 +430,7 @@ public class MainActivity extends Activity {
         diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
+        if (host != null && pageHost != null && !FilterEngine.sameSite(pageHost, host) && learnedUnwrap(url, host, gesture)) return;
         if (adblock.shouldBlock(url, pageHost, FilterEngine.POPUP)) { blockedToast("قائمة", url); rescueTap(null); return; }  // listed popup ad
         // WebView sometimes reports gesture=false for a window.open fired inside a real tap handler
         // (krmzy opens the episode like that while the ad takes the page); a tap in the last 3s counts as a click
@@ -483,6 +485,36 @@ public class MainActivity extends Activity {
 
     /** Ad links that carry the real page as a parameter: sayyarh.com/late1501?url=<base64 of the krmzy URL>.
         Returns the real same-site page, or null when the link carries nothing usable (a normal block then applies). */
+    /** the learning ad guard: a link that carries the real same-site page inside it (a wrapper the filter lists do not know)
+        is unwrapped, and its host is remembered as a hijacker: next time the page jumps to it, the tap is rescued without waiting.
+        Only a proven wrapper is learned, so an ordinary link to another site is never taken for an ad. */
+    private boolean learnedUnwrap(String url, String host, boolean gesture) {
+        try {
+            android.content.SharedPreferences lp = getSharedPreferences("adlearn", MODE_PRIVATE);
+            String key = pageHost + ">" + host;
+            String un = unwrapAdLink(url);
+            if (un != null) {
+                long t = System.currentTimeMillis();
+                unwrapCount = (un.equals(lastUnwrap) && t - unwrapAt < 5000) ? unwrapCount + 1 : 0;
+                lastUnwrap = un; unwrapAt = t;
+                String cur = web.getUrl();
+                if (unwrapCount > 2 || (cur != null && cur.equals(un))) return false;
+                if (!lp.contains(key)) { lp.edit().putInt(key, 1).apply(); diag("LEARNED " + key); }
+                else lp.edit().putInt(key, lp.getInt(key, 1) + 1).apply();
+                diag("UNWRAP " + un);
+                web.loadUrl(un);
+                return true;
+            }
+            if (lp.contains(key) && gesture) {   // a host that wrapped before and now gives nothing to unwrap: block it and let the tap through
+                diag("LEARNED-BLOCK " + key);
+                blockedToast("متعلَّمة", url);
+                rescueTap(url);
+                return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     private String unwrapAdLink(String url) {
         try {
             Uri uri = Uri.parse(url);
