@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         freshStartOnce();
+        snapFreeOnce();
         android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
         isTv = (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
                 || getPackageManager().hasSystemFeature("android.software.leanback")
@@ -409,6 +410,14 @@ public class MainActivity extends Activity {
         if (b != null) web.restoreState(b); else web.loadUrl(HOME);
         getSharedPreferences("upd", MODE_PRIVATE).edit().putLong("last", 0).apply();
         web.postDelayed(() -> Updater.check(this, false), 4000);
+    }
+
+    /** v186: smart TVs that came up with the arrows jumping tile to tile get the free mouse once (the box already has it off, so it does not change).
+     *  Still switchable from the site menu afterwards. */
+    private void snapFreeOnce() {
+        android.content.SharedPreferences p = getSharedPreferences("adblock", MODE_PRIVATE);
+        if (p.getBoolean("snapfree186", false)) return;
+        p.edit().putBoolean("snapfree186", true).putBoolean("snap", false).apply();
     }
 
     /** Version 55 starts the ad blocking from scratch: forget every per-site setting from earlier versions. */
