@@ -50,7 +50,7 @@ public class PlayService extends Service {
 
     private void applyState() {
         long acts = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP;
-        if (durMs > 0) acts |= PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND;
+        if (durMs > 0) acts |= PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SKIP_TO_NEXT;   // Android 13+ shows the standard prev/next buttons only: they are the 10-second back/forward
         session.setPlaybackState(new PlaybackState.Builder().setActions(acts)
                 .setState(isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, durMs > 0 ? posMs : PlaybackState.PLAYBACK_POSITION_UNKNOWN, isPlaying ? 1f : 0f).build());
     }
@@ -115,6 +115,8 @@ public class PlayService extends Service {
                     @Override public void onSeekTo(long pos) { Ctl c = ctl; if (c != null) c.seekTo(pos); }
                     @Override public void onFastForward() { Ctl c = ctl; if (c != null) c.seekBy(10000); }
                     @Override public void onRewind() { Ctl c = ctl; if (c != null) c.seekBy(-10000); }
+                    @Override public void onSkipToNext() { Ctl c = ctl; if (c != null) c.seekBy(10000); }
+                    @Override public void onSkipToPrevious() { Ctl c = ctl; if (c != null) c.seekBy(-10000); }
                     @Override public void onStop() { Ctl c = ctl; if (c != null) c.stopAll(); stopForeground(true); stopSelf(); }
                 });
                 session.setActive(true);
