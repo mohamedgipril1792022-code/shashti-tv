@@ -1599,14 +1599,14 @@ async function trRefresh(force){
       const list=[],seenU=new Set(),seenS=new Set();
       for(let n=0;n<14;n++)['sar','sfr','str','mar','mfr'].forEach(k=>per[k].forEach(a=>{const x=a[n];if(!x)return;
         const uu=String(x.u||'').split('?')[0].replace(/\/+$/,'');if(seenU.has(uu))return;
-        const sk=k+'|'+trSKey(x),hasS=sk.length>k.length+3;if(hasS&&seenS.has(sk))return;   // the same series from two pages/sites: the newer card stays
+        const sk=k+'|'+(myKey(x.t)||trSKey(x)),hasS=sk.length>k.length+3;if(hasS&&seenS.has(sk))return;   // the same series from two pages/sites: the newer card stays (myKey: بيشيل «مسلسل/الموسم/الحلقة» من الأول والآخر)
         seenU.add(uu);if(hasS)seenS.add(sk);
         list.push(x)}));
       if(!list.length)return false;
       const prev=(TR.list||[]);
       ['sar','sfr','str','mar','mfr'].forEach(k=>{if(list.some(x=>x.cat===k))return;
         prev.filter(x=>x.cat===k).forEach(x=>{const uu=String(x.u||'').split('?')[0].replace(/\/+$/,'');if(seenU.has(uu))return;
-          const sk=k+'|'+trSKey(x),hasS=sk.length>k.length+3;if(hasS&&seenS.has(sk))return;
+          const sk=k+'|'+(myKey(x.t)||trSKey(x)),hasS=sk.length>k.length+3;if(hasS&&seenS.has(sk))return;
           seenU.add(uu);if(hasS)seenS.add(sk);list.push(x)})});
       // الحفظ الجزئي يفضل «قديم» عشان لو البرنامج اتقفل في نص التحديث، أول فتحة تكمّله على طول
       TR={at:final?Date.now():Date.now()-40*60e3,list,stats,v:3,ver:VERSION.n};try{localStorage.setItem(TRK,JSON.stringify(TR))}catch(e){}
