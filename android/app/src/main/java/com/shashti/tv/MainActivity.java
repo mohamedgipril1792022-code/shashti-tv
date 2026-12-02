@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
     private long launchAt = 0;
     private volatile long lastTapAt = 0;   // last real tap on the page (WebView sometimes reports gesture=false for a clicked window.open)
     private volatile String tapPageUrl = null;   // where the page was when that tap landed: the popunder rescue only fires while the page never moved
+    private volatile String lastRescueUrl = null;   // the link the rescue last followed: a hijacked link that re-blocks right away is not retried in a tight loop
+    private volatile long lastRescueAt = 0;
     private boolean launchNoted = false;
 
     // the hiding rules of the lists, applied in every frame (players included) as soon as a document starts
@@ -275,6 +277,10 @@ public class MainActivity extends Activity {
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
                     blockedToast("صفحة", r.getUrl().toString());
+                    // a hard block alone starves the hijack: krmzy holds the episode link (server redirect) until the ad
+                    // loads once, so every retry is hijacked again and the page never moves. Let the ad finish hidden and
+                    // follow the tapped link — the next tap comes back clean.
+                    park(r.getUrl().toString(), true);
                     rescueTap();
                     return true;
                 }
@@ -406,7 +412,14 @@ public class MainActivity extends Activity {
         }
         if (FilterEngine.sameSite(pageHost, host) || navAllowed(host)) { web.loadUrl(url); return; }   // same site or a known chain/player domain: open here
         // another site after a click: keep the page you are on, open it quietly behind (Menu can show it)
-        bgUrl = url;
+        park(url, false);
+    }
+
+    /** Loads a page in the hidden background tab. quiet=true is for blocked ad pages that must load once so the
+        hijack releases: it is not added to the Menu list and never replaces a real parked page. */
+    private void park(String url, boolean quiet) {
+        if (quiet && bgUrl != null) return;
+        if (!quiet) bgUrl = url;
         if (bgTab == null) {
             bgTab = new WebView(this);
             WebSettings bs = bgTab.getSettings();
@@ -437,15 +450,15 @@ public class MainActivity extends Activity {
             root.addView(bgTab, 0, new FrameLayout.LayoutParams(1, 1));
         }
         bgTab.loadUrl(url);
-        toast("📑 خلفية: " + (host != null ? host : url));
+        if (!quiet) { String host = Uri.parse(url).getHost(); toast("📑 خلفية: " + (host != null ? host : url)); }
     }
 
     /** popunder arm: the tap fires an ad (blocked above) and the site swallows the real navigation.
         The injected click recorder (SK_JS) remembers the tapped link: follow it ourselves while the page never moved. */
     private void rescueTap() {
         if (pageHost == null || atHome()) return;
-        if (System.currentTimeMillis() - lastTapAt > 2500) return;
-        web.evaluateJavascript("(function(){try{var t=window.__sajoTap;return (t&&Date.now()-t.t<2500)?t.u:''}catch(e){return ''}})()", val -> {
+        if (System.currentTimeMillis() - lastTapAt > 4000) return;
+        web.evaluateJavascript("(function(){try{var t=window.__sajoTap;return (t&&Date.now()-t.t<4000)?t.u:''}catch(e){return ''}})()", val -> {
             String u = val == null ? "" : val.trim();
             if (u.length() >= 2 && u.charAt(0) == '"' && u.charAt(u.length() - 1) == '"') u = u.substring(1, u.length() - 1);
             if (u.isEmpty() || u.equals("null")) return;
@@ -456,7 +469,8 @@ public class MainActivity extends Activity {
             String h = pu.getHost(), sch = pu.getScheme();
             if (h == null || sch == null || !(sch.equals("http") || sch.equals("https"))) return;
             if (adblock.shouldBlock(u, pageHost, FilterEngine.POPUP)) return;   // the tapped link itself is the ad
-            if (FilterEngine.sameSite(pageHost, h) || navAllowed(h)) { diag("RESCUE " + u); web.loadUrl(u); }
+            if (u.equals(lastRescueUrl) && System.currentTimeMillis() - lastRescueAt < 3000) return;   // already retried: let the hidden ad finish instead of spinning
+            if (FilterEngine.sameSite(pageHost, h) || navAllowed(h)) { lastRescueUrl = u; lastRescueAt = System.currentTimeMillis(); diag("RESCUE " + u); web.loadUrl(u); }
         });
     }
 
