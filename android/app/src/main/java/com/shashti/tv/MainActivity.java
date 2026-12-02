@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     private volatile int rescueRetries = 0;
     private volatile String lastUnwrap = null;   // loop guard for the ad-link unwrapper
     private volatile int unwrapCount = 0;
+    private volatile String unwrapKey = null, unwrapTarget = null, unwrapWrapper = null;
     private volatile long unwrapAt = 0;
     private boolean launchNoted = false;
 
@@ -252,6 +253,19 @@ public class MainActivity extends Activity {
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
                 if (!v.hasFocus() && customView == null) v.requestFocus();
                 if (pageHost != null) noteRedirect(u);
+                if (unwrapTarget != null && unwrapWrapper != null && System.currentTimeMillis() - unwrapAt < 12000) {
+                    // the unwrapped page bounced to the site's front page: it needs its own gate (cimanow). Remember, and go through the gate
+                    try {
+                        Uri tu = Uri.parse(unwrapTarget), cu = Uri.parse(u);
+                        String cp = cu.getPath() == null ? "" : cu.getPath(), tp = tu.getPath() == null ? "" : tu.getPath();
+                        if (cu.getHost() != null && cu.getHost().equals(tu.getHost()) && (cp.isEmpty() || cp.equals("/")) && tp.length() > 1) {
+                            getSharedPreferences("adlearn", MODE_PRIVATE).edit().putInt(unwrapKey + "|bad", 1).apply();
+                            diag("UNWRAP-BOUNCE " + unwrapKey);
+                            String w = unwrapWrapper; unwrapTarget = null; unwrapWrapper = null;
+                            v.loadUrl(w);
+                        } else if (!u.equals(unwrapTarget) || System.currentTimeMillis() - unwrapAt > 6000) { unwrapTarget = null; }
+                    } catch (Exception ignored) { }
+                }
                 if (pageHost != null) { pageUrl = u; pageTitle = v.getTitle() == null ? "" : v.getTitle(); rescueRetries = 0; pendingRescueUrl = null; }   // the remote's box map: TV only
                 updatePhoneButton();
                 if (pendingAdd != null && atHome()) {
@@ -316,6 +330,8 @@ public class MainActivity extends Activity {
                 // silent redirects (a site that moved to a new domain) still go through — noteRedirect tracks those moves
                 if (pageHost != null && r.isForMainFrame()) {
                     String host = r.getUrl().getHost();
+                    if (host != null && !FilterEngine.sameSite(pageHost, host) && getSharedPreferences("adlearn", MODE_PRIVATE).contains(pageHost + ">" + host + "|bad")) return false;   // a gate this site needs
+                    if (host != null) for (String k : getSharedPreferences("adlearn", MODE_PRIVATE).getAll().keySet()) if (k.endsWith(">" + pageHost + "|bad")) return false;   // leaving the gate: on to the site
                     if (host != null && !FilterEngine.sameSite(pageHost, host) && learnedUnwrap(r.getUrl().toString(), host, r.hasGesture())) return true;
                     boolean siteMove = (Build.VERSION.SDK_INT >= 24 && r.isRedirect())
                             || (!r.hasGesture() && System.currentTimeMillis() - launchAt < 8000);
@@ -492,6 +508,7 @@ public class MainActivity extends Activity {
         try {
             android.content.SharedPreferences lp = getSharedPreferences("adlearn", MODE_PRIVATE);
             String key = pageHost + ">" + host;
+            if (lp.contains(key + "|bad")) return false;   // this wrapper is a gate the site needs (cimanow): let it run
             String un = unwrapAdLink(url);
             if (un != null) {
                 long t = System.currentTimeMillis();
@@ -502,7 +519,11 @@ public class MainActivity extends Activity {
                 if (!lp.contains(key)) { lp.edit().putInt(key, 1).apply(); diag("LEARNED " + key); }
                 else lp.edit().putInt(key, lp.getInt(key, 1) + 1).apply();
                 diag("UNWRAP " + un);
-                web.loadUrl(un);
+                unwrapKey = key; unwrapTarget = un; unwrapWrapper = url;
+                // some sites only open the page when it comes from their own gate: say where we came from
+                java.util.HashMap<String, String> hd = new java.util.HashMap<>();
+                hd.put("Referer", "https://" + host + "/");
+                web.loadUrl(un, hd);
                 return true;
             }
             if (lp.contains(key) && gesture) {   // a host that wrapped before and now gives nothing to unwrap: block it and let the tap through
