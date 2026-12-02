@@ -147,6 +147,14 @@ html.light .fbtn.del{background:transparent;color:#d33}
 .phone .tile .sub{font-size:11px}
 .phone .fav{width:30px;height:30px;font-size:16px;top:5px;right:5px}
 @media (max-width:520px){.hbtn .t{display:none}.hbtn{padding:8px 11px}}
+html,body{overflow-x:hidden;max-width:100%}
+#moreBtn{display:none}
+#moreMenu{position:fixed;top:58px;left:10px;z-index:50;background:#241316;border:1px solid var(--line);border-radius:14px;padding:6px;min-width:170px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+#moreMenu[hidden]{display:none}
+#moreMenu button{display:block;width:100%;text-align:right;background:none;color:#fff;border:0;border-radius:10px;padding:12px 14px;font:700 16px Cairo,sans-serif;cursor:pointer}
+#moreMenu button:active{background:#3a2327}
+html.light #moreMenu{background:#fff}html.light #moreMenu button{color:#111}
+@media (max-width:520px){header{gap:6px}#addCont,#addRm,#editBtn,#kidsBtn{display:none!important}#moreBtn{display:inline-block}.logo{font-size:22px;min-width:0}}
 /* trending rows: posters that drift by themselves */
 .row.tr{scroll-snap-type:none;scrollbar-width:none}
 .row.tr::-webkit-scrollbar{display:none}
@@ -199,8 +207,10 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
   <button class="hbtn" data-nav id="editBtn">✎<span class="t"> تعديل</span></button>
   <button class="hbtn" data-nav id="kidsBtn">🧒<span class="t"> أطفال</span></button>
   <button class="hbtn" id="up" data-nav hidden>🔄<span class="t"> تحديث</span></button>
+  <button class="hbtn" id="moreBtn" aria-label="المزيد">⋯</button>
   <button class="hbtn" id="st" data-nav>⚙<span class="t"> إعدادات</span></button>
 </header>
+<div id="moreMenu" hidden></div>
 <div class="search"><input id="q" type="search" placeholder="🔍 دور في مواقعك وتكملاتك…" data-nav><a id="gq" class="hbtn" target="_blank" rel="noopener" data-nav hidden>🔎 جوجل</a><button class="hbtn" id="gall" data-nav hidden>🔎 كل مواقعي</button></div>
 <div id="status"></div>
 <main id="main">
@@ -239,7 +249,7 @@ body::-webkit-scrollbar-thumb{background:#4a272c;border-radius:99px;border:2px s
 
 <script>
 try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}
-const VERSION={n:'١٧٨',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ٩:٥٥ م'};
+const VERSION={n:'١٧٩',date:'٠٢-١٢-٢٠٢٦',created:'الأربعاء ٢ ديسمبر ٢٠٢٦ – ١٠:١٥ م'};
 const LS='shashti-v1';
 let items=new Map();
 let col=null, editMode=false, gfilter='';
@@ -1876,6 +1886,15 @@ function ensureGoals(){try{if(localStorage.getItem('goals-del')==='1')return;con
 [3500,9000,20000].forEach(t=>setTimeout(ensureGoals,t));
 setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VERSION.n||Date.now()-TR.at>10*60e3),2500);setInterval(()=>trRefresh(false),10*60e3);requestAnimationFrame(trTick);setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);setInterval(checkMatches,60e3);setInterval(checkLinks,10*60e3);renderMatches();setTimeout(()=>matchRefresh(false),4000);setInterval(()=>matchRefresh(false),20*60e3);
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
+</script>
+<script>
+(function(){var mb=document.getElementById('moreBtn'),mm=document.getElementById('moreMenu');if(!mb||!mm)return;
+function close(){mm.hidden=true}
+mb.addEventListener('click',function(e){e.stopPropagation();if(!mm.hidden){close();return}
+mm.innerHTML='';['addCont','addRm','editBtn','kidsBtn'].forEach(function(id){var b=document.getElementById(id);if(!b||b.hidden)return;
+var m=document.createElement('button');m.textContent=b.textContent.replace(/\s+/g,' ').trim();m.addEventListener('click',function(ev){ev.stopPropagation();close();b.click()});mm.appendChild(m)});
+mm.hidden=false});
+document.addEventListener('click',close);window.addEventListener('resize',close)})();
 </script>
 </body>
 </html>
