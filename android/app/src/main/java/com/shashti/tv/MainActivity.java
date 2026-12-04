@@ -460,9 +460,11 @@ public class MainActivity extends Activity {
         // WebView sometimes reports gesture=false for a window.open fired inside a real tap handler
         // (krmzy opens the episode like that while the ad takes the page); a tap in the last 3s counts as a click
         if (!gesture && System.currentTimeMillis() - lastTapAt > 3000) { blockedToast("بدون-ضغطة", url); return; }   // opened without a click
-        // only on ysscores.com (match site): a clicked new-window link opens in front; YouTube goes to the chosen player
+        // only on ysscores.com (match site): a clicked new-window link opens in front.
+        // YouTube here (ملخص المباراة) plays in Sajo's own ad-free player, never the YouTube app with its ads.
         if (pageHost != null && pageHost.toLowerCase().endsWith("ysscores.com")) {
-            if (isYt(host) && tryYoutubeApp(url)) return;
+            if (isYt(host)) { diag("YT-MATCH sajo-player " + url); web.loadUrl(url); return; }
+            if (tryYoutubeApp(url)) return;
             web.loadUrl(url); return;
         }
         if (FilterEngine.sameSite(pageHost, host) || navAllowed(host)) { web.loadUrl(url); return; }   // same site or a known chain/player domain: open here
