@@ -6,7 +6,7 @@ final class RemotePage {
         "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\"><title>ريموت Sajo TV</title>\n" +
         "<style>\n" +
         "*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}\n" +
-        "body{margin:0 auto;background:#120d0e;color:#fff;font-family:system-ui,sans-serif;padding:14px;max-width:460px}\n" +
+        "body{margin:0 auto;background:#120d0e;color:#fff;font-family:system-ui,sans-serif;padding:14px;max-width:460px;overscroll-behavior:none;overflow-anchor:none}\n" +
         "h1{font-size:18px;text-align:center;margin:6px 0 14px}\n" +
         ".g{display:grid;gap:10px;margin-top:10px}\n" +
         ".r3{grid-template-columns:repeat(3,1fr)}.r4{grid-template-columns:repeat(4,1fr)}\n" +
@@ -39,16 +39,18 @@ final class RemotePage {
         "document.querySelectorAll('#steps [data-st]').forEach(function(x){x.style.background=(+x.dataset.st===n)?'#e50914':'#2a1a1d'})}\n" +
         "function getStep(){fetch('/s?k='+K).then(function(r){return r.text()}).then(function(t){paint(parseInt(t)||10)}).catch(function(){})}\n" +
         "getStep();\n" +
-        "document.querySelectorAll('#steps [data-st]').forEach(function(x){x.onclick=function(){var n=+x.dataset.st;vib();" +
+        "document.querySelectorAll('#steps [data-st]').forEach(function(x){x.onclick=function(){var n=+x.dataset.st;killFocus();vib();" +
         "fetch('/s?k='+K+'&n='+n).then(function(r){return r.text()}).then(function(t){paint(parseInt(t)||n)}).catch(function(){})}});\n" +
         "function call(p,q){return fetch(p+'?k='+K+q).then(function(r){return r.text()}).then(function(x){S.textContent=x==='ok'?'':x;return x}).catch(function(){ST=2;draw();return 'err'})}\n" +
         "function vib(){if(navigator.vibrate)navigator.vibrate(12)}\n" +
+        "function killFocus(){try{var a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur()}catch(e){}try{window.scrollTo(0,0)}catch(e){}}\n" +
+        "setTimeout(killFocus,80);\n" +
         "document.querySelectorAll('[data-c]').forEach(function(b){var c=b.dataset.c,t=0,rep=/^(up|down|left|right|volup|voldown|back10|fwd10)$/.test(c);\n" +
-        " function go(){vib();call('/c','&c='+c)}\n" +
-        " b.addEventListener('pointerdown',function(e){e.preventDefault();go();if(rep){t=setTimeout(function(){t=setInterval(go,140)},450)}});\n" +
+        " function go(){killFocus();vib();call('/c','&c='+c)}\n" +
+        " b.addEventListener('pointerdown',function(e){e.preventDefault();killFocus();go();if(rep){t=setTimeout(function(){t=setInterval(go,140)},450)}});\n" +
         " ['pointerup','pointerleave','pointercancel'].forEach(function(n){b.addEventListener(n,function(){clearTimeout(t);clearInterval(t)})})});\n" +
-        "document.getElementById('st').onclick=function(){var i=document.getElementById('t'),v=i.value;if(v)call('/t','&s='+encodeURIComponent(v)).then(function(x){if(x==='ok')i.value='';else if(x==='none')S.textContent='مفيش خانة مفتوحة — اختار خانة بالريموت الأول'})};\n" +
-        "document.getElementById('su').onclick=function(){var v=document.getElementById('u').value.trim();if(v)call('/o','&u='+encodeURIComponent(v))};\n" +
+        "document.getElementById('st').onclick=function(){var i=document.getElementById('t'),v=i.value;killFocus();if(v)call('/t','&s='+encodeURIComponent(v)).then(function(x){if(x==='ok')i.value='';else if(x==='none')S.textContent='مفيش خانة مفتوحة — اختار خانة بالريموت الأول'})};\n" +
+        "document.getElementById('su').onclick=function(){var v=document.getElementById('u').value.trim();killFocus();if(v)call('/o','&u='+encodeURIComponent(v))};\n" +
         "</script></body></html>";
 
     private RemotePage() { }
