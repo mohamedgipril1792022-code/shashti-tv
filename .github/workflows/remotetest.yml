@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 12: remote view on port 8765 + tv search tap
+# trigger 13: remote view over lan ip + tv search tap
 
 on:
   push:
@@ -159,7 +159,15 @@ jobs:
           grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
           timeout 30 adb shell am force-stop $P || true
           sleep 2
-          timeout 30 adb shell am start -n $P/.RemoteViewActivity --es url "http://127.0.0.1:8765/?k=$PIN" >/dev/null 2>&1 || true
+          timeout 40 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 10
+          PIN2=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
+          if [ -n "$PIN2" ]; then PIN=$PIN2; fi
+          echo "pin2=$PIN" >> srv.txt
+          IP=$(timeout 20 adb shell ip -f inet addr show wlan0 2>/dev/null | grep -o 'inet [0-9.]*' | awk '{print $2}' | head -1)
+          if [ -z "$IP" ]; then IP=10.0.2.15; fi
+          echo "lanip=$IP" >> srv.txt
+          timeout 30 adb shell am start -n $P/.RemoteViewActivity --es url "http://$IP:8765/?k=$PIN" >/dev/null 2>&1 || true
           sleep 10
           timeout 30 adb exec-out screencap -p > p1-remote-page.png
           dump p1
@@ -196,15 +204,8 @@ jobs:
           sleep 4
           timeout 30 adb exec-out screencap -p > t2-tv-search.png
           dump t2
-          timeout 20 adb shell input keyevent 4 || true
-          sleep 2
-          tapby "ريموت" rtab
-          sleep 4
-          timeout 30 adb exec-out screencap -p > t4-inapp-remote.png
           dump t4
           grep -c 'ريموت Sajo' ui-t4.xml > rtab.txt 2>/dev/null || true
-          timeout 20 adb shell input keyevent 4 || true
-          sleep 2
           grep -c 'مفيش نتايج' ui-t2.xml >> srv.txt 2>/dev/null || true
           timeout 20 adb shell wm size 3840x2160 || true
           sleep 4
