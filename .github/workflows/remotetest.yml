@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 7: typing finds the field anywhere
+# trigger 8: live mirror + TV home/search
 
 on:
   push:
@@ -167,6 +167,24 @@ jobs:
           sleep 3
           timeout 30 adb exec-out screencap -p > p3-after-button.png
           dump p3
+          timeout 20 adb shell wm size 1920x1080 || true
+          timeout 20 adb shell wm density 320 || true
+          sleep 3
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 10
+          timeout 20 adb shell input keyevent 4 || true
+          sleep 4
+          timeout 30 adb exec-out screencap -p > t1-tv-home.png
+          dump t1
+          tapby "دور في مواقعك" tq
+          sleep 1
+          timeout 20 adb shell input text "عنبر" || true
+          sleep 4
+          timeout 30 adb exec-out screencap -p > t2-tv-search.png
+          dump t2
+          grep -c 'مفيش نتايج' ui-t2.xml >> srv.txt 2>/dev/null || true
+          timeout 20 adb shell wm size reset || true
+          timeout 20 adb shell wm density reset || true
           timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
           timeout 15 adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
           cat udp.txt >> srv.txt
@@ -213,6 +231,7 @@ jobs:
             qr.txt
             srv.txt
             p*.png
+            t*.png
             udp.txt
             remote.html
             s5-pair-phone.png
