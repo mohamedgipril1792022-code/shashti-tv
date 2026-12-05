@@ -1826,11 +1826,11 @@ public class MainActivity extends Activity {
             if (s.indexOf("SAJO") < 0) return null;
             String ip = in.getAddress().getHostAddress();
             int port = 8765;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"port\":(\d+)").matcher(s);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"port\":(\\d+)").matcher(s);
             if (m.find()) port = Integer.parseInt(m.group(1));
             String usePin = pin == null ? "" : pin.trim();
             if (usePin.length() == 0) {
-                m = java.util.regex.Pattern.compile("\"pin\":\"?(\d+)").matcher(s);
+                m = java.util.regex.Pattern.compile("\"pin\":\"?(\\d+)").matcher(s);
                 if (m.find()) usePin = m.group(1);
             }
             return "http://" + ip + ":" + port + "/?k=" + usePin;
