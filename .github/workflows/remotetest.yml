@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 11: in-app remote view + step + tv 1080p/4k
+# trigger 12: remote view on port 8765 + tv search tap
 
 on:
   push:
@@ -159,7 +159,7 @@ jobs:
           grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
           timeout 30 adb shell am force-stop $P || true
           sleep 2
-          timeout 30 adb shell am start -n $P/.RemoteViewActivity --es url "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
+          timeout 30 adb shell am start -n $P/.RemoteViewActivity --es url "http://127.0.0.1:8765/?k=$PIN" >/dev/null 2>&1 || true
           sleep 10
           timeout 30 adb exec-out screencap -p > p1-remote-page.png
           dump p1
@@ -190,12 +190,21 @@ jobs:
           sleep 4
           timeout 30 adb exec-out screencap -p > t1-tv-home.png
           dump t1
-          tapby "دور في مواقعك" tq
-          sleep 1
+          timeout 20 adb shell input tap 720 207 || true
+          sleep 2
           timeout 20 adb shell input text "عنبر" || true
           sleep 4
           timeout 30 adb exec-out screencap -p > t2-tv-search.png
           dump t2
+          timeout 20 adb shell input keyevent 4 || true
+          sleep 2
+          tapby "ريموت" rtab
+          sleep 4
+          timeout 30 adb exec-out screencap -p > t4-inapp-remote.png
+          dump t4
+          grep -c 'ريموت Sajo' ui-t4.xml > rtab.txt 2>/dev/null || true
+          timeout 20 adb shell input keyevent 4 || true
+          sleep 2
           grep -c 'مفيش نتايج' ui-t2.xml >> srv.txt 2>/dev/null || true
           timeout 20 adb shell wm size 3840x2160 || true
           sleep 4
