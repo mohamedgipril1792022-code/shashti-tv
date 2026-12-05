@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 6: fields empty on load + focus behaviour
+# trigger 7: typing finds the field anywhere
 
 on:
   push:
