@@ -2021,7 +2021,13 @@ public class MainActivity extends Activity {
         "try{scan();setInterval(scan,2000)}catch(e){}" +
         "document.addEventListener('click',function(e){try{var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/^https?:/i.test(a.href))window.__sajoTap={u:a.href,t:Date.now()}}catch(x){}},true);" +
         "document.addEventListener('timeupdate',function(e){if(e.target&&e.target.tagName==='VIDEO'&&!e.target.paused)window.__sajoLP=Date.now()},true);" +
-        "function fsnow(){try{if(window.top!==window)return;var f=!!(document.fullscreenElement||document.webkitFullscreenElement||window.__shFs);if(f!==window.__sajoFs){window.__sajoFs=f;if(window.Android&&Android.fsChanged)Android.fsChanged(f)}}catch(e){}}" +
+        "function fsnow(){try{if(window.top!==window)return;var f=!!(document.fullscreenElement||document.webkitFullscreenElement||window.__shFs);" +
+        "if(!f){var v=document.querySelector('video');if(v&&!v.paused&&v.readyState>2){var r=v.getBoundingClientRect(),w=window.innerWidth||1,h=window.innerHeight||1;if(r.width*r.height>=0.55*w*h)f=true}}" +
+        "if(f!==window.__sajoFs){window.__sajoFs=f;if(window.Android&&Android.fsChanged)Android.fsChanged(f)}}catch(e){}}" +
+        "document.addEventListener('keydown',function(e){try{if(window.top!==window)return;if(!window.__sajoFs)return;var k=e.keyCode;" +
+        "if(k===13||k===32||k===179){window.__sajoAct&&__sajoAct('toggle',0);e.preventDefault()}" +
+        "else if(k===39){window.__sajoAct&&__sajoAct('rel',30);e.preventDefault()}" +
+        "else if(k===37){window.__sajoAct&&__sajoAct('rel',-30);e.preventDefault()}}catch(x){}},true);" +
         "document.addEventListener('fullscreenchange',fsnow);document.addEventListener('webkitfullscreenchange',fsnow);setInterval(fsnow,1200);" +
         "})()";
 
