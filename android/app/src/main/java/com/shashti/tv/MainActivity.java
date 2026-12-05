@@ -1860,12 +1860,42 @@ public class MainActivity extends Activity {
     }
     private boolean ytTvPage() { String u = web.getUrl(); return ytTv() && u != null && isYt(Uri.parse(u).getHost()) && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/tv"); }
 
+    /** YouTube's TV page has no text field: its search screen takes the query in the address hash. */
+    private boolean ytSearch(String s) {
+        String q = s == null ? "" : s.trim();
+        if (q.isEmpty() || web == null) return false;
+        // the TV interface has no text field and answers a results deep link with a sign-in gate,
+        // so the typed text goes to the mobile results page, which lists results without an account
+        WebSettings st = web.getSettings();
+        String ua = baseUA != null ? baseUA : st.getUserAgentString();
+        if (!ua.equals(st.getUserAgentString())) st.setUserAgentString(ua);
+        web.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(q));
+        Toast.makeText(this, "🔎 " + q, Toast.LENGTH_SHORT).show();
+        android.util.Log.i("sajo", "yt search " + q);
+        return true;
+    }
+
+    /** the page in front is YouTube's TV interface (it has no text field) */
+    private boolean ytTvUrl() {
+        String u = web == null ? null : web.getUrl();
+        if (u == null) return false;
+        Uri x = Uri.parse(u);
+        return isYt(x.getHost()) && x.getPath() != null && x.getPath().startsWith("/tv");
+    }
+
     /** true = handled (we load the TV interface instead) */
     private boolean ytRoute(WebView v, String url) {
-        if (!isTv) return false;
         String host = Uri.parse(url).getHost();
+        String p0 = Uri.parse(url).getPath();
         WebSettings st = v.getSettings();
-        if (ytTv() && isYt(host)) {
+        // the mobile site is the one that answers a typed search: keep it on the phone user agent
+        if (host != null && host.startsWith("m.youtube.")) {
+            if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+            return false;
+        }
+        boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
+        if (!isTv && !tvPath) return false;
+        if ((ytTv() || tvPath) && isYt(host)) {
             if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
             String path = Uri.parse(url).getPath();
             if (path == null || !path.startsWith("/tv")) {
@@ -2363,7 +2393,8 @@ public class MainActivity extends Activity {
         "return e.isContentEditable===true}" +
         "function vis(e){try{var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var st=getComputedStyle(e);return st.visibility!=='hidden'&&st.display!=='none'&&parseFloat(st.opacity)>0.05}catch(x){return false}}" +
         "function put(e,t){try{if(!e.readOnly&&e.hasAttribute&&e.hasAttribute('readonly'))e.removeAttribute('readonly');e.focus();" +
-        "if(e.isContentEditable){e.textContent=t}else{var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t}" +
+        "var ok=false;try{if(e.isContentEditable){var rg=document.createRange();rg.selectNodeContents(e);var sl=getSelection();sl.removeAllRanges();sl.addRange(rg)}else if(e.select)e.select();ok=document.execCommand('insertText',false,t)}catch(x){}" +
+        "var now=e.isContentEditable?e.textContent:e.value;if(!ok||now!==t){if(e.isContentEditable){e.textContent=t}else{var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t}}" +
         "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true}catch(x){return false}}" +
         "function collect(root,out){try{var a=root.querySelectorAll('input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]');for(var i=0;i<a.length;i++)out.push(a[i]);" +
         "var all=root.querySelectorAll('*');for(var j=0;j<all.length&&j<4000;j++){if(all[j].shadowRoot)collect(all[j].shadowRoot,out)}}catch(x){}return out}" +
@@ -2387,8 +2418,13 @@ public class MainActivity extends Activity {
         @Override public int step() { return seekStep(); }
         @Override public void step(int n) { setSeekStep(n); }
         @Override public void text(String s, RemoteServer.Reply r) {
-            runOnUiThread(() -> web.evaluateJavascript(TYPE_JS + org.json.JSONObject.quote(s) + ")",
-                v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
+            runOnUiThread(() -> {
+                String cu = web.getUrl();
+                String ch = cu == null ? null : Uri.parse(cu).getHost();
+                if (ch != null && isYt(ch)) { r.done(ytSearch(s) ? "ok" : "none"); return; }
+                web.evaluateJavascript(TYPE_JS + org.json.JSONObject.quote(s) + ")",
+                    v -> r.done(v != null && v.contains("ok") ? "ok" : "none"));
+            });
         }
         @Override public void focusField(RemoteServer.Reply r) {
             runOnUiThread(() -> web.evaluateJavascript(FOCUS_JS, v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
@@ -2398,6 +2434,7 @@ public class MainActivity extends Activity {
                 String url = u.trim();
                 if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
                 if (url.length() > 2000) return;
+                if (ytRoute(web, url)) return;
                 web.loadUrl(url);
             });
         }
