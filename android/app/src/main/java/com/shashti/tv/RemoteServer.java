@@ -28,6 +28,9 @@ final class RemoteServer {
         void text(String s, Reply r);
         /** opens an address */
         void open(String url);
+        /** the +/− jump step in seconds (one setting for both directions) */
+        int step();
+        void step(int seconds);
     }
 
     interface Reply { void done(String result); }
@@ -127,6 +130,15 @@ final class RemoteServer {
                 case "/c":
                     if (args.get("c") != null) host.cmd(args.get("c"));
                     send(s, 200, "text/plain", "ok");
+                    break;
+                case "/p":
+                    send(s, 200, "text/plain", "ok");
+                    break;
+                case "/s":
+                    if (args.get("n") != null) {
+                        try { host.step(Integer.parseInt(args.get("n").trim())); } catch (Exception ignored) { }
+                    }
+                    send(s, 200, "text/plain", String.valueOf(host.step()));
                     break;
                 case "/o":
                     if (args.get("u") != null) host.open(args.get("u"));
