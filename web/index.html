@@ -11,14 +11,14 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#120d0e;--panel:#1d1416;--line:#3a2124;--red:#e50914;--txt:#fff;--mut:#b9a9ab;--tvtop:3vh}
+:root{--bg:#120d0e;--panel:#1d1416;--line:#3a2124;--red:#e50914;--txt:#fff;--mut:#b9a9ab;--tvtop:3vh;--tvbot:3.5vh;--tvside:1.5vh}
 [hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Cairo,system-ui,sans-serif}
 body{min-height:100vh;padding-bottom:40px}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px clamp(12px,3vw,40px);background:linear-gradient(#241316,#160e10);border-bottom:1px solid var(--line)}
 /* البوكس: التلفزيون بيقص أعلى الشاشة (overscan) — الشريط العلوي ينزل نسبة من ارتفاع الشاشة، على التلفزيون بس */
-html.tvtop body{padding-top:var(--tvtop)}
+html.tvtop body{padding-top:var(--tvtop);padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}
 .logo{font-weight:900;font-size:clamp(22px,2.6vw,40px);flex:1;white-space:nowrap}
 .logo b{color:var(--red)}
 .hbtn{background:#2a1a1d;color:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px;font:700 clamp(14px,1.4vw,22px) Cairo,sans-serif;cursor:pointer;white-space:nowrap}
