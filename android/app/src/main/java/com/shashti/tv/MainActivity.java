@@ -113,11 +113,6 @@ public class MainActivity extends Activity {
         isTv = (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
                 || getPackageManager().hasSystemFeature("android.software.leanback")
                 || !getPackageManager().hasSystemFeature("android.hardware.touchscreen");
-        // a TV has no rotation sensor: pin the window to landscape, otherwise a box whose display is set to
-        // portrait renders the whole page sideways (text in vertical columns) on the TV
-        if (isTv) {
-            try { setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); } catch (Throwable ignored) { }
-        }
         root = new FrameLayout(this);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -2613,6 +2608,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (remoteSrv != null) { stopRemote(); startRemote(); } });
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
+        @JavascriptInterface public boolean isTv() { return isTv; }
         @JavascriptInterface public String tvUrl() { return getSharedPreferences("adblock", MODE_PRIVATE).getString("tvUrl", ""); }
         @JavascriptInterface public void tvForget() { getSharedPreferences("adblock", MODE_PRIVATE).edit().remove("tvUrl").apply(); }
         @JavascriptInterface public void tvOpen() { final String u = tvUrl(); if (u.length() > 0) runOnUiThread(new Runnable() { public void run() { openRemoteView(u); } }); }
