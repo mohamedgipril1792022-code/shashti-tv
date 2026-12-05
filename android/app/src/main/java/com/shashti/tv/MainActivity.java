@@ -2302,6 +2302,18 @@ public class MainActivity extends Activity {
         dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
         dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, code, 0));
     }
+    /** the +/− jump step in seconds: one setting for both directions, remembered on the TV */
+    private int seekStep() {
+        int n = getSharedPreferences("adblock", MODE_PRIVATE).getInt("seekStep", 10);
+        if (n < 5) n = 10;
+        if (n > 300) n = 300;
+        return n;
+    }
+    private void setSeekStep(int n) {
+        if (n < 5) n = 5;
+        if (n > 300) n = 300;
+        getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("seekStep", n).apply();
+    }
     private void seekAct(String op, int n) { web.evaluateJavascript("window.__sajoAct&&__sajoAct('" + op + "'," + n + ")", null); }
     private int introEndFor(String host) {
         try { return host == null ? 0 : introMap().optInt(FilterEngine.base(host), 0); } catch (Exception e) { return 0; }
@@ -2323,8 +2335,8 @@ public class MainActivity extends Activity {
             case "menu": sendKey(KeyEvent.KEYCODE_MENU); break;
             case "home": web.loadUrl(HOME); break;
             case "play": seekAct("toggle", 0); break;
-            case "back10": seekAct("rel", -10); break;
-            case "fwd10": seekAct("rel", 10); break;
+            case "back10": seekAct("rel", -seekStep()); break;
+            case "fwd10": seekAct("rel", seekStep()); break;
             case "skip": {                                   // the learned intro end of this site, else 85 s forward
                 int end = introEndFor(pageHost);
                 if (end > 0) seekAct("abs", end); else seekAct("rel", 85);
@@ -2334,12 +2346,18 @@ public class MainActivity extends Activity {
             case "volup": if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI); break;
             case "voldown": if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); break;
             case "mute": if (am != null && Build.VERSION.SDK_INT >= 23) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, android.media.AudioManager.FLAG_SHOW_UI); break;
-            default: break;
+            default:
+                if (c != null && c.startsWith("step:")) {
+                    try { setSeekStep(Integer.parseInt(c.substring(5).trim())); } catch (Exception ignored) { }
+                }
+                break;
         }
     }
 
     private final RemoteServer.Host remoteHost = new RemoteServer.Host() {
         @Override public void cmd(String c) { runOnUiThread(() -> remoteCmd(c)); }
+        @Override public int step() { return seekStep(); }
+        @Override public void step(int n) { setSeekStep(n); }
         @Override public void text(String s, RemoteServer.Reply r) {
             runOnUiThread(() -> web.evaluateJavascript(
                 "(function(t){var e=document.activeElement;if(e&&(e.tagName==='INPUT'||e.tagName==='TEXTAREA')){e.readOnly=false;" +
