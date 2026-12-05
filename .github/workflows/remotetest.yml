@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 10: tv font + isTv + all checks
+# trigger 11: in-app remote view + step + tv 1080p/4k
 
 on:
   push:
@@ -157,20 +157,30 @@ jobs:
           S1=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN&n=30"); echo "step1=$S1" >> srv.txt
           S2=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN"); echo "step2=$S2" >> srv.txt
           grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
-          timeout 20 adb shell am start -a android.intent.action.VIEW -d "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
-          sleep 8
-          tapby "Accept" chacc
-          sleep 3
-          timeout 20 adb shell am start -a android.intent.action.VIEW -d "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
-          sleep 9
+          timeout 30 adb shell am force-stop $P || true
+          sleep 2
+          timeout 30 adb shell am start -n $P/.RemoteViewActivity --es url "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
+          sleep 10
           timeout 30 adb exec-out screencap -p > p1-remote-page.png
+          dump p1
+          grep -c 'اكتب نص' ui-p1.xml > p1.txt 2>/dev/null || true
           tapby "اكتب نص" pinp
+          sleep 2
+          timeout 20 adb shell input text "hello" || true
           sleep 2
           timeout 30 adb exec-out screencap -p > p2-input-focus.png
           tapby "OK" pok
           sleep 3
           timeout 30 adb exec-out screencap -p > p3-after-button.png
           dump p3
+          grep -c 'اكتب نص' ui-p3.xml >> p1.txt 2>/dev/null || true
+          tapby "30" pstep
+          sleep 2
+          timeout 30 adb exec-out screencap -p > p4-step.png
+          dump p4
+          grep -c 'data-st="30"' ui-p4.xml >> p1.txt 2>/dev/null || true
+          timeout 30 adb shell am force-stop $P || true
+          sleep 2
           timeout 20 adb shell wm size 1920x1080 || true
           timeout 20 adb shell wm density 320 || true
           sleep 3
@@ -187,6 +197,12 @@ jobs:
           timeout 30 adb exec-out screencap -p > t2-tv-search.png
           dump t2
           grep -c 'مفيش نتايج' ui-t2.xml >> srv.txt 2>/dev/null || true
+          timeout 20 adb shell wm size 3840x2160 || true
+          sleep 4
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 10
+          timeout 30 adb exec-out screencap -p > t3-tv-4k.png
+          dump t3
           timeout 20 adb shell wm size reset || true
           timeout 20 adb shell wm density reset || true
           timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
@@ -242,6 +258,8 @@ jobs:
             s6-pair-1920.png
             s7-pair-1280.png
             qr2.txt
+            p1.txt
+            rmt.txt
             log-fatal.txt
             s8-remote-tab.png
             s9-remote-open.png
