@@ -27,7 +27,7 @@ final class RemotePage {
         "<div style=\"font-size:13px;color:#ffb300;margin-top:12px;text-align:center\">خطوة التقديم والتأخير (ثانية)</div>\n" +
         "<div class=\"g r4\" id=\"steps\"><button data-st=\"10\">10</button><button data-st=\"30\">30</button><button data-st=\"60\">60</button><button data-st=\"90\">90</button></div>\n" +
         "<div class=\"g r3\"><button data-c=\"voldown\">🔉</button><button data-c=\"mute\">🔇</button><button data-c=\"volup\">🔊</button></div>\n" +
-        "<div class=\"row\"><input id=\"t\" autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"اكتب نص للخانة المفتوحة…\"><button id=\"st\">أرسل</button></div>\n" +
+        "<div class=\"row\"><input id=\"t\" autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"اكتب نص للخانة المفتوحة…\"><button id=\"ft\" title=\"اختار خانة على التلفزيون\">🔎</button><button id=\"st\">أرسل</button></div>\n" +
         "<div class=\"row\"><input id=\"u\" dir=\"ltr\" autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"https://…\"><button id=\"su\">افتح</button></div>\n" +
         "<div id=\"s\"></div>\n" +
         "<script>\n" +
@@ -52,6 +52,7 @@ final class RemotePage {
         " function go(){killFocus();vib();call('/c','&c='+c)}\n" +
         " b.addEventListener('pointerdown',function(e){e.preventDefault();killFocus();go();if(rep){t=setTimeout(function(){t=setInterval(go,140)},450)}});\n" +
         " ['pointerup','pointerleave','pointercancel'].forEach(function(n){b.addEventListener(n,function(){clearTimeout(t);clearInterval(t)})})});\n" +
+        "document.getElementById('ft').onclick=function(){killFocus();call('/f','').then(function(x){S.textContent=(x==='ok')?'الخانة اتظبطت على التلفزيون — اكتب وابعت':'مفيش خانة على الصفحة'})};\n" +
         "document.getElementById('st').onclick=function(){var i=document.getElementById('t'),v=i.value;killFocus();if(v)call('/t','&s='+encodeURIComponent(v)).then(function(x){if(x==='ok')i.value='';else if(x==='none')S.textContent='مفيش خانة مفتوحة — اختار خانة بالريموت الأول'})};\n" +
         "document.getElementById('su').onclick=function(){var v=document.getElementById('u').value.trim();killFocus();if(v)call('/o','&u='+encodeURIComponent(v))};\n" +
         "</script></body></html>";
