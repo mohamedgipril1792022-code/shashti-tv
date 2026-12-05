@@ -52,6 +52,8 @@ final class RemotePage {
         " function go(){killFocus();vib();call('/c','&c='+c)}\n" +
         " b.addEventListener('pointerdown',function(e){e.preventDefault();killFocus();go();if(rep){t=setTimeout(function(){t=setInterval(go,140)},450)}});\n" +
         " ['pointerup','pointerleave','pointercancel'].forEach(function(n){b.addEventListener(n,function(){clearTimeout(t);clearInterval(t)})})});\n" +
+        "var LIVE=null;function live(){var i=document.getElementById('t');if(!i)return;var v=i.value;clearTimeout(LIVE);LIVE=setTimeout(function(){call('/t','&s='+encodeURIComponent(v)).then(function(x){if(x==='ok')S.textContent=''})},120)}\n" +
+        "document.getElementById('t').addEventListener('input',live);\n" +
         "document.getElementById('ft').onclick=function(){killFocus();call('/f','').then(function(x){S.textContent=(x==='ok')?'الخانة اتظبطت على التلفزيون — اكتب وابعت':'مفيش خانة على الصفحة'})};\n" +
         "document.getElementById('st').onclick=function(){var i=document.getElementById('t'),v=i.value;killFocus();if(v)call('/t','&s='+encodeURIComponent(v)).then(function(x){if(x==='ok')i.value='';else if(x==='none')S.textContent='مفيش خانة مفتوحة — اختار خانة بالريموت الأول'})};\n" +
         "document.getElementById('su').onclick=function(){var v=document.getElementById('u').value.trim();killFocus();if(v)call('/o','&u='+encodeURIComponent(v))};\n" +
