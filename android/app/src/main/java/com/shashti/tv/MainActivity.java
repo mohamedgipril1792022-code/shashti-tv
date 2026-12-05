@@ -2354,16 +2354,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Types into whatever editable field the page has: the real focused one (looking inside shadow roots),
+     *  otherwise the first visible input / textarea / contenteditable on the page. */
+    private static final String TYPE_JS =
+        "(function(t){function deep(e){var r=e;for(var i=0;i<10&&r&&r.shadowRoot&&r.shadowRoot.activeElement;i++)r=r.shadowRoot.activeElement;return r}" +
+        "function ed(e){if(!e||e.disabled||e.readOnly)return false;var n=(e.tagName||'').toUpperCase();" +
+        "if(n==='TEXTAREA')return true;if(n==='INPUT'){var ty=(e.getAttribute('type')||'text').toLowerCase();return ty!=='hidden'&&ty!=='checkbox'&&ty!=='radio'&&ty!=='submit'&&ty!=='button'&&ty!=='file';}" +
+        "return e.isContentEditable===true}" +
+        "function vis(e){try{var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var st=getComputedStyle(e);return st.visibility!=='hidden'&&st.display!=='none'&&parseFloat(st.opacity)>0.05}catch(x){return false}}" +
+        "function put(e,t){try{if(!e.readOnly&&e.hasAttribute&&e.hasAttribute('readonly'))e.removeAttribute('readonly');e.focus();" +
+        "if(e.isContentEditable){e.textContent=t}else{var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t}" +
+        "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true}catch(x){return false}}" +
+        "function collect(root,out){try{var a=root.querySelectorAll('input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]');for(var i=0;i<a.length;i++)out.push(a[i]);" +
+        "var all=root.querySelectorAll('*');for(var j=0;j<all.length&&j<4000;j++){if(all[j].shadowRoot)collect(all[j].shadowRoot,out)}}catch(x){}return out}" +
+        "var a=deep(document.activeElement);if(ed(a)&&vis(a))return put(a,t)?'ok':'none';" +
+        "var l=collect(document,[]);for(var i=0;i<l.length;i++){var e=l[i];if(ed(e)&&vis(e))return put(e,t)?'ok':'none'}" +
+        "return 'none'})(";
+
+    /** Puts the cursor in the page's first editable field (nothing is typed). */
+    private static final String FOCUS_JS =
+        "(function(){function ed(e){if(!e||e.disabled||e.readOnly)return false;var n=(e.tagName||'').toUpperCase();" +
+        "if(n==='TEXTAREA')return true;if(n==='INPUT'){var ty=(e.getAttribute('type')||'text').toLowerCase();return ty!=='hidden'&&ty!=='checkbox'&&ty!=='radio'&&ty!=='submit'&&ty!=='button'&&ty!=='file';}" +
+        "return e.isContentEditable===true}" +
+        "function vis(e){try{var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var st=getComputedStyle(e);return st.visibility!=='hidden'&&st.display!=='none'}catch(x){return false}}" +
+        "function collect(root,out){try{var a=root.querySelectorAll('input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]');for(var i=0;i<a.length;i++)out.push(a[i]);" +
+        "var all=root.querySelectorAll('*');for(var j=0;j<all.length&&j<4000;j++){if(all[j].shadowRoot)collect(all[j].shadowRoot,out)}}catch(x){}return out}" +
+        "var l=collect(document,[]);for(var i=0;i<l.length;i++){var e=l[i];if(ed(e)&&vis(e)){try{e.focus();return 'ok'}catch(x){}}}" +
+        "return 'none'})()";
+
     private final RemoteServer.Host remoteHost = new RemoteServer.Host() {
         @Override public void cmd(String c) { runOnUiThread(() -> remoteCmd(c)); }
         @Override public int step() { return seekStep(); }
         @Override public void step(int n) { setSeekStep(n); }
         @Override public void text(String s, RemoteServer.Reply r) {
-            runOnUiThread(() -> web.evaluateJavascript(
-                "(function(t){var e=document.activeElement;if(e&&(e.tagName==='INPUT'||e.tagName==='TEXTAREA')){e.readOnly=false;" +
-                "var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t;" +
-                "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'}return 'none'})(" +
-                org.json.JSONObject.quote(s) + ")", v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
+            runOnUiThread(() -> web.evaluateJavascript(TYPE_JS + org.json.JSONObject.quote(s) + ")",
+                v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
+        }
+        @Override public void focusField(RemoteServer.Reply r) {
+            runOnUiThread(() -> web.evaluateJavascript(FOCUS_JS, v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
         }
         @Override public void open(String u) {
             runOnUiThread(() -> {
