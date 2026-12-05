@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 8: live mirror + TV home/search
+# trigger 9: chrome first-run dismissed + all checks
 
 on:
   push:
@@ -159,6 +159,10 @@ jobs:
           grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
           timeout 20 adb shell am start -a android.intent.action.VIEW -d "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
           sleep 8
+          tapby "Accept" chacc
+          sleep 3
+          timeout 20 adb shell am start -a android.intent.action.VIEW -d "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
+          sleep 9
           timeout 30 adb exec-out screencap -p > p1-remote-page.png
           tapby "اكتب نص" pinp
           sleep 2
