@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 5: seek step + remote page focus behaviour
+# trigger 6: fields empty on load + focus behaviour
 
 on:
   push:
