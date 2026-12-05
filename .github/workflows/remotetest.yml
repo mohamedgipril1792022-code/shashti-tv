@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 3: remote tab reachable from header
+# trigger 4: seek step endpoint + step buttons
 
 on:
   push:
@@ -153,6 +153,10 @@ jobs:
           curl -s -m 6 -o remote.html -w "http=%{http_code}\n" "http://127.0.0.1:18765/?k=$PIN" >> srv.txt 2>&1 || true
           grep -c "ريموت Sajo" remote.html >> srv.txt 2>/dev/null || true
           curl -s -m 6 -o remote_bad.html -w "bad_key_http=%{http_code}\n" "http://127.0.0.1:18765/?k=000000" >> srv.txt 2>&1 || true
+          S0=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN"); echo "step0=$S0" >> srv.txt
+          S1=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN&n=30"); echo "step1=$S1" >> srv.txt
+          S2=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN"); echo "step2=$S2" >> srv.txt
+          grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
           timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
           timeout 15 adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
           cat udp.txt >> srv.txt
