@@ -1757,7 +1757,88 @@ public class MainActivity extends Activity {
             fileCallback = null;
             return;
         }
+        if (req == SCAN_REQ) {
+            String qr = (res == RESULT_OK && data != null) ? data.getStringExtra("qr") : null;
+            String url = qrToUrl(qr);
+            if (url == null) {
+                if (qr != null) Toast.makeText(this, "الكود ده مش كود ساجو", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            saveTv(url);
+            openRemoteView(url);
+            return;
+        }
         super.onActivityResult(req, res, data);
+    }
+
+    private static final int SCAN_REQ = 4711;
+    private static final int SCAN_PERM = 4712;
+
+    private void startQrScan() {
+        try {
+            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, SCAN_PERM);
+                return;
+            }
+            startActivityForResult(new Intent(this, ScannerActivity.class), SCAN_REQ);
+        } catch (Throwable t) {
+            Toast.makeText(this, "مش قادر أفتح الكاميرا", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == SCAN_PERM && res != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) startQrScan();
+    }
+
+    private void saveTv(String url) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("tvUrl", url).apply(); }
+
+    private void openRemoteView(String url) {
+        try {
+            Intent i = new Intent(this, RemoteViewActivity.class);
+            i.putExtra("url", url);
+            startActivity(i);
+        } catch (Throwable ignored) { }
+    }
+
+    private String qrToUrl(String text) {
+        if (text == null) return null;
+        String t = text.trim();
+        if (t.startsWith("http://") || t.startsWith("https://")) return t;
+        if (t.startsWith("sajo://")) return "http://" + t.substring(7);
+        return null;
+    }
+
+    /** بيدور على التلفزيون على نفس الشبكة بالبث، وبيرجّع رابط الريموت. */
+    private String discoverTv(String pin) {
+        java.net.DatagramSocket so = null;
+        try {
+            so = new java.net.DatagramSocket();
+            so.setBroadcast(true);
+            so.setSoTimeout(1800);
+            byte[] out = "SAJO?".getBytes("UTF-8");
+            java.net.DatagramPacket p = new java.net.DatagramPacket(out, out.length, java.net.InetAddress.getByName("255.255.255.255"), 47823);
+            so.send(p);
+            byte[] buf = new byte[1024];
+            java.net.DatagramPacket in = new java.net.DatagramPacket(buf, buf.length);
+            so.receive(in);
+            String s = new String(in.getData(), 0, in.getLength(), "UTF-8");
+            if (s.indexOf("SAJO") < 0) return null;
+            String ip = in.getAddress().getHostAddress();
+            int port = 8765;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"port\":(\\d+)").matcher(s);
+            if (m.find()) port = Integer.parseInt(m.group(1));
+            String usePin = pin == null ? "" : pin.trim();
+            if (usePin.length() == 0) {
+                m = java.util.regex.Pattern.compile("\"pin\":\"?(\\d+)").matcher(s);
+                if (m.find()) usePin = m.group(1);
+            }
+            return "http://" + ip + ":" + port + "/?k=" + usePin;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try { if (so != null) so.close(); } catch (Throwable ignored) { }
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
@@ -2479,6 +2560,20 @@ public class MainActivity extends Activity {
         public void newRemotePin() {
             getSharedPreferences("adblock", MODE_PRIVATE).edit().remove("rpin").apply();
             runOnUiThread(() -> { if (remoteSrv != null) { stopRemote(); startRemote(); } });
+        }
+        /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
+        @JavascriptInterface public String tvUrl() { return getSharedPreferences("adblock", MODE_PRIVATE).getString("tvUrl", ""); }
+        @JavascriptInterface public void tvForget() { getSharedPreferences("adblock", MODE_PRIVATE).edit().remove("tvUrl").apply(); }
+        @JavascriptInterface public void tvOpen() { final String u = tvUrl(); if (u.length() > 0) runOnUiThread(new Runnable() { public void run() { openRemoteView(u); } }); }
+        @JavascriptInterface public void tvScan() { runOnUiThread(new Runnable() { public void run() { startQrScan(); } }); }
+        @JavascriptInterface public void tvConnect(final String pin) {
+            new Thread(new Runnable() { public void run() {
+                final String url = discoverTv(pin);
+                runOnUiThread(new Runnable() { public void run() {
+                    if (url == null) Toast.makeText(MainActivity.this, "مش لاقي التلفزيون — اتأكد إن الموبايل والتلفزيون على نفس الواي فاي", Toast.LENGTH_LONG).show();
+                    else { saveTv(url); openRemoteView(url); }
+                } });
+            } }).start();
         }
         /** intro skipping: learned from the viewer, applied by itself when the setting is on */
         @JavascriptInterface
