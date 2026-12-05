@@ -27,19 +27,20 @@ jobs:
       - name: Copy APK
         run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
       - name: Test script
+        timeout-minutes: 20
         run: |
           cat > test.sh <<'EOS'
           set -x
           P=com.shashti.tv
           adb root || true
-          adb wait-for-device
-          sleep 3
-          adb install -r sajo.apk
-          adb logcat -c
-          timeout 40 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 || true
+          for i in $(seq 1 60); do timeout 10 adb shell echo ok >/dev/null 2>&1 && break; sleep 2; done
+          echo WAITED
+          timeout 120 adb install -r sajo.apk || true
+          timeout 20 adb logcat -c || true
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 || true
           sleep 14
-          adb exec-out screencap -p > s1-home.png
-          dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1; }
+          timeout 30 adb exec-out screencap -p > s1-home.png
+          dump(){ timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1 || true; }
           tapby(){
             dump $2
             python3 - "$2" "$1" <<'PY' > tap-$2.txt
@@ -57,30 +58,30 @@ jobs:
                   a,bb,c,dd=map(int,b.groups())
                   print((a+c)//2,(bb+dd)//2); break
           PY
-            if [ -s tap-$2.txt ]; then adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
+            if [ -s tap-$2.txt ]; then timeout 20 adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
           }
           tapby "إعدادات" set
-          adb exec-out screencap -p > s2-settings.png
-          adb shell input swipe 540 1700 540 500 400
+          timeout 30 adb exec-out screencap -p > s2-settings.png
+          timeout 20 adb shell input swipe 540 1700 540 500 400
           sleep 2
-          adb exec-out screencap -p > s3-scroll1.png
-          adb shell input swipe 540 1700 540 400 400
+          timeout 30 adb exec-out screencap -p > s3-scroll1.png
+          timeout 20 adb shell input swipe 540 1700 540 400 400
           sleep 2
-          adb exec-out screencap -p > s4-scroll2.png
+          timeout 30 adb exec-out screencap -p > s4-scroll2.png
           dump final
           grep -c 'QR' ui-final.xml > qr.txt || true
           grep -c 'ريموت الموبايل' ui-final.xml >> qr.txt || true
           grep -c 'مش قادر أعمل الكود' ui-final.xml >> qr.txt || true
-          PIN=$(adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
+          PIN=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
           echo "pin=$PIN" > srv.txt
-          adb forward tcp:18765 tcp:8765 || true
+          timeout 20 adb forward tcp:18765 tcp:8765 || true
           curl -s -m 6 -o remote.html -w "http=%{http_code}\n" "http://127.0.0.1:18765/?k=$PIN" >> srv.txt 2>&1 || true
           grep -c "ريموت Sajo" remote.html >> srv.txt 2>/dev/null || true
           curl -s -m 6 -o remote_bad.html -w "bad_key_http=%{http_code}\n" "http://127.0.0.1:18765/?k=000000" >> srv.txt 2>&1 || true
-          adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
-          adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
+          timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
+          timeout 15 adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
           cat udp.txt >> srv.txt
-          adb logcat -d | grep -iE "FATAL|AndroidRuntime" > log-fatal.txt || true
+          timeout 40 adb logcat -d | grep -iE "FATAL|AndroidRuntime" > log-fatal.txt || true
           for f in s*.png; do echo "$f $(stat -c%s $f)"; done
           EOS
       - name: Enable KVM
