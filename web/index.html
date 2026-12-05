@@ -1313,6 +1313,25 @@ function trDiagRender(){
   h+='الصفوف الحالية: '+['sar','mar','sfr','mfr','str'].map(k=>CATN[k]+' '+(cats[k]||0)).join(' · ');
   el.innerHTML=h;
 }
+function openPair(){
+  try{closeModal()}catch(e){}
+  const r=rmState();
+  let qr='';try{qr=Android.pairQr()||''}catch(e){}
+  const d=document.createElement('div');
+  d.id='pairScreen';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b0f0e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;padding:2vh 2vw;text-align:center;overflow:hidden';
+  d.innerHTML=(qr?'<img alt="QR" style="height:50vh;max-width:50vw;width:auto;background:#fff;padding:1vh;border-radius:14px" src="'+qr+'">':'<div style="font-size:2.4vh;opacity:.85">مش قادر أعمل الكود — اقفل الريموت وشغّله تاني.</div>')
+    +'<div style="font-size:2.6vh;font-weight:800">صوّر الكود ده بكاميرا الموبايل</div>'
+    +'<div dir="ltr" style="font-size:3.6vh;font-weight:900;letter-spacing:.3em">'+esc(r.pin||'')+'</div>'
+    +'<div style="font-size:1.9vh;opacity:.75">أو اكتب الرقم ده في الموبايل — العنوان للاحتياط <b dir="ltr">'+esc(r.ip||'')+':'+r.port+'</b></div>'
+    +'<div class="acts" style="justify-content:center"><button id="pairClose" class="fbtn" data-nav style="font-size:2.2vh;padding:.6vh 2.4vw">تمام</button></div>';
+  document.body.appendChild(d);
+  const c=d.querySelector('#pairClose');
+  const close=()=>{try{d.remove()}catch(e){}};
+  if(c){c.onclick=close;setTimeout(()=>{try{c.focus()}catch(e){}},60)}
+  const onkey=(e)=>{if(e.key==='Escape'||e.key==='Backspace'||e.key==='GoBack'){close();document.removeEventListener('keydown',onkey,true)}};
+  document.addEventListener('keydown',onkey,true);
+}
 function openSettings(){
   const hasSleep=!!(window.Android&&Android.sleepTimer);let left=0;try{if(hasSleep)left=Android.sleepLeft()}catch(e){}
   openModal(`<h3>⚙ الإعدادات</h3>
@@ -1324,12 +1343,13 @@ function openSettings(){
    <label>🔥 الجديد والترند (من مواقعك)</label><div class="acts"><button class="fbtn" data-nav data-tn="0">شغّال</button><button class="fbtn" data-nav data-tn="1">مقفول</button><button class="fbtn" data-nav id="trnow">🔄 حدّث دلوقتي</button><button class="fbtn" data-nav id="trpick">☑ اختار المواقع</button><button class="fbtn" data-nav id="keytest">🎮 اختبار الريموت</button></div>
    ${hasSleep?'<label>😴 مؤقّت النوم'+(left>0?' — فاضل '+left+' د':'')+'</label><div class="acts"><button class="fbtn" data-nav data-sl="30">٣٠ د</button><button class="fbtn" data-nav data-sl="60">ساعة</button><button class="fbtn" data-nav data-sl="90">ساعة ونص</button><button class="fbtn del" data-nav data-sl="0">إلغاء</button></div>':''}
    ${window.Android&&Android.setAutoNext?'<label>▶ الحلقة التالية تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-an="1">شغّالة</button><button class="fbtn" data-nav data-an="0">مقفولة</button></div>':''}
-   ${window.Android&&Android.remoteInfo?'<label>📱 ريموت الموبايل</label><div class="acts"><button class="fbtn" data-nav data-rm="1">شغّال</button><button class="fbtn" data-nav data-rm="0">مقفول</button></div><div class="hint" id="rmi"></div>':''}
+   ${window.Android&&Android.remoteInfo?'<label>📱 ريموت الموبايل</label><div class="acts"><button class="fbtn" data-nav data-rm="1">شغّال</button><button class="fbtn" data-nav data-rm="0">مقفول</button><button class="fbtn" data-nav id="pairBtn">📺 اعرض الكود</button></div><div class="hint" id="rmi"></div>':''}
    ${window.Android&&Android.setIntroAuto?'<label>⏭ تخطّي المقدمة تلقائيًا</label><div class="acts"><button class="fbtn" data-nav data-ia="1">شغّال</button><button class="fbtn" data-nav data-ia="0">مقفول</button></div>':''}
    <label>↕ ترتيب الصفوف</label><div class="acts"><button class="fbtn" id="roT" data-nav>تعديل الترتيب</button></div><div id="roL" style="display:none"></div>
    <label>🧒 الأطفال والقفل</label><div class="acts"><button class="fbtn" id="kdb" data-nav>🧒 وضع الأطفال</button><button class="fbtn" id="lkb" data-nav>🔒 قفل المجموعات</button></div>
    <div class="acts"><button class="fbtn red" id="cc" data-nav>تمام</button></div>`);
   const bx=$('#box');
+  const pbtn=$('#pairBtn');if(pbtn)pbtn.onclick=openPair;
   const mark=()=>{bx.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('red',b.dataset.th===UI.theme));bx.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('red',+b.dataset.z===+UI.zoom));
     bx.querySelectorAll('[data-eps]').forEach(b=>b.classList.toggle('red',(b.dataset.eps==='1')===!!UI.allEps));bx.querySelectorAll('[data-cn]').forEach(b=>b.classList.toggle('red',(b.dataset.cn==='1')===!!UI.nocine));
     bx.querySelectorAll('[data-pf]').forEach(b=>b.classList.toggle('red',(b.dataset.pf==='1')===!!UI.perf));
@@ -1353,12 +1373,10 @@ function openSettings(){
   const rmi=()=>{const el=$('#rmi');if(!el)return;const r=rmState();
     if(!r.on){el.innerHTML='<div style="opacity:.75">الريموت مقفول — شغّله من الزرار اللي فوق.</div>';return}
     if(!r.ip){el.textContent='التلفزيون مش متصل بواي فاي.';return}
-    let qr='';try{qr=Android.pairQr()||''}catch(e){}
     el.innerHTML='<div style="text-align:center">'
-      +(qr?'<img alt="QR" style="width:min(58vw,260px);height:auto;background:#fff;padding:10px;border-radius:16px" src="'+qr+'">':'<div style="opacity:.8">مش قادر أعمل الكود — قفل الريموت وشغّله تاني.</div>')
-      +'<div style="margin-top:10px;font-weight:800;font-size:17px">صوّر الكود ده بكاميرا الموبايل</div>'
-      +'<div style="margin-top:4px;opacity:.8;font-size:13px">يفتحلك الريموت على طول — من غير ما تكتب أي عنوان. (لازم الموبايل على نفس الواي فاي)</div>'
-      +'<div style="margin-top:10px;opacity:.7;font-size:12px">العنوان للاحتياط: <b dir="ltr">'+esc(r.ip)+':'+r.port+'</b> — الرقم السري <b dir="ltr">'+esc(r.pin)+'</b></div>'
+      +'<div style="font-weight:800;font-size:15px">دوس «📺 اعرض الكود» — الكود والرقم بيظهروا على الشاشة كلها</div>'
+      +'<div style="margin-top:4px;opacity:.75;font-size:12px">الموبايل لازم يكون على نفس الواي فاي</div>'
+      +'<div style="margin-top:8px;opacity:.7;font-size:12px">العنوان للاحتياط: <b dir="ltr">'+esc(r.ip)+':'+r.port+'</b> — الرقم <b dir="ltr">'+esc(r.pin)+'</b></div>'
       +'<button class="fbtn" id="np" data-nav style="min-width:0;padding:4px 10px;font-size:13px;margin-top:8px">غيّر الرقم</button>'
       +'</div>';
     const n=$('#np');if(n)n.onclick=()=>{try{Android.newRemotePin()}catch(e){}setTimeout(rmi,600)}};
