@@ -42,8 +42,10 @@ jobs:
           timeout 120 adb install -r sajo.apk || true
           timeout 20 adb logcat -c || true
           timeout 20 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
+          timeout 20 adb shell wm size 1920x1080 || true
+          timeout 20 adb shell wm density 320 || true
           timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 || true
-          sleep 14
+          sleep 16
           timeout 20 adb shell input keyevent 4 || true
           sleep 3
           PIN=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
@@ -81,8 +83,22 @@ jobs:
           timeout 30 adb exec-out screencap -p > y5-final.png
           EOS
           chmod +x test.sh
-          echo "--- run ---"
-          ./test.sh 2>&1 | tail -60
+          echo "--- test script written ---"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: YouTube text test on emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-boot-timeout: 1500
+          script: bash test.sh
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
