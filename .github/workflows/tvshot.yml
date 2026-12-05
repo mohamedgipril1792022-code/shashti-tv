@@ -29,6 +29,7 @@ jobs:
           arch: x86_64
           script: |
             adb install -r tv.apk
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
             adb shell wm size 1920x1080
             adb shell wm density 240
             adb logcat -c
