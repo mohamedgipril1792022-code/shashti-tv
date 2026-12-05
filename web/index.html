@@ -1324,10 +1324,12 @@ function openRemoteTab(){
     +'<div style="font-size:1.8vh;opacity:.8">أو اكتب الرقم اللي على التلفزيون</div>'
     +'<div class="acts" style="justify-content:center;gap:1vw"><input id="rmPin" inputmode="numeric" maxlength="6" placeholder="123456" style="font-size:2.6vh;padding:1vh 2vw;border-radius:12px;border:1px solid #2a5d4e;background:#12241f;color:#fff;text-align:center;width:34vw" data-nav><button id="rmGo" class="fbtn" data-nav style="font-size:2.2vh;padding:1vh 3vw">اتصل</button></div>'
     +(saved?'<button id="rmSaved" class="fbtn" data-nav style="font-size:2vh;padding:1vh 3vw">▶ افتح آخر تلفزيون</button><div style="font-size:1.5vh;opacity:.55" dir="ltr">'+esc(saved)+'</div>':'')
+    +'<button id="rmCloud" class="fbtn" data-nav style="font-size:1.7vh;padding:.8vh 2.4vw;opacity:.8">🎮 ريموت السحابة</button>'
     +'<button id="rmClose" class="fbtn" data-nav style="font-size:2vh;padding:1vh 3vw">إغلاق</button>';
   document.body.appendChild(d);
   const close=()=>{try{d.remove()}catch(e){}};
   d.querySelector('#rmClose').onclick=close;
+  var rc=d.querySelector('#rmCloud');if(rc)rc.onclick=()=>{close();try{openRemote()}catch(e){}};
   d.querySelector('#rmScan').onclick=()=>{try{Android.tvScan()}catch(e){}close()};
   d.querySelector('#rmGo').onclick=()=>{const pin=(d.querySelector('#rmPin').value||'').trim();try{Android.tvConnect(pin)}catch(e){}close()};
   if(saved)d.querySelector('#rmSaved').onclick=()=>{try{Android.tvOpen()}catch(e){}close()};
@@ -1956,7 +1958,8 @@ setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VE
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
 </script>
 <script>
-(function(){var rb=document.getElementById('rmtBtn');if(rb)rb.onclick=openRemoteTab;})();
+(function(){var rb=document.getElementById('rmtBtn');if(rb)rb.onclick=openRemoteTab;
+var rm=document.getElementById('addRm');if(rm){rm.hidden=false;rm.onclick=openRemoteTab;}})();
 (function(){var mb=document.getElementById('moreBtn'),mm=document.getElementById('moreMenu');if(!mb||!mm)return;
 function close(){mm.hidden=true}
 mb.addEventListener('click',function(e){e.stopPropagation();if(!mm.hidden){close();return}
