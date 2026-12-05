@@ -2423,6 +2423,7 @@ public class MainActivity extends Activity {
                 String url = u.trim();
                 if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
                 if (url.length() > 2000) return;
+                if (ytRoute(web, url)) return;
                 web.loadUrl(url);
             });
         }
