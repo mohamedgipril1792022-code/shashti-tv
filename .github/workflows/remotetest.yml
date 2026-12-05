@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 9: chrome first-run dismissed + all checks
+# trigger 10: tv font + isTv + all checks
 
 on:
   push:
