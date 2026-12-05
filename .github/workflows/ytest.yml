@@ -1,4 +1,4 @@
-name: sajo youtube text test 5
+name: sajo youtube text test 6
 # trigger: youtube tv deep-link search
 
 on:
@@ -76,15 +76,20 @@ jobs:
           R() { curl -s -m 12 "http://127.0.0.1:18765$1"; echo; }
           echo "home=$(R "/?k=$PIN" | head -c 40)" >> srv.txt
           # open the YouTube TV interface once, then send the typed text once
+          echo "pid1=$(timeout 20 adb shell pidof $P)" >> srv.txt
           echo "o1=$(R "/o?k=$PIN&u=https://www.youtube.com/tv")" >> srv.txt
-          sleep 30
+          sleep 22
           timeout 30 adb exec-out screencap -p > y0-yt-tv-home.png
           echo "t1=$(R "/t?k=$PIN&s=bbc")" >> srv.txt
-          sleep 30
-          timeout 30 adb exec-out screencap -p > y1-typed.png
+          sleep 10
+          timeout 30 adb exec-out screencap -p > y1a-typed.png
+          sleep 14
+          timeout 30 adb exec-out screencap -p > y1b-typed.png
+          echo "pid2=$(timeout 20 adb shell pidof $P)" >> srv.txt
           echo "t2=$(R "/t?k=$PIN&s=%D8%A7%D9%84%D8%AC%D8%B2%D9%8A%D8%B1%D8%A9")" >> srv.txt
-          sleep 30
+          sleep 18
           timeout 30 adb exec-out screencap -p > y2-typed-ar.png
+          echo "pid3=$(timeout 20 adb shell pidof $P)" >> srv.txt
           timeout 20 adb logcat -d | grep -E "sajo" > log-sajo.txt || true
           timeout 20 adb logcat -d > logcat-full.txt || true
           timeout 20 adb logcat -d | grep -A 12 "FATAL EXCEPTION" > crash.txt || true
@@ -101,7 +106,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_5
           emulator-boot-timeout: 1500
