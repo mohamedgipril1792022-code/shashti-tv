@@ -1284,8 +1284,6 @@ function autoBackup(){try{
 }catch(e){}}
 /* ---------- settings: theme + text size ---------- */
 const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.parse(localStorage.getItem(UIK)||'{}'))}catch(e){}
-// on a TV the panel is metres away: if he never chose a size, start one step bigger so the page is readable
-try{if(!UI.zset&&window.Android&&Android.isTv&&Android.isTv()){UI.zoom=1.2;}}catch(e){}
 // v171: طلبه: المسلسل بلاطة واحدة في تكملة المشاهدة — مرة واحدة بس نرجّع «كل الحلقات» لوضع التجميع (يقدر يغيّره بعدها من الإعدادات)
 if(!UI.m171){UI.allEps=false;UI.m171=1;try{localStorage.setItem(UIK,JSON.stringify(UI))}catch(e){}}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
 const ROW_LABELS={cont:'▶ تكملة المشاهدة',my:'📺 مسلسلاتك',trend:'🔥 الجديد والترند',sar:'📺 مسلسلات عربية',sfr:'🎭 مسلسلات أجنبية',str:'🇹🇷 مسلسلات تركية',mar:'🎬 أفلام عربية',mfr:'🍿 أفلام أجنبية',later:'⏳ هتفرج عليه بعدين',visit:'🕘 آخر ما شاهدت',sites:'⭐ مواقعي',matches:'⚽ ماتشات الكورة'};
