@@ -155,6 +155,14 @@ public class Updater {
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(uri, "application/vnd.android.package-archive");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        // some TV boxes have no APK installer at all: say it plainly, with the file path, instead of looking successful
+        int handlers = 0;
+        try { handlers = a.getPackageManager().queryIntentActivities(i, 0).size(); } catch (Exception e) { handlers = 0; }
+        android.util.Log.i("sajo-upd", "install handlers=" + handlers + " file=" + f);
+        if (handlers == 0) {
+            Toast.makeText(a, "التحديث اتنزّل بس الجهاز مفيهوش مُثبِّت APK.\nالملف: " + f.getAbsolutePath() + "\nافتحه من مدير ملفات أو من تطبيق Downloader.", Toast.LENGTH_LONG).show();
+            return;
+        }
         a.startActivity(i);
     }
 
