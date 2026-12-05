@@ -1,4 +1,4 @@
-name: sajo youtube text test 7
+name: sajo youtube text test 8
 # trigger: youtube tv deep-link search
 
 on:
@@ -77,22 +77,13 @@ jobs:
           echo "home=$(R "/?k=$PIN" | head -c 40)" >> srv.txt
           # open the YouTube TV interface once, then send the typed text once
           echo "pid1=$(timeout 20 adb shell pidof $P)" >> srv.txt
-          O() { R "/o?k=$PIN&u=$1"; }
           S() { timeout 30 adb exec-out screencap -p > "$1"; }
-          echo "o1=$(O 'https://m.youtube.com/results?search_query=bbc')" >> srv.txt
-          sleep 20; S s1-mobile-results.png
-          echo "o2=$(O 'https://www.youtube.com/tv%23/results?search_query=bbc')" >> srv.txt
-          sleep 20; S s2-tv-hash-results.png
-          echo "o3=$(O 'https://www.youtube.com/tv/results?search_query=bbc')" >> srv.txt
-          sleep 20; S s3-tv-path-results.png
-          echo "o4=$(O 'https://www.youtube.com/tv%23/search?query=bbc')" >> srv.txt
-          sleep 20; S s4-tv-hash-search.png
-          echo "o5=$(O 'https://www.youtube.com/tv?r=1%23/results?search_query=bbc')" >> srv.txt
-          sleep 20; S s5-tv-buster.png
-          echo "o6=$(O 'https://www.youtube.com/tv')" >> srv.txt
-          sleep 18
-          echo "t6=$(R "/t?k=$PIN&s=bbc")" >> srv.txt
-          sleep 20; S s6-tv-typed.png
+          echo "o1=$(R "/o?k=$PIN&u=https://www.youtube.com/tv")" >> srv.txt
+          sleep 22; S a1-tv-ui.png
+          echo "t1=$(R "/t?k=$PIN&s=bbc")" >> srv.txt
+          sleep 24; S a2-search-bbc.png
+          echo "t2=$(R "/t?k=$PIN&s=%D8%A7%D9%84%D8%AC%D8%B2%D9%8A%D8%B1%D8%A9")" >> srv.txt
+          sleep 24; S a3-search-ar.png
           echo "pid2=$(timeout 20 adb shell pidof $P)" >> srv.txt
           timeout 20 adb logcat -d | grep -E "sajo" > log-sajo.txt || true
           timeout 20 adb logcat -d > logcat-full.txt || true
