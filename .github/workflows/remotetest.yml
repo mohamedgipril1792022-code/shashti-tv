@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 2: after regex fix
+# trigger 3: remote tab reachable from header
 
 on:
   push:
