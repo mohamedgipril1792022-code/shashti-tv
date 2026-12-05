@@ -508,7 +508,8 @@ function renderNow(){
   document.body.classList.toggle('kids',!!UI.kidsOn);
   $('#kidsBtn').innerHTML=UI.kidsOn?'🔓<span class="t"> خروج</span>':'🧒<span class="t"> أطفال</span>';
   $('#editBtn').classList.toggle('on',editMode);
-  $('#ver').textContent=`نسخة ${VERSION.n} · ${VERSION.date}`;
+  const APPVER=(()=>{try{return (window.Android&&Android.versionName)?Android.versionName():''}catch(e){return ''}})();
+  $('#ver').textContent=APPVER?`نسخة ${APPVER}`:`نسخة ${VERSION.n} · ${VERSION.date}`;
 
   renderChips();
   const grid=$('#siteGrid');grid.innerHTML='';
@@ -1287,7 +1288,11 @@ function autoBackup(){try{
 /* ---------- settings: theme + text size ---------- */
 const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.parse(localStorage.getItem(UIK)||'{}'))}catch(e){}
 // نفس الحكاية من ناحية الجافاسكريبت: نعلّم الصفحة إنها على تلفزيون، والـCSS فوق بينزّل الشريط
- try{if(window.Android&&Android.isTv&&Android.isTv())document.documentElement.classList.add('tvtop')}catch(e){}
+ function tvLike(){try{if(window.Android&&Android.isTv&&Android.isTv())return true}catch(e){}
+  try{var w=Math.max(screen.width||0,window.innerWidth||0),h=Math.min(screen.height||0,window.innerHeight||0);
+  return ((navigator.maxTouchPoints||0)===0)&&w>h}catch(e){return false}}
+try{if(tvLike())document.documentElement.classList.add('tvtop')}catch(e){}
+setTimeout(function(){try{if(tvLike())document.documentElement.classList.add('tvtop')}catch(e){}},1500);
 // v171: طلبه: المسلسل بلاطة واحدة في تكملة المشاهدة — مرة واحدة بس نرجّع «كل الحلقات» لوضع التجميع (يقدر يغيّره بعدها من الإعدادات)
 if(!UI.m171){UI.allEps=false;UI.m171=1;try{localStorage.setItem(UIK,JSON.stringify(UI))}catch(e){}}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
 const ROW_LABELS={cont:'▶ تكملة المشاهدة',my:'📺 مسلسلاتك',trend:'🔥 الجديد والترند',sar:'📺 مسلسلات عربية',sfr:'🎭 مسلسلات أجنبية',str:'🇹🇷 مسلسلات تركية',mar:'🎬 أفلام عربية',mfr:'🍿 أفلام أجنبية',later:'⏳ هتفرج عليه بعدين',visit:'🕘 آخر ما شاهدت',sites:'⭐ مواقعي',matches:'⚽ ماتشات الكورة'};
