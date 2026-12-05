@@ -1871,12 +1871,22 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /** the page in front is YouTube's TV interface (it has no text field) */
+    private boolean ytTvUrl() {
+        String u = web == null ? null : web.getUrl();
+        if (u == null) return false;
+        Uri x = Uri.parse(u);
+        return isYt(x.getHost()) && x.getPath() != null && x.getPath().startsWith("/tv");
+    }
+
     /** true = handled (we load the TV interface instead) */
     private boolean ytRoute(WebView v, String url) {
-        if (!isTv) return false;
         String host = Uri.parse(url).getHost();
+        String p0 = Uri.parse(url).getPath();
+        boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
+        if (!isTv && !tvPath) return false;
         WebSettings st = v.getSettings();
-        if (ytTv() && isYt(host)) {
+        if ((ytTv() || tvPath) && isYt(host)) {
             if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
             String path = Uri.parse(url).getPath();
             if (path == null || !path.startsWith("/tv")) {
@@ -2400,7 +2410,7 @@ public class MainActivity extends Activity {
         @Override public void step(int n) { setSeekStep(n); }
         @Override public void text(String s, RemoteServer.Reply r) {
             runOnUiThread(() -> {
-                if (ytTvPage()) { r.done(ytSearch(s) ? "ok" : "none"); return; }
+                if (ytTvUrl()) { r.done(ytSearch(s) ? "ok" : "none"); return; }
                 web.evaluateJavascript(TYPE_JS + org.json.JSONObject.quote(s) + ")",
                     v -> r.done(v != null && v.contains("ok") ? "ok" : "none"));
             });
