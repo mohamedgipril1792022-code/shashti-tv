@@ -1958,6 +1958,7 @@ setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VE
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
 </script>
 <script>
+(function(){try{var q=document.getElementById('q');if(!q)return;var clear=function(){if(q.value){q.value='';}try{q.blur()}catch(e){}};clear();window.addEventListener('pageshow',clear);setTimeout(clear,300);}catch(e){}})();
 (function(){var rb=document.getElementById('rmtBtn');if(rb)rb.onclick=openRemoteTab;
 var rm=document.getElementById('addRm');if(rm){rm.hidden=false;rm.onclick=openRemoteTab;}})();
 (function(){var mb=document.getElementById('moreBtn'),mm=document.getElementById('moreMenu');if(!mb||!mm)return;
