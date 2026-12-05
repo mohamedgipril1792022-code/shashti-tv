@@ -58,6 +58,24 @@ jobs:
             timeout 20 adb shell input tap $A || true
             sleep 3
           fi
+          timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 20 adb pull /sdcard/ui.xml ui-upd.xml >/dev/null 2>&1 || true
+          if grep -q 'بعدين' ui-upd.xml 2>/dev/null; then
+            U=$(python3 - <<'PY'
+          import re
+          x=open('ui-upd.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="بعدين"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY
+          )
+            echo "later=$U" >> srv.txt
+            timeout 20 adb shell input tap $U || true
+            sleep 4
+          fi
           timeout 30 adb exec-out screencap -p > s1-home.png
           dump(){ timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1 || true; }
           tapby(){
