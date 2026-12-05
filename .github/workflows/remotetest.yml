@@ -100,6 +100,10 @@ jobs:
           tapby "إعدادات" set
           if [ ! -s tap-set.txt ]; then tapby "اعدادات" set2; cp ui-set2.xml ui-set.xml 2>/dev/null || true; fi
           if [ ! -s tap-set.txt ]; then tapby "Settings" set3; cp ui-set3.xml ui-set.xml 2>/dev/null || true; fi
+          if [ ! -s tap-set.txt ]; then tapby "⚙" set4; cp ui-set4.xml ui-set.xml 2>/dev/null || true; fi
+          if [ ! -s tap-set.txt ]; then tapby "المزيد" more; sleep 2; tapby "⚙" set5; cp ui-set5.xml ui-set.xml 2>/dev/null || true; fi
+          sleep 2
+          adb exec-out screencap -p > s2b-settings-open.png || true
           timeout 30 adb exec-out screencap -p > s2-settings.png
           timeout 20 adb shell input swipe 540 1700 540 500 400
           sleep 2
@@ -111,6 +115,8 @@ jobs:
           grep -c 'QR' ui-final.xml > qr.txt || true
           grep -c 'ريموت الموبايل' ui-final.xml >> qr.txt || true
           grep -c 'مش قادر أعمل الكود' ui-final.xml >> qr.txt || true
+          grep -c 'صوّر الكود' ui-final.xml >> qr.txt || true
+          grep -c 'الريموت' ui-final.xml >> qr.txt || true
           PIN=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
           echo "pin=$PIN" > srv.txt
           timeout 20 adb forward tcp:18765 tcp:8765 || true
