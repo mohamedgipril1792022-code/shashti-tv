@@ -1,0 +1,60 @@
+name: Sajo TV screenshot
+
+on:
+  workflow_run:
+    workflows: ["Build APK and website"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the shipped APK
+        run: |
+          curl -sL https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk -o tv.apk
+          ls -l tv.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r tv.apk
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > shot-tv.png
+            adb shell input keyevent 82
+            sleep 3
+            adb exec-out screencap -p > shot-tv2.png
+            adb shell input keyevent 20
+            sleep 1
+            adb shell input keyevent 20
+            sleep 1
+            adb shell input keyevent 20
+            sleep 2
+            adb exec-out screencap -p > shot-tv3.png
+            adb logcat -d > log-tv.txt
+            ls -l
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shots
+          name: emulator shots
+          make_latest: false
+          prerelease: true
+          files: |
+            shot-tv.png
+            shot-tv2.png
+            shot-tv3.png
+            log-tv.txt
