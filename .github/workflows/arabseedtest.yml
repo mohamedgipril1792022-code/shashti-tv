@@ -1,5 +1,5 @@
 name: arabseed load test
-# measures arabseed page + player startup with the ad filter on and off
+# measures arabseed page + player startup with the ad filter on and off (v2: dismiss update dialog first)
 
 on:
   push:
@@ -76,6 +76,28 @@ jobs:
             echo "later=$U" >> srv.txt
             timeout 20 adb shell input tap $U || true
             sleep 4
+          fi
+          for i in 1 2 3; do
+            dump chk
+            if grep -q 'فيه نسخة جديدة' ui-chk.xml 2>/dev/null; then
+              timeout 20 adb shell input keyevent 4 || true
+              sleep 3
+            fi
+          done
+          dump start2
+          if grep -q 'فيه نسخة جديدة' ui-start2.xml 2>/dev/null; then
+            U=$(python3 - <<'PY2'
+          import re
+          x=open('ui-start2.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="(بعدين|مش دلوقتي|لاحقًا|لاحقا|إلغاء|الغاء)"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY2
+            )
+            if [ -n "$U" ]; then timeout 20 adb shell input tap $U || true; sleep 3; fi
           fi
           timeout 30 adb exec-out screencap -p > s1-home.png
           dump(){ timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1 || true; }
