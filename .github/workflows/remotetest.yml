@@ -37,8 +37,27 @@ jobs:
           echo WAITED
           timeout 120 adb install -r sajo.apk || true
           timeout 20 adb logcat -c || true
+          timeout 20 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
           timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 || true
           sleep 14
+          timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 20 adb pull /sdcard/ui.xml ui-start.xml >/dev/null 2>&1 || true
+          if grep -q 'Allow' ui-start.xml 2>/dev/null; then
+            A=$(python3 - <<'PY'
+          import re
+          x=open('ui-start.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="Allow"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY
+          )
+            echo "allow=$A" >> srv.txt
+            timeout 20 adb shell input tap $A || true
+            sleep 3
+          fi
           timeout 30 adb exec-out screencap -p > s1-home.png
           dump(){ timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1 || true; }
           tapby(){
@@ -61,6 +80,8 @@ jobs:
             if [ -s tap-$2.txt ]; then timeout 20 adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
           }
           tapby "إعدادات" set
+          if [ ! -s tap-set.txt ]; then tapby "اعدادات" set2; cp ui-set2.xml ui-set.xml 2>/dev/null || true; fi
+          if [ ! -s tap-set.txt ]; then tapby "Settings" set3; cp ui-set3.xml ui-set.xml 2>/dev/null || true; fi
           timeout 30 adb exec-out screencap -p > s2-settings.png
           timeout 20 adb shell input swipe 540 1700 540 500 400
           sleep 2
