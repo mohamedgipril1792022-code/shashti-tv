@@ -100,10 +100,43 @@ jobs:
           tapby "إعدادات" set
           if [ ! -s tap-set.txt ]; then tapby "اعدادات" set2; cp ui-set2.xml ui-set.xml 2>/dev/null || true; fi
           if [ ! -s tap-set.txt ]; then tapby "Settings" set3; cp ui-set3.xml ui-set.xml 2>/dev/null || true; fi
+          if [ ! -s tap-set.txt ]; then tapby "⚙" set4; cp ui-set4.xml ui-set.xml 2>/dev/null || true; fi
+          if [ ! -s tap-set.txt ]; then tapby "المزيد" more; sleep 2; tapby "⚙" set5; cp ui-set5.xml ui-set.xml 2>/dev/null || true; fi
+          sleep 2
+          adb exec-out screencap -p > s2b-settings-open.png || true
           timeout 30 adb exec-out screencap -p > s2-settings.png
           timeout 20 adb shell input swipe 540 1700 540 500 400
           sleep 2
           timeout 30 adb exec-out screencap -p > s3-scroll1.png
+          tapby "اعرض الكود" pair
+          sleep 3
+          timeout 30 adb exec-out screencap -p > s5-pair-phone.png
+          dump pair
+          grep -c 'صوّر الكود' ui-pair.xml > qr2.txt || true
+          timeout 20 adb shell wm size 1920x1080
+          timeout 20 adb shell wm density 320
+          sleep 3
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 6
+          tapby "⚙" tvs1
+          sleep 2
+          tapby "اعرض الكود" tvs2
+          sleep 3
+          timeout 30 adb exec-out screencap -p > s6-pair-1920.png
+          timeout 20 adb shell wm size 1280x720
+          sleep 3
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 6
+          tapby "⚙" tv7a
+          sleep 2
+          tapby "اعرض الكود" tv7b
+          sleep 3
+          timeout 30 adb exec-out screencap -p > s7-pair-1280.png
+          timeout 20 adb shell wm size reset
+          timeout 20 adb shell wm density reset
+          sleep 3
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 6
           timeout 20 adb shell input swipe 540 1700 540 400 400
           sleep 2
           timeout 30 adb exec-out screencap -p > s4-scroll2.png
@@ -111,6 +144,8 @@ jobs:
           grep -c 'QR' ui-final.xml > qr.txt || true
           grep -c 'ريموت الموبايل' ui-final.xml >> qr.txt || true
           grep -c 'مش قادر أعمل الكود' ui-final.xml >> qr.txt || true
+          grep -c 'صوّر الكود' ui-final.xml >> qr.txt || true
+          grep -c 'الريموت' ui-final.xml >> qr.txt || true
           PIN=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
           echo "pin=$PIN" > srv.txt
           timeout 20 adb forward tcp:18765 tcp:8765 || true
@@ -150,4 +185,8 @@ jobs:
             srv.txt
             udp.txt
             remote.html
+            s5-pair-phone.png
+            s6-pair-1920.png
+            s7-pair-1280.png
+            qr2.txt
             log-fatal.txt
