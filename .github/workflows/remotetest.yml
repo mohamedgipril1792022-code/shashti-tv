@@ -1,0 +1,153 @@
+name: sajo remote test
+
+on:
+  push:
+    branches: [remotefix]
+    paths: [".github/workflows/remotetest.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Copy APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
+      - name: Test script
+        timeout-minutes: 20
+        run: |
+          cat > test.sh <<'EOS'
+          set -x
+          P=com.shashti.tv
+          adb root || true
+          for i in $(seq 1 60); do timeout 10 adb shell echo ok >/dev/null 2>&1 && break; sleep 2; done
+          echo WAITED
+          timeout 120 adb install -r sajo.apk || true
+          timeout 20 adb logcat -c || true
+          timeout 20 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 || true
+          sleep 14
+          timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 20 adb pull /sdcard/ui.xml ui-start.xml >/dev/null 2>&1 || true
+          if grep -q 'Allow' ui-start.xml 2>/dev/null; then
+            A=$(python3 - <<'PY'
+          import re
+          x=open('ui-start.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="Allow"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY
+          )
+            echo "allow=$A" >> srv.txt
+            timeout 20 adb shell input tap $A || true
+            sleep 3
+          fi
+          timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 20 adb pull /sdcard/ui.xml ui-upd.xml >/dev/null 2>&1 || true
+          if grep -q 'بعدين' ui-upd.xml 2>/dev/null; then
+            U=$(python3 - <<'PY'
+          import re
+          x=open('ui-upd.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="بعدين"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY
+          )
+            echo "later=$U" >> srv.txt
+            timeout 20 adb shell input tap $U || true
+            sleep 4
+          fi
+          timeout 30 adb exec-out screencap -p > s1-home.png
+          dump(){ timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1 || true; }
+          tapby(){
+            dump $2
+            python3 - "$2" "$1" <<'PY' > tap-$2.txt
+          import re,sys
+          tag=sys.argv[1]; want=sys.argv[2]
+          x=open('ui-%s.xml'%tag,encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              t=re.search(r'text="([^"]*)"',s)
+              d=re.search(r'content-desc="([^"]*)"',s)
+              b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+              if not b: continue
+              v=(t.group(1) if t else '')+'|'+(d.group(1) if d else '')
+              if want in v:
+                  a,bb,c,dd=map(int,b.groups())
+                  print((a+c)//2,(bb+dd)//2); break
+          PY
+            if [ -s tap-$2.txt ]; then timeout 20 adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
+          }
+          tapby "إعدادات" set
+          if [ ! -s tap-set.txt ]; then tapby "اعدادات" set2; cp ui-set2.xml ui-set.xml 2>/dev/null || true; fi
+          if [ ! -s tap-set.txt ]; then tapby "Settings" set3; cp ui-set3.xml ui-set.xml 2>/dev/null || true; fi
+          timeout 30 adb exec-out screencap -p > s2-settings.png
+          timeout 20 adb shell input swipe 540 1700 540 500 400
+          sleep 2
+          timeout 30 adb exec-out screencap -p > s3-scroll1.png
+          timeout 20 adb shell input swipe 540 1700 540 400 400
+          sleep 2
+          timeout 30 adb exec-out screencap -p > s4-scroll2.png
+          dump final
+          grep -c 'QR' ui-final.xml > qr.txt || true
+          grep -c 'ريموت الموبايل' ui-final.xml >> qr.txt || true
+          grep -c 'مش قادر أعمل الكود' ui-final.xml >> qr.txt || true
+          PIN=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
+          echo "pin=$PIN" > srv.txt
+          timeout 20 adb forward tcp:18765 tcp:8765 || true
+          curl -s -m 6 -o remote.html -w "http=%{http_code}\n" "http://127.0.0.1:18765/?k=$PIN" >> srv.txt 2>&1 || true
+          grep -c "ريموت Sajo" remote.html >> srv.txt 2>/dev/null || true
+          curl -s -m 6 -o remote_bad.html -w "bad_key_http=%{http_code}\n" "http://127.0.0.1:18765/?k=000000" >> srv.txt 2>&1 || true
+          timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
+          timeout 15 adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
+          cat udp.txt >> srv.txt
+          timeout 40 adb logcat -d | grep -iE "FATAL|AndroidRuntime" > log-fatal.txt || true
+          for f in s*.png; do echo "$f $(stat -c%s $f)"; done
+          EOS
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Remote test on emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-boot-timeout: 1500
+          script: bash test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sajoremote
+          path: |
+            s*.png
+            ui-*.xml
+            tap-*.txt
+            qr.txt
+            srv.txt
+            udp.txt
+            remote.html
+            log-fatal.txt

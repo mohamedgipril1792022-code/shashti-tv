@@ -1351,9 +1351,17 @@ function openSettings(){
   $('#trnow').onclick=async()=>{if(UI.notrend){toast('الجديد والترند مقفول');return}toast('🔄 بيجيب الجديد…');await trRefresh(true);trDiagRender();toast('خلص')};
   trDiagRender();
   const rmi=()=>{const el=$('#rmi');if(!el)return;const r=rmState();
-    if(!r.on){el.textContent='';return}
-    el.innerHTML=r.ip?'افتح من الموبايل (على نفس الواي فاي):<br><b dir="ltr" style="word-break:break-all">http://'+esc(r.ip)+':'+r.port+'/?k='+esc(r.pin)+'</b><br>الرقم السري '+esc(r.pin)+' — بيمنع أي حد تاني على الشبكة. <button class="fbtn" id="np" data-nav style="min-width:0;padding:4px 10px;font-size:13px">غيّر الرقم</button>':'التلفزيون مش متصل بواي فاي.';
-    const n=$('#np');if(n)n.onclick=()=>{try{Android.newRemotePin()}catch(e){}setTimeout(rmi,500)}};
+    if(!r.on){el.innerHTML='<div style="opacity:.75">الريموت مقفول — شغّله من الزرار اللي فوق.</div>';return}
+    if(!r.ip){el.textContent='التلفزيون مش متصل بواي فاي.';return}
+    let qr='';try{qr=Android.pairQr()||''}catch(e){}
+    el.innerHTML='<div style="text-align:center">'
+      +(qr?'<img alt="QR" style="width:min(58vw,260px);height:auto;background:#fff;padding:10px;border-radius:16px" src="'+qr+'">':'<div style="opacity:.8">مش قادر أعمل الكود — قفل الريموت وشغّله تاني.</div>')
+      +'<div style="margin-top:10px;font-weight:800;font-size:17px">صوّر الكود ده بكاميرا الموبايل</div>'
+      +'<div style="margin-top:4px;opacity:.8;font-size:13px">يفتحلك الريموت على طول — من غير ما تكتب أي عنوان. (لازم الموبايل على نفس الواي فاي)</div>'
+      +'<div style="margin-top:10px;opacity:.7;font-size:12px">العنوان للاحتياط: <b dir="ltr">'+esc(r.ip)+':'+r.port+'</b> — الرقم السري <b dir="ltr">'+esc(r.pin)+'</b></div>'
+      +'<button class="fbtn" id="np" data-nav style="min-width:0;padding:4px 10px;font-size:13px;margin-top:8px">غيّر الرقم</button>'
+      +'</div>';
+    const n=$('#np');if(n)n.onclick=()=>{try{Android.newRemotePin()}catch(e){}setTimeout(rmi,600)}};
   bx.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{try{Android.setRemote(b.dataset.rm==='1')}catch(e){}setTimeout(()=>{mark();rmi()},500)});
   bx.querySelectorAll('[data-ia]').forEach(b=>b.onclick=()=>{try{Android.setIntroAuto(b.dataset.ia==='1')}catch(e){}mark();toast(b.dataset.ia==='1'?'⏭ هيتخطّى المقدمة لوحده':'اتقفل تخطّي المقدمة')});
   rmi();

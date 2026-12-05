@@ -2170,7 +2170,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- phone remote (a small web server on the local network)
     private RemoteServer remoteSrv = null;
     private int remotePort = 0;
-    private boolean remoteOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("remote", false); }
+    private boolean remoteOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("remote", true); }
     private String remotePin() {
         android.content.SharedPreferences sp = getSharedPreferences("adblock", MODE_PRIVATE);
         String pin = sp.getString("rpin", "");
@@ -2192,17 +2192,29 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
         return "";
     }
+    private RemoteBeacon beacon = null;
+    /** يخلي الموبايل يلاقي التلفزيون لوحده على الواي فاي (UDP + mDNS). */
+    private void startBeacon() {
+        try {
+            if (beacon == null) beacon = new RemoteBeacon();
+            beacon.start(this, remotePort, remotePin(), localIp(), "Sajo TV");
+        } catch (Exception ignored) { }
+    }
+    private void stopBeacon() {
+        try { if (beacon != null) { beacon.stop(); beacon = null; } } catch (Exception ignored) { }
+    }
     private void startRemote() {
         if (remoteSrv != null) return;
         try {
             remoteSrv = new RemoteServer(remoteHost, remotePin());
             remotePort = remoteSrv.start();
+            startBeacon();
         } catch (Exception e) {
             remoteSrv = null; remotePort = 0;
             Toast.makeText(this, "تعذّر تشغيل ريموت الموبايل: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
-    private void stopRemote() { if (remoteSrv != null) { remoteSrv.stop(); remoteSrv = null; remotePort = 0; } }
+    private void stopRemote() { stopBeacon(); if (remoteSrv != null) { remoteSrv.stop(); remoteSrv = null; remotePort = 0; } }
 
     private void sendKey(int code) {
         long t = SystemClock.uptimeMillis();
@@ -2435,6 +2447,33 @@ public class MainActivity extends Activity {
         public void setRemote(boolean on) {
             getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("remote", on).apply();
             runOnUiThread(() -> { if (on) startRemote(); else stopRemote(); });
+        }
+        /** عنوان الريموت الكامل (نفس اللي بيتحط في كود الـQR). */
+        @JavascriptInterface
+        public String pairUrl() {
+            try { return "http://" + localIp() + ":" + remotePort + "/?k=" + remotePin(); } catch (Exception e) { return ""; }
+        }
+        /** كود QR كصورة PNG جاهزة للعرض في صفحة الإعدادات — الموبايل يمسحه فيفتح الريموت على طول. */
+        @JavascriptInterface
+        public String pairQr() {
+            try {
+                if (remoteSrv == null) {
+                    runOnUiThread(new Runnable() { @Override public void run() { startRemote(); } });
+                    for (int i = 0; i < 30 && remotePort == 0; i++) Thread.sleep(50);
+                }
+                String url = "http://" + localIp() + ":" + remotePort + "/?k=" + remotePin();
+                if (remotePort == 0 || localIp().isEmpty()) return "";
+                java.util.Map<com.google.zxing.EncodeHintType, Object> hints = new java.util.EnumMap<com.google.zxing.EncodeHintType, Object>(com.google.zxing.EncodeHintType.class);
+                hints.put(com.google.zxing.EncodeHintType.MARGIN, 1);
+                com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
+                        .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 560, 560, hints);
+                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(560, 560, android.graphics.Bitmap.Config.ARGB_8888);
+                for (int y = 0; y < 560; y++) for (int x = 0; x < 560; x++)
+                    bmp.setPixel(x, y, m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo);
+                return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (Throwable t) { return ""; }
         }
         @JavascriptInterface
         public void newRemotePin() {
