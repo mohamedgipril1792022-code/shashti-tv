@@ -28,6 +28,11 @@ final class RemoteServer {
         void text(String s, Reply r);
         /** opens an address */
         void open(String url);
+        /** the +/− jump step in seconds (one setting for both directions) */
+        int step();
+        void step(int seconds);
+        /** focuses the first editable field on the page, so text can go into it */
+        void focusField(Reply r);
     }
 
     interface Reply { void done(String result); }
@@ -127,6 +132,23 @@ final class RemoteServer {
                 case "/c":
                     if (args.get("c") != null) host.cmd(args.get("c"));
                     send(s, 200, "text/plain", "ok");
+                    break;
+                case "/p":
+                    send(s, 200, "text/plain", "ok");
+                    break;
+                case "/f": {
+                    final String[] res = {"none"};
+                    final CountDownLatch latch = new CountDownLatch(1);
+                    host.focusField(r -> { res[0] = r; latch.countDown(); });
+                    try { latch.await(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+                    send(s, 200, "text/plain", res[0]);
+                    break;
+                }
+                case "/s":
+                    if (args.get("n") != null) {
+                        try { host.step(Integer.parseInt(args.get("n").trim())); } catch (Exception ignored) { }
+                    }
+                    send(s, 200, "text/plain", String.valueOf(host.step()));
                     break;
                 case "/o":
                     if (args.get("u") != null) host.open(args.get("u"));

@@ -1,0 +1,191 @@
+name: arabseed load test
+# measures arabseed page + player startup with the ad filter on and off (v2: dismiss update dialog first)
+
+on:
+  push:
+    branches: [remotefix]
+    paths: [".github/workflows/arabseedtest.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Copy APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
+      - name: Test script
+        timeout-minutes: 20
+        run: |
+          cat > test.sh <<'EOS'
+          set -x
+          P=com.shashti.tv
+          adb root || true
+          for i in $(seq 1 60); do timeout 10 adb shell echo ok >/dev/null 2>&1 && break; sleep 2; done
+          echo WAITED
+          timeout 120 adb install -r sajo.apk || true
+          timeout 20 adb logcat -c || true
+          timeout 20 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 || true
+          sleep 14
+          timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 20 adb pull /sdcard/ui.xml ui-start.xml >/dev/null 2>&1 || true
+          if grep -q 'Allow' ui-start.xml 2>/dev/null; then
+            A=$(python3 - <<'PY'
+          import re
+          x=open('ui-start.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="Allow"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY
+          )
+            echo "allow=$A" >> srv.txt
+            timeout 20 adb shell input tap $A || true
+            sleep 3
+          fi
+          timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 20 adb pull /sdcard/ui.xml ui-upd.xml >/dev/null 2>&1 || true
+          if grep -q 'بعدين' ui-upd.xml 2>/dev/null; then
+            U=$(python3 - <<'PY'
+          import re
+          x=open('ui-upd.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="بعدين"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY
+          )
+            echo "later=$U" >> srv.txt
+            timeout 20 adb shell input tap $U || true
+            sleep 4
+          fi
+          for i in 1 2 3; do
+            dump chk
+            if grep -q 'فيه نسخة جديدة' ui-chk.xml 2>/dev/null; then
+              timeout 20 adb shell input keyevent 4 || true
+              sleep 3
+            fi
+          done
+          dump start2
+          if grep -q 'فيه نسخة جديدة' ui-start2.xml 2>/dev/null; then
+            U=$(python3 - <<'PY2'
+          import re
+          x=open('ui-start2.xml',encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              if re.search(r'text="(بعدين|مش دلوقتي|لاحقًا|لاحقا|إلغاء|الغاء)"',s):
+                  b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+                  if b:
+                      a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
+          PY2
+            )
+            if [ -n "$U" ]; then timeout 20 adb shell input tap $U || true; sleep 3; fi
+          fi
+          timeout 30 adb exec-out screencap -p > s1-home.png
+          dump(){ timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1 || true; }
+          tapby(){
+            dump $2
+            python3 - "$2" "$1" <<'PY' > tap-$2.txt
+          import re,sys
+          tag=sys.argv[1]; want=sys.argv[2]
+          x=open('ui-%s.xml'%tag,encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              t=re.search(r'text="([^"]*)"',s)
+              d=re.search(r'content-desc="([^"]*)"',s)
+              b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+              if not b: continue
+              v=(t.group(1) if t else '')+'|'+(d.group(1) if d else '')
+              if want in v:
+                  a,bb,c,dd=map(int,b.groups())
+                  print((a+c)//2,(bb+dd)//2); break
+          PY
+            if [ -s tap-$2.txt ]; then timeout 20 adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
+          }
+          ts(){ date +%s%3N; }
+          echo "start=$(ts)" > timings.txt
+          tapby "＋" add
+          sleep 3
+          timeout 30 adb exec-out screencap -p > a0-add-modal.png
+          dump add
+          tapby "example.com" url
+          sleep 1
+          timeout 20 adb shell input text "https://arbsd.com/" || true
+          sleep 1
+          tapby "حفظ" sav
+          sleep 3
+          timeout 30 adb exec-out screencap -p > a1-site-added.png
+          dump a1
+          echo "on_tap=$(ts)" >> timings.txt
+          tapby "arbsd" siteon
+          for i in 1 2 3 4 5 6 7 8; do sleep 3; timeout 30 adb exec-out screencap -p > on-$i.png; echo "on_$i=$(ts)" >> timings.txt; done
+          dump onend
+          echo "play_tap=$(ts)" >> timings.txt
+          tapby "مشاهدة" play1
+          for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; timeout 30 adb exec-out screencap -p > pl-$i.png; echo "pl_$i=$(ts)" >> timings.txt; done
+          dump plend
+          timeout 20 adb shell input keyevent 4 || true
+          sleep 2
+          timeout 20 adb shell input keyevent 4 || true
+          sleep 3
+          tapby "مانع الإعلانات" adoff
+          sleep 3
+          timeout 30 adb exec-out screencap -p > a2-filter-off.png
+          echo "off_tap=$(ts)" >> timings.txt
+          tapby "arbsd" siteoff
+          for i in 1 2 3 4 5 6 7 8; do sleep 3; timeout 30 adb exec-out screencap -p > off-$i.png; echo "off_$i=$(ts)" >> timings.txt; done
+          dump offend
+          echo "play2_tap=$(ts)" >> timings.txt
+          tapby "مشاهدة" play2
+          for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; timeout 30 adb exec-out screencap -p > of-$i.png; echo "of_$i=$(ts)" >> timings.txt; done
+          dump ofend
+          timeout 60 adb logcat -v time -d | grep -iE "chromium|MediaCodec|ACodec|ExoPlayer|ERROR|FATAL" > logcat.txt || true
+          for f in s*.png a*.png on-*.png pl-*.png off-*.png of-*.png; do echo "$f $(stat -c%s $f)"; done
+          EOS
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Remote test on emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-boot-timeout: 1500
+          script: bash test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arabseed
+          path: |
+            a*.png
+            on-*.png
+            pl-*.png
+            off-*.png
+            of-*.png
+            ui-*.xml
+            tap-*.txt
+            timings.txt
+            logcat.txt

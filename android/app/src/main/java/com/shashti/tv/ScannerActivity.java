@@ -58,10 +58,40 @@ public class ScannerActivity extends Activity implements SurfaceHolder.Callback,
 
     public void surfaceDestroyed(SurfaceHolder h) { close(); }
 
+    private int camId = 0;
+    private boolean frontCam = false;
+
     private void open() {
         try {
-            cam = Camera.open();
+            // the back camera, unless the phone has none
+            int id = -1;
+            Camera.CameraInfo ci = new Camera.CameraInfo();
+            for (int i = 0; i < Camera.getNumberOfCameras(); i++) {
+                Camera.getCameraInfo(i, ci);
+                if (ci.facing == Camera.CameraInfo.CAMERA_FACING_BACK) { id = i; break; }
+            }
+            camId = id >= 0 ? id : 0;
+            Camera.getCameraInfo(camId, ci);
+            frontCam = ci.facing == Camera.CameraInfo.CAMERA_FACING_FRONT;
+            cam = Camera.open(camId);
             cam.setPreviewDisplay(sv.getHolder());
+            // the preview must stand upright: sensor orientation vs the way the phone is held now,
+            // and a front camera is mirrored, so its angle is compensated the other way round
+            int degrees = 0;
+            try {
+                int r = getWindowManager().getDefaultDisplay().getRotation();
+                if (r == android.view.Surface.ROTATION_90) degrees = 90;
+                else if (r == android.view.Surface.ROTATION_180) degrees = 180;
+                else if (r == android.view.Surface.ROTATION_270) degrees = 270;
+            } catch (Throwable ignored) { }
+            int angle;
+            if (frontCam) {
+                angle = (ci.orientation + degrees) % 360;
+                angle = (360 - angle) % 360;
+            } else {
+                angle = (ci.orientation - degrees + 360) % 360;
+            }
+            cam.setDisplayOrientation(angle);
             Camera.Parameters p = cam.getParameters();
             Camera.Size best = null;
             for (Camera.Size s : p.getSupportedPreviewSizes()) {
@@ -87,7 +117,7 @@ public class ScannerActivity extends Activity implements SurfaceHolder.Callback,
         busy = true;
         try {
             Camera.Size s = c.getParameters().getPreviewSize();
-            PlanarYUVLuminanceSource src = new PlanarYUVLuminanceSource(data, s.width, s.height, 0, 0, s.width, s.height, false);
+            PlanarYUVLuminanceSource src = new PlanarYUVLuminanceSource(data, s.width, s.height, 0, 0, s.width, s.height, frontCam);
             BinaryBitmap bmp = new BinaryBitmap(new HybridBinarizer(src));
             Map<DecodeHintType, Object> hints = new EnumMap<DecodeHintType, Object>(DecodeHintType.class);
             hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);

@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 3: remote tab reachable from header
+# trigger 16: coordinate taps on remote view + ascii search
 
 on:
   push:
@@ -98,6 +98,7 @@ jobs:
           PY
             if [ -s tap-$2.txt ]; then timeout 20 adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
           }
+          dismissupd() { tapby "بعدين" $1; if [ ! -s tap-$1.txt ]; then timeout 20 adb shell input keyevent 4 || true; fi; sleep 2; }
           tapby "إعدادات" set
           if [ ! -s tap-set.txt ]; then tapby "اعدادات" set2; cp ui-set2.xml ui-set.xml 2>/dev/null || true; fi
           if [ ! -s tap-set.txt ]; then tapby "Settings" set3; cp ui-set3.xml ui-set.xml 2>/dev/null || true; fi
@@ -153,6 +154,71 @@ jobs:
           curl -s -m 6 -o remote.html -w "http=%{http_code}\n" "http://127.0.0.1:18765/?k=$PIN" >> srv.txt 2>&1 || true
           grep -c "ريموت Sajo" remote.html >> srv.txt 2>/dev/null || true
           curl -s -m 6 -o remote_bad.html -w "bad_key_http=%{http_code}\n" "http://127.0.0.1:18765/?k=000000" >> srv.txt 2>&1 || true
+          S0=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN"); echo "step0=$S0" >> srv.txt
+          S1=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN&n=30"); echo "step1=$S1" >> srv.txt
+          S2=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN"); echo "step2=$S2" >> srv.txt
+          grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
+          timeout 30 adb shell am force-stop $P || true
+          sleep 2
+          timeout 40 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 10
+          dismissupd upd2
+          PIN2=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
+          if [ -n "$PIN2" ]; then PIN=$PIN2; fi
+          echo "pin2=$PIN" >> srv.txt
+          IP=$(timeout 20 adb shell ip -f inet addr show wlan0 2>/dev/null | grep -o 'inet [0-9.]*' | awk '{print $2}' | head -1)
+          if [ -z "$IP" ]; then IP=10.0.2.15; fi
+          echo "lanip=$IP" >> srv.txt
+          timeout 30 adb shell am start -n $P/.RemoteViewActivity --es url "http://$IP:8765/?k=$PIN" >/dev/null 2>&1 || true
+          sleep 10
+          timeout 30 adb exec-out screencap -p > p1-remote-page.png
+          dump p1
+          grep -c 'اكتب نص' ui-p1.xml > p1.txt 2>/dev/null || true
+          DS=$(timeout 20 adb shell wm size | grep -o '[0-9]*x[0-9]*' | head -1)
+          W=${DS%x*}; H=${DS#*x}
+          echo "wm=$W x $H" >> srv.txt
+          timeout 20 adb shell input tap $((W*71/100)) $((H*81/100)) || true
+          sleep 3
+          timeout 20 adb shell input text "hello" || true
+          sleep 3
+          timeout 30 adb exec-out screencap -p > p2-input-focus.png
+          timeout 20 adb shell input tap $((W*50/100)) $((H*26/100)) || true
+          sleep 3
+          timeout 30 adb exec-out screencap -p > p3-after-button.png
+          timeout 20 adb shell input tap $((W*63/100)) $((H*65/100)) || true
+          sleep 3
+          timeout 30 adb exec-out screencap -p > p4-step.png
+          timeout 20 adb shell dumpsys input_method | grep -E "mInputShown|mIsInputViewShown" > ime.txt 2>/dev/null || true
+          cat ime.txt >> srv.txt
+          timeout 30 adb shell am force-stop $P || true
+          sleep 2
+          timeout 20 adb shell wm size 1920x1080 || true
+          timeout 20 adb shell wm density 320 || true
+          sleep 3
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 10
+          dismissupd upd3
+          timeout 20 adb shell input keyevent 4 || true
+          sleep 4
+          timeout 30 adb exec-out screencap -p > t1-tv-home.png
+          dump t1
+          timeout 20 adb shell input tap 720 207 || true
+          sleep 2
+          timeout 20 adb shell input text "bbc" || true
+          sleep 4
+          timeout 30 adb exec-out screencap -p > t2-tv-search.png
+          dump t2
+          dump t4
+          grep -c 'ريموت Sajo' ui-t4.xml > rtab.txt 2>/dev/null || true
+          grep -c 'مفيش نتايج' ui-t2.xml >> srv.txt 2>/dev/null || true
+          timeout 20 adb shell wm size 3840x2160 || true
+          sleep 4
+          timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+          sleep 10
+          timeout 30 adb exec-out screencap -p > t3-tv-4k.png
+          dump t3
+          timeout 20 adb shell wm size reset || true
+          timeout 20 adb shell wm density reset || true
           timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
           timeout 15 adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
           cat udp.txt >> srv.txt
@@ -198,12 +264,17 @@ jobs:
             tap-*.txt
             qr.txt
             srv.txt
+            p*.png
+            t*.png
             udp.txt
             remote.html
             s5-pair-phone.png
             s6-pair-1920.png
             s7-pair-1280.png
             qr2.txt
+            p1.txt
+            ime.txt
+            rmt.txt
             log-fatal.txt
             s8-remote-tab.png
             s9-remote-open.png

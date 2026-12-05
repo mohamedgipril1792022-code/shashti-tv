@@ -2302,6 +2302,18 @@ public class MainActivity extends Activity {
         dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
         dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, code, 0));
     }
+    /** the +/− jump step in seconds: one setting for both directions, remembered on the TV */
+    private int seekStep() {
+        int n = getSharedPreferences("adblock", MODE_PRIVATE).getInt("seekStep", 10);
+        if (n < 5) n = 10;
+        if (n > 300) n = 300;
+        return n;
+    }
+    private void setSeekStep(int n) {
+        if (n < 5) n = 5;
+        if (n > 300) n = 300;
+        getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("seekStep", n).apply();
+    }
     private void seekAct(String op, int n) { web.evaluateJavascript("window.__sajoAct&&__sajoAct('" + op + "'," + n + ")", null); }
     private int introEndFor(String host) {
         try { return host == null ? 0 : introMap().optInt(FilterEngine.base(host), 0); } catch (Exception e) { return 0; }
@@ -2323,8 +2335,8 @@ public class MainActivity extends Activity {
             case "menu": sendKey(KeyEvent.KEYCODE_MENU); break;
             case "home": web.loadUrl(HOME); break;
             case "play": seekAct("toggle", 0); break;
-            case "back10": seekAct("rel", -10); break;
-            case "fwd10": seekAct("rel", 10); break;
+            case "back10": seekAct("rel", -seekStep()); break;
+            case "fwd10": seekAct("rel", seekStep()); break;
             case "skip": {                                   // the learned intro end of this site, else 85 s forward
                 int end = introEndFor(pageHost);
                 if (end > 0) seekAct("abs", end); else seekAct("rel", 85);
@@ -2334,18 +2346,52 @@ public class MainActivity extends Activity {
             case "volup": if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI); break;
             case "voldown": if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); break;
             case "mute": if (am != null && Build.VERSION.SDK_INT >= 23) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, android.media.AudioManager.FLAG_SHOW_UI); break;
-            default: break;
+            default:
+                if (c != null && c.startsWith("step:")) {
+                    try { setSeekStep(Integer.parseInt(c.substring(5).trim())); } catch (Exception ignored) { }
+                }
+                break;
         }
     }
 
+    /** Types into whatever editable field the page has: the real focused one (looking inside shadow roots),
+     *  otherwise the first visible input / textarea / contenteditable on the page. */
+    private static final String TYPE_JS =
+        "(function(t){function deep(e){var r=e;for(var i=0;i<10&&r&&r.shadowRoot&&r.shadowRoot.activeElement;i++)r=r.shadowRoot.activeElement;return r}" +
+        "function ed(e){if(!e||e.disabled||e.readOnly)return false;var n=(e.tagName||'').toUpperCase();" +
+        "if(n==='TEXTAREA')return true;if(n==='INPUT'){var ty=(e.getAttribute('type')||'text').toLowerCase();return ty!=='hidden'&&ty!=='checkbox'&&ty!=='radio'&&ty!=='submit'&&ty!=='button'&&ty!=='file';}" +
+        "return e.isContentEditable===true}" +
+        "function vis(e){try{var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var st=getComputedStyle(e);return st.visibility!=='hidden'&&st.display!=='none'&&parseFloat(st.opacity)>0.05}catch(x){return false}}" +
+        "function put(e,t){try{if(!e.readOnly&&e.hasAttribute&&e.hasAttribute('readonly'))e.removeAttribute('readonly');e.focus();" +
+        "if(e.isContentEditable){e.textContent=t}else{var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t}" +
+        "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true}catch(x){return false}}" +
+        "function collect(root,out){try{var a=root.querySelectorAll('input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]');for(var i=0;i<a.length;i++)out.push(a[i]);" +
+        "var all=root.querySelectorAll('*');for(var j=0;j<all.length&&j<4000;j++){if(all[j].shadowRoot)collect(all[j].shadowRoot,out)}}catch(x){}return out}" +
+        "var a=deep(document.activeElement);if(ed(a)&&vis(a))return put(a,t)?'ok':'none';" +
+        "var l=collect(document,[]);for(var i=0;i<l.length;i++){var e=l[i];if(ed(e)&&vis(e))return put(e,t)?'ok':'none'}" +
+        "return 'none'})(";
+
+    /** Puts the cursor in the page's first editable field (nothing is typed). */
+    private static final String FOCUS_JS =
+        "(function(){function ed(e){if(!e||e.disabled||e.readOnly)return false;var n=(e.tagName||'').toUpperCase();" +
+        "if(n==='TEXTAREA')return true;if(n==='INPUT'){var ty=(e.getAttribute('type')||'text').toLowerCase();return ty!=='hidden'&&ty!=='checkbox'&&ty!=='radio'&&ty!=='submit'&&ty!=='button'&&ty!=='file';}" +
+        "return e.isContentEditable===true}" +
+        "function vis(e){try{var r=e.getBoundingClientRect();if(r.width<6||r.height<6)return false;var st=getComputedStyle(e);return st.visibility!=='hidden'&&st.display!=='none'}catch(x){return false}}" +
+        "function collect(root,out){try{var a=root.querySelectorAll('input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]');for(var i=0;i<a.length;i++)out.push(a[i]);" +
+        "var all=root.querySelectorAll('*');for(var j=0;j<all.length&&j<4000;j++){if(all[j].shadowRoot)collect(all[j].shadowRoot,out)}}catch(x){}return out}" +
+        "var l=collect(document,[]);for(var i=0;i<l.length;i++){var e=l[i];if(ed(e)&&vis(e)){try{e.focus();return 'ok'}catch(x){}}}" +
+        "return 'none'})()";
+
     private final RemoteServer.Host remoteHost = new RemoteServer.Host() {
         @Override public void cmd(String c) { runOnUiThread(() -> remoteCmd(c)); }
+        @Override public int step() { return seekStep(); }
+        @Override public void step(int n) { setSeekStep(n); }
         @Override public void text(String s, RemoteServer.Reply r) {
-            runOnUiThread(() -> web.evaluateJavascript(
-                "(function(t){var e=document.activeElement;if(e&&(e.tagName==='INPUT'||e.tagName==='TEXTAREA')){e.readOnly=false;" +
-                "var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t;" +
-                "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'}return 'none'})(" +
-                org.json.JSONObject.quote(s) + ")", v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
+            runOnUiThread(() -> web.evaluateJavascript(TYPE_JS + org.json.JSONObject.quote(s) + ")",
+                v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
+        }
+        @Override public void focusField(RemoteServer.Reply r) {
+            runOnUiThread(() -> web.evaluateJavascript(FOCUS_JS, v -> r.done(v != null && v.contains("ok") ? "ok" : "none")));
         }
         @Override public void open(String u) {
             runOnUiThread(() -> {
@@ -2562,6 +2608,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (remoteSrv != null) { stopRemote(); startRemote(); } });
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
+        @JavascriptInterface public boolean isTv() { return isTv; }
         @JavascriptInterface public String tvUrl() { return getSharedPreferences("adblock", MODE_PRIVATE).getString("tvUrl", ""); }
         @JavascriptInterface public void tvForget() { getSharedPreferences("adblock", MODE_PRIVATE).edit().remove("tvUrl").apply(); }
         @JavascriptInterface public void tvOpen() { final String u = tvUrl(); if (u.length() > 0) runOnUiThread(new Runnable() { public void run() { openRemoteView(u); } }); }

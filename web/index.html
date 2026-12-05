@@ -1284,6 +1284,8 @@ function autoBackup(){try{
 }catch(e){}}
 /* ---------- settings: theme + text size ---------- */
 const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.parse(localStorage.getItem(UIK)||'{}'))}catch(e){}
+// on a TV the panel is metres away: if he never chose a size, start one step bigger so the page is readable
+try{if(!UI.zset&&window.Android&&Android.isTv&&Android.isTv()){UI.zoom=1.2;}}catch(e){}
 // v171: طلبه: المسلسل بلاطة واحدة في تكملة المشاهدة — مرة واحدة بس نرجّع «كل الحلقات» لوضع التجميع (يقدر يغيّره بعدها من الإعدادات)
 if(!UI.m171){UI.allEps=false;UI.m171=1;try{localStorage.setItem(UIK,JSON.stringify(UI))}catch(e){}}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
 const ROW_LABELS={cont:'▶ تكملة المشاهدة',my:'📺 مسلسلاتك',trend:'🔥 الجديد والترند',sar:'📺 مسلسلات عربية',sfr:'🎭 مسلسلات أجنبية',str:'🇹🇷 مسلسلات تركية',mar:'🎬 أفلام عربية',mfr:'🍿 أفلام أجنبية',later:'⏳ هتفرج عليه بعدين',visit:'🕘 آخر ما شاهدت',sites:'⭐ مواقعي',matches:'⚽ ماتشات الكورة'};
@@ -1359,7 +1361,7 @@ function openSettings(){
   const hasSleep=!!(window.Android&&Android.sleepTimer);let left=0;try{if(hasSleep)left=Android.sleepLeft()}catch(e){}
   openModal(`<h3>⚙ الإعدادات</h3>
    <label>المظهر</label><div class="acts"><button class="fbtn" data-nav data-th="dark">🌙 داكن</button><button class="fbtn" data-nav data-th="light">☀ فاتح</button></div>
-   <label>حجم الخط</label><div class="acts"><button class="fbtn" data-nav data-z="0.9">صغير</button><button class="fbtn" data-nav data-z="1">عادي</button><button class="fbtn" data-nav data-z="1.15">كبير</button></div>
+   <label>حجم الخط</label><div class="acts"><button class="fbtn" data-nav data-z="0.9">صغير</button><button class="fbtn" data-nav data-z="1">عادي</button><button class="fbtn" data-nav data-z="1.15">كبير</button><button class="fbtn" data-nav data-z="1.35">كبير جدًا</button><button class="fbtn" data-nav data-z="1.6">ضخم</button></div>
    <label>تكملة المشاهدة</label><div class="acts"><button class="fbtn" data-nav data-eps="0">بلاطة لكل مسلسل</button><button class="fbtn" data-nav data-eps="1">كل الحلقات</button></div>
    <label>الخلفية السينمائية</label><div class="acts"><button class="fbtn" data-nav data-cn="0">شغالة</button><button class="fbtn" data-nav data-cn="1">مقفولة</button></div>
    <label>🚀 وضع الأداء (للأجهزة الضعيفة)</label><div class="acts"><button class="fbtn" data-nav data-pf="1">شغّال</button><button class="fbtn" data-nav data-pf="0">مقفول</button></div>
@@ -1381,7 +1383,7 @@ function openSettings(){
     bx.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('red',(b.dataset.rm==='1')===rmState().on))};
   mark();
   bx.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{UI.theme=b.dataset.th;saveUI();applyUI();mark()});
-  bx.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{UI.zoom=+b.dataset.z;saveUI();applyUI();mark()});
+  bx.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{UI.zoom=+b.dataset.z;UI.zset=1;saveUI();applyUI();mark()});
   bx.querySelectorAll('[data-eps]').forEach(b=>b.onclick=()=>{UI.allEps=b.dataset.eps==='1';saveUI();mark();render()});
   bx.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{UI.nocine=b.dataset.cn==='1';saveUI();mark();if(UI.nocine)setCine('')});
   bx.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{UI.perf=b.dataset.pf==='1';saveUI();applyUI();mark();if(UI.perf)setCine('');trSig='';trSync();toast(UI.perf?'🚀 وضع الأداء شغّال':'اتقفل وضع الأداء')});
@@ -1958,6 +1960,7 @@ setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VE
 setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
 </script>
 <script>
+(function(){try{var q=document.getElementById('q');if(!q)return;var clear=function(){if(q.value){q.value='';}try{q.blur()}catch(e){}};clear();window.addEventListener('pageshow',clear);setTimeout(clear,300);}catch(e){}})();
 (function(){var rb=document.getElementById('rmtBtn');if(rb)rb.onclick=openRemoteTab;
 var rm=document.getElementById('addRm');if(rm){rm.hidden=false;rm.onclick=openRemoteTab;}})();
 (function(){var mb=document.getElementById('moreBtn'),mm=document.getElementById('moreMenu');if(!mb||!mm)return;
