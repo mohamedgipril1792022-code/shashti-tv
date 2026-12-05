@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 4: seek step endpoint + step buttons
+# trigger 5: seek step + remote page focus behaviour
 
 on:
   push:
@@ -157,6 +157,16 @@ jobs:
           S1=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN&n=30"); echo "step1=$S1" >> srv.txt
           S2=$(curl -s -m 6 "http://127.0.0.1:18765/s?k=$PIN"); echo "step2=$S2" >> srv.txt
           grep -c 'data-st' remote.html >> srv.txt 2>/dev/null || true
+          timeout 20 adb shell am start -a android.intent.action.VIEW -d "http://127.0.0.1:18765/?k=$PIN" >/dev/null 2>&1 || true
+          sleep 8
+          timeout 30 adb exec-out screencap -p > p1-remote-page.png
+          tapby "اكتب نص" pinp
+          sleep 2
+          timeout 30 adb exec-out screencap -p > p2-input-focus.png
+          tapby "OK" pok
+          sleep 3
+          timeout 30 adb exec-out screencap -p > p3-after-button.png
+          dump p3
           timeout 20 adb shell netstat -ln 2>/dev/null | grep -E "8765|47823" >> srv.txt || true
           timeout 15 adb shell 'printf SAJO? | nc -u -w 1 127.0.0.1 47823' > udp.txt 2>&1 || true
           cat udp.txt >> srv.txt
@@ -202,6 +212,7 @@ jobs:
             tap-*.txt
             qr.txt
             srv.txt
+            p*.png
             udp.txt
             remote.html
             s5-pair-phone.png
