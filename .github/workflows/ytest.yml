@@ -1,5 +1,5 @@
-name: sajo youtube text test
-# trigger 17: tv home without back press
+name: sajo youtube text test 2
+# trigger: youtube tv deep-link search
 
 on:
   push:
