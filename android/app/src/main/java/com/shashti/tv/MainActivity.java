@@ -842,6 +842,23 @@ public class MainActivity extends Activity {
             }
             return true;
         }
+        // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
+        if (isTv && customView == null && playerMode()) {
+            int act = -1;
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) act = 0;
+            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) act = 1;
+            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) act = 2;
+            if (act >= 0) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                    if (act == 0) { seekAct("toggle", 0); showMediaBar("⏯  تشغيل / إيقاف"); }
+                    else if (act == 1) { seekAct("rel", 30); showMediaBar("⏩  +٣٠ ثانية"); }
+                    else { seekAct("rel", -30); showMediaBar("⏪  −٣٠ ثانية"); }
+                }
+                cursor.setVisibility(View.GONE);
+                return true;
+            }
+        }
         boolean pointer = !atHome();
         cursor.setVisibility(pointer && isTv ? View.VISIBLE : View.GONE);
         navBar.setVisibility(View.GONE);   // the side ⬅/🏠 buttons are off (Back and Menu do it)
@@ -966,6 +983,10 @@ public class MainActivity extends Activity {
     }
     private Toast mediaToast;
     private boolean stretched = false;
+    /** صفحة المشغل نفسها بقت فول سكرين (زر الفول سكرين بتاعها أو __shFs) — بيتحدث من الجافاسكريبت */
+    private boolean fsPage = false;
+    /** إحنا في وضع المشاهدة: إما اللاعب مكبّر بتاعنا أو الصفحة نفسها في فول سكرين */
+    private boolean playerMode() { return stretched || fsPage; }
     private android.widget.TextView mediaBar;
     private final Runnable hideBar = () -> { if (mediaBar != null) mediaBar.setVisibility(View.GONE); };
 
@@ -978,7 +999,7 @@ public class MainActivity extends Activity {
         if (on) { synchronized (fsBoxes) { fsBoxes.clear(); } root.postDelayed(fsBoxRefresher, 400); }
         if (!on) web.evaluateJavascript("window.__sajoFsClear&&__sajoFsClear()", null);
         boolean pointer = !atHome();
-        cursor.setVisibility(pointer && isTv ? View.VISIBLE : View.GONE);
+        cursor.setVisibility(pointer && isTv && !on ? View.VISIBLE : View.GONE);   // فول سكرين: الماوس مستخبي، ويرجع لما نخرج
         navBar.setVisibility(View.GONE);   // the side ⬅/🏠 buttons are off (Back and Menu do it)
         if (!on) hideBar.run();
     }
@@ -2000,6 +2021,8 @@ public class MainActivity extends Activity {
         "try{scan();setInterval(scan,2000)}catch(e){}" +
         "document.addEventListener('click',function(e){try{var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/^https?:/i.test(a.href))window.__sajoTap={u:a.href,t:Date.now()}}catch(x){}},true);" +
         "document.addEventListener('timeupdate',function(e){if(e.target&&e.target.tagName==='VIDEO'&&!e.target.paused)window.__sajoLP=Date.now()},true);" +
+        "function fsnow(){try{if(window.top!==window)return;var f=!!(document.fullscreenElement||document.webkitFullscreenElement||window.__shFs);if(f!==window.__sajoFs){window.__sajoFs=f;if(window.Android&&Android.fsChanged)Android.fsChanged(f)}}catch(e){}}" +
+        "document.addEventListener('fullscreenchange',fsnow);document.addEventListener('webkitfullscreenchange',fsnow);setInterval(fsnow,1200);" +
         "})()";
 
     // auto-next: when an episode ends, the next one opens by itself after a short countdown (opt-in, from the launcher's settings)
@@ -2646,6 +2669,14 @@ public class MainActivity extends Activity {
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
         @JavascriptInterface public boolean isTv() { return isTv; }
+        /** الجافاسكريبت بيقولنا دخلنا أو خرجنا من الفول سكرين: نخبّي الماوس جوه ونرجّعه لما نخرج */
+        @JavascriptInterface public void fsChanged(final boolean on) {
+            runOnUiThread(new Runnable() { public void run() {
+                fsPage = on;
+                if (!isTv || cursor == null) return;
+                cursor.setVisibility(on ? View.GONE : (!atHome() ? View.VISIBLE : View.GONE));
+            } });
+        }
         @JavascriptInterface public String tvUrl() { return getSharedPreferences("adblock", MODE_PRIVATE).getString("tvUrl", ""); }
         @JavascriptInterface public void tvForget() { getSharedPreferences("adblock", MODE_PRIVATE).edit().remove("tvUrl").apply(); }
         @JavascriptInterface public void tvOpen() { final String u = tvUrl(); if (u.length() > 0) runOnUiThread(new Runnable() { public void run() { openRemoteView(u); } }); }
