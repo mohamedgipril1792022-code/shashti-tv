@@ -23,14 +23,25 @@ final class RemotePage {
         "<button data-c=\"right\">▶</button><button class=\"ok\" data-c=\"ok\">OK</button><button data-c=\"left\">◀</button>\n" +
         "<span></span><button data-c=\"down\">▼</button><span></span></div>\n" +
         "<div class=\"g r3\"><button data-c=\"back\">↩ رجوع</button><button data-c=\"home\">🏠</button><button data-c=\"menu\">☰</button></div>\n" +
-        "<div class=\"g r4\"><button data-c=\"back10\">⏪ ١٠</button><button data-c=\"play\">⏯</button><button data-c=\"fwd10\">١٠ ⏩</button><button data-c=\"skip\" style=\"font-size:14px\">⏭ مقدمة</button></div>\n" +
+        "<div class=\"g r4\"><button data-c=\"back10\" id=\"b10\">⏪ 10</button><button data-c=\"play\">⏯</button><button data-c=\"fwd10\" id=\"f10\">10 ⏩</button><button data-c=\"skip\" style=\"font-size:14px\">⏭ مقدمة</button></div>\n" +
+        "<div style=\"font-size:13px;color:#ffb300;margin-top:12px;text-align:center\">خطوة التقديم والتأخير (ثانية)</div>\n" +
+        "<div class=\"g r4\" id=\"steps\"><button data-st=\"10\">10</button><button data-st=\"30\">30</button><button data-st=\"60\">60</button><button data-st=\"90\">90</button></div>\n" +
         "<div class=\"g r3\"><button data-c=\"voldown\">🔉</button><button data-c=\"mute\">🔇</button><button data-c=\"volup\">🔊</button></div>\n" +
         "<div class=\"row\"><input id=\"t\" placeholder=\"اكتب نص للخانة المفتوحة…\"><button id=\"st\">أرسل</button></div>\n" +
         "<div class=\"row\"><input id=\"u\" dir=\"ltr\" placeholder=\"https://…\"><button id=\"su\">افتح</button></div>\n" +
         "<div id=\"s\"></div>\n" +
         "<script>\n" +
-        "var K='@@K@@',S=document.getElementById('s');\n" +
-        "function call(p,q){return fetch(p+'?k='+K+q).then(function(r){return r.text()}).then(function(x){S.textContent=x==='ok'?'':x;return x}).catch(function(){S.textContent='مفيش اتصال بالتلفزيون';return 'err'})}\n" +
+        "var K='@@K@@',S=document.getElementById('s'),ST=0;\n" +
+        "function draw(){if(ST===1){S.style.color='#69f0a0';S.textContent='متصل ✓'}else if(ST===2){S.style.color='#ffb300';S.textContent='مفيش اتصال بالتلفزيون — بحاول تاني…'}else{S.style.color='#ffb300';S.textContent='بجرّب…'}}\n" +
+        "function ping(){fetch('/p?k='+K).then(function(r){return r.text()}).then(function(t){ST=(t==='ok')?1:2;draw()}).catch(function(){ST=2;draw()})}\n" +
+        "setInterval(ping,3000);ping();\n" +
+        "function paint(n){var a=document.getElementById('b10'),b=document.getElementById('f10');if(a)a.textContent='⏪ '+n;if(b)b.textContent=n+' ⏩';" +
+        "document.querySelectorAll('#steps [data-st]').forEach(function(x){x.style.background=(+x.dataset.st===n)?'#e50914':'#2a1a1d'})}\n" +
+        "function getStep(){fetch('/s?k='+K).then(function(r){return r.text()}).then(function(t){paint(parseInt(t)||10)}).catch(function(){})}\n" +
+        "getStep();\n" +
+        "document.querySelectorAll('#steps [data-st]').forEach(function(x){x.onclick=function(){var n=+x.dataset.st;vib();" +
+        "fetch('/s?k='+K+'&n='+n).then(function(r){return r.text()}).then(function(t){paint(parseInt(t)||n)}).catch(function(){})}});\n" +
+        "function call(p,q){return fetch(p+'?k='+K+q).then(function(r){return r.text()}).then(function(x){S.textContent=x==='ok'?'':x;return x}).catch(function(){ST=2;draw();return 'err'})}\n" +
         "function vib(){if(navigator.vibrate)navigator.vibrate(12)}\n" +
         "document.querySelectorAll('[data-c]').forEach(function(b){var c=b.dataset.c,t=0,rep=/^(up|down|left|right|volup|voldown|back10|fwd10)$/.test(c);\n" +
         " function go(){vib();call('/c','&c='+c)}\n" +
