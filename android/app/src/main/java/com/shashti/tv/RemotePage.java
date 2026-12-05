@@ -27,8 +27,8 @@ final class RemotePage {
         "<div style=\"font-size:13px;color:#ffb300;margin-top:12px;text-align:center\">خطوة التقديم والتأخير (ثانية)</div>\n" +
         "<div class=\"g r4\" id=\"steps\"><button data-st=\"10\">10</button><button data-st=\"30\">30</button><button data-st=\"60\">60</button><button data-st=\"90\">90</button></div>\n" +
         "<div class=\"g r3\"><button data-c=\"voldown\">🔉</button><button data-c=\"mute\">🔇</button><button data-c=\"volup\">🔊</button></div>\n" +
-        "<div class=\"row\"><input id=\"t\" placeholder=\"اكتب نص للخانة المفتوحة…\"><button id=\"st\">أرسل</button></div>\n" +
-        "<div class=\"row\"><input id=\"u\" dir=\"ltr\" placeholder=\"https://…\"><button id=\"su\">افتح</button></div>\n" +
+        "<div class=\"row\"><input id=\"t\" autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"اكتب نص للخانة المفتوحة…\"><button id=\"st\">أرسل</button></div>\n" +
+        "<div class=\"row\"><input id=\"u\" dir=\"ltr\" autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"https://…\"><button id=\"su\">افتح</button></div>\n" +
         "<div id=\"s\"></div>\n" +
         "<script>\n" +
         "var K='@@K@@',S=document.getElementById('s'),ST=0;\n" +
@@ -45,6 +45,9 @@ final class RemotePage {
         "function vib(){if(navigator.vibrate)navigator.vibrate(12)}\n" +
         "function killFocus(){try{var a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur()}catch(e){}try{window.scrollTo(0,0)}catch(e){}}\n" +
         "setTimeout(killFocus,80);\n" +
+        "function fresh(){try{var t=document.getElementById('t'),u=document.getElementById('u');if(t)t.value='';if(u)u.value='';S.textContent='';}catch(e){}killFocus()}\n" +
+        "window.addEventListener('pageshow',function(){fresh()});\n" +
+        "fresh();\n" +
         "document.querySelectorAll('[data-c]').forEach(function(b){var c=b.dataset.c,t=0,rep=/^(up|down|left|right|volup|voldown|back10|fwd10)$/.test(c);\n" +
         " function go(){killFocus();vib();call('/c','&c='+c)}\n" +
         " b.addEventListener('pointerdown',function(e){e.preventDefault();killFocus();go();if(rep){t=setTimeout(function(){t=setInterval(go,140)},450)}});\n" +
