@@ -1,4 +1,4 @@
-name: sajo youtube text test 3
+name: sajo youtube text test 4
 # trigger: youtube tv deep-link search
 
 on:
@@ -48,6 +48,28 @@ jobs:
           sleep 16
           timeout 20 adb shell input keyevent 4 || true
           sleep 3
+          dump() { timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 20 adb pull /sdcard/ui.xml ui-$1.xml >/dev/null 2>&1; }
+          tapdesc() {
+            dump $2
+            python3 - "$2" "$1" <<'PYX' > tap-$2.txt
+          import re,sys
+          tag=sys.argv[1]; want=sys.argv[2]
+          x=open('ui-%s.xml'%tag,encoding='utf8').read()
+          for m in re.finditer(r'<node[^>]*>',x):
+              s=m.group(0)
+              d=re.search(r'content-desc="([^"]*)"',s)
+              t=re.search(r'text="([^"]*)"',s)
+              b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+              if not b: continue
+              val=(d.group(1) if d else '')+'|'+(t.group(1) if t else '')
+              if want in val:
+                  a,bb,c,dd=map(int,b.groups())
+                  print((a+c)//2,(bb+dd)//2); break
+          PYX
+            if [ -s tap-$2.txt ]; then adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2 >> srv.txt; sleep 3; else echo NOTFOUND-$2 >> srv.txt; fi
+          }
+          tapdesc "بعدين" upd1
+          tapdesc "بعدين" upd2
           PIN=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
           echo "pin=$PIN" > srv.txt
           timeout 20 adb forward tcp:18765 tcp:8765 || true
@@ -80,6 +102,8 @@ jobs:
           sleep 5
           timeout 30 adb exec-out screencap -p > y4-typed-bing.png
           timeout 20 adb logcat -d | grep -E "sajo" > log-sajo.txt || true
+          timeout 20 adb logcat -d > logcat-full.txt || true
+          timeout 20 adb logcat -d | grep -A 12 "FATAL EXCEPTION" > crash.txt || true
           timeout 30 adb exec-out screencap -p > y5-final.png
           EOS
           chmod +x test.sh
@@ -108,3 +132,5 @@ jobs:
             *.png
             srv.txt
             log-sajo.txt
+            crash.txt
+            logcat-full.txt
