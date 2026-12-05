@@ -2675,6 +2675,7 @@ public class MainActivity extends Activity {
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
         @JavascriptInterface public boolean isTv() { return isTv; }
+        @JavascriptInterface public String versionName() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
         /** الجافاسكريبت بيقولنا دخلنا أو خرجنا من الفول سكرين: نخبّي الماوس جوه ونرجّعه لما نخرج */
         @JavascriptInterface public void fsChanged(final boolean on) {
             runOnUiThread(new Runnable() { public void run() {
