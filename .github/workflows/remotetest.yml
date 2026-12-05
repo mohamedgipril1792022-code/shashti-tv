@@ -1,5 +1,5 @@
 name: sajo remote test
-# trigger 13: remote view over lan ip + tv search tap
+# trigger 16: coordinate taps on remote view + ascii search
 
 on:
   push:
@@ -98,6 +98,7 @@ jobs:
           PY
             if [ -s tap-$2.txt ]; then timeout 20 adb shell input tap $(cat tap-$2.txt); echo TAPPED-$2; sleep 4; else echo NOTFOUND-$2; fi
           }
+          dismissupd() { tapby "بعدين" $1; if [ ! -s tap-$1.txt ]; then timeout 20 adb shell input keyevent 4 || true; fi; sleep 2; }
           tapby "إعدادات" set
           if [ ! -s tap-set.txt ]; then tapby "اعدادات" set2; cp ui-set2.xml ui-set.xml 2>/dev/null || true; fi
           if [ ! -s tap-set.txt ]; then tapby "Settings" set3; cp ui-set3.xml ui-set.xml 2>/dev/null || true; fi
@@ -161,6 +162,7 @@ jobs:
           sleep 2
           timeout 40 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
           sleep 10
+          dismissupd upd2
           PIN2=$(timeout 20 adb shell cat /data/data/$P/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
           if [ -n "$PIN2" ]; then PIN=$PIN2; fi
           echo "pin2=$PIN" >> srv.txt
@@ -172,21 +174,22 @@ jobs:
           timeout 30 adb exec-out screencap -p > p1-remote-page.png
           dump p1
           grep -c 'اكتب نص' ui-p1.xml > p1.txt 2>/dev/null || true
-          tapby "اكتب نص" pinp
-          sleep 2
+          DS=$(timeout 20 adb shell wm size | grep -o '[0-9]*x[0-9]*' | head -1)
+          W=${DS%x*}; H=${DS#*x}
+          echo "wm=$W x $H" >> srv.txt
+          timeout 20 adb shell input tap $((W*71/100)) $((H*81/100)) || true
+          sleep 3
           timeout 20 adb shell input text "hello" || true
-          sleep 2
+          sleep 3
           timeout 30 adb exec-out screencap -p > p2-input-focus.png
-          tapby "OK" pok
+          timeout 20 adb shell input tap $((W*50/100)) $((H*26/100)) || true
           sleep 3
           timeout 30 adb exec-out screencap -p > p3-after-button.png
-          dump p3
-          grep -c 'اكتب نص' ui-p3.xml >> p1.txt 2>/dev/null || true
-          tapby "30" pstep
-          sleep 2
+          timeout 20 adb shell input tap $((W*63/100)) $((H*65/100)) || true
+          sleep 3
           timeout 30 adb exec-out screencap -p > p4-step.png
-          dump p4
-          grep -c 'data-st="30"' ui-p4.xml >> p1.txt 2>/dev/null || true
+          timeout 20 adb shell dumpsys input_method | grep -E "mInputShown|mIsInputViewShown" > ime.txt 2>/dev/null || true
+          cat ime.txt >> srv.txt
           timeout 30 adb shell am force-stop $P || true
           sleep 2
           timeout 20 adb shell wm size 1920x1080 || true
@@ -194,13 +197,14 @@ jobs:
           sleep 3
           timeout 60 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
           sleep 10
+          dismissupd upd3
           timeout 20 adb shell input keyevent 4 || true
           sleep 4
           timeout 30 adb exec-out screencap -p > t1-tv-home.png
           dump t1
           timeout 20 adb shell input tap 720 207 || true
           sleep 2
-          timeout 20 adb shell input text "عنبر" || true
+          timeout 20 adb shell input text "bbc" || true
           sleep 4
           timeout 30 adb exec-out screencap -p > t2-tv-search.png
           dump t2
@@ -269,6 +273,7 @@ jobs:
             s7-pair-1280.png
             qr2.txt
             p1.txt
+            ime.txt
             rmt.txt
             log-fatal.txt
             s8-remote-tab.png
