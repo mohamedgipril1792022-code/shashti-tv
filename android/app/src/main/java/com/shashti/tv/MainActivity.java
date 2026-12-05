@@ -1864,8 +1864,12 @@ public class MainActivity extends Activity {
     private boolean ytSearch(String s) {
         String q = s == null ? "" : s.trim();
         if (q.isEmpty() || web == null) return false;
-        String u = "https://www.youtube.com/tv#/results?search_query=" + Uri.encode(q);
-        web.loadUrl(u);
+        // the TV interface has no text field and answers a results deep link with a sign-in gate,
+        // so the typed text goes to the mobile results page, which lists results without an account
+        WebSettings st = web.getSettings();
+        String ua = baseUA != null ? baseUA : st.getUserAgentString();
+        if (!ua.equals(st.getUserAgentString())) st.setUserAgentString(ua);
+        web.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(q));
         Toast.makeText(this, "🔎 " + q, Toast.LENGTH_SHORT).show();
         android.util.Log.i("sajo", "yt search " + q);
         return true;
@@ -1883,9 +1887,14 @@ public class MainActivity extends Activity {
     private boolean ytRoute(WebView v, String url) {
         String host = Uri.parse(url).getHost();
         String p0 = Uri.parse(url).getPath();
+        WebSettings st = v.getSettings();
+        // the mobile site is the one that answers a typed search: keep it on the phone user agent
+        if (host != null && host.startsWith("m.youtube.")) {
+            if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+            return false;
+        }
         boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
         if (!isTv && !tvPath) return false;
-        WebSettings st = v.getSettings();
         if ((ytTv() || tvPath) && isYt(host)) {
             if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
             String path = Uri.parse(url).getPath();
@@ -2410,7 +2419,9 @@ public class MainActivity extends Activity {
         @Override public void step(int n) { setSeekStep(n); }
         @Override public void text(String s, RemoteServer.Reply r) {
             runOnUiThread(() -> {
-                if (ytTvUrl()) { r.done(ytSearch(s) ? "ok" : "none"); return; }
+                String cu = web.getUrl();
+                String ch = cu == null ? null : Uri.parse(cu).getHost();
+                if (ch != null && isYt(ch)) { r.done(ytSearch(s) ? "ok" : "none"); return; }
                 web.evaluateJavascript(TYPE_JS + org.json.JSONObject.quote(s) + ")",
                     v -> r.done(v != null && v.contains("ok") ? "ok" : "none"));
             });
