@@ -32,38 +32,70 @@ jobs:
             sleep 3
             adb shell setprop debug.shashti.tv 1
             adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
+            adb shell pm grant com.shashti.tv android.permission.CAMERA || true
             adb shell wm size 1920x1080
             adb shell wm density 240
             adb logcat -c
-            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
-            sleep 14
-            adb exec-out screencap -p > p0-home.png
-            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/u0.xml > u0.xml 2>/dev/null || true
-            # open the "add site" dialog
-            adb shell input tap 1017 78
-            sleep 4
-            adb exec-out screencap -p > p1-add.png
-            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/u1.xml > u1.xml 2>/dev/null || true
-            adb shell input text "youtube.com/tv"
-            sleep 2
-            adb exec-out screencap -p > p2-typed.png
-            adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/u2.xml > u2.xml 2>/dev/null || true
-            adb shell input keyevent 66
-            sleep 18
-            adb exec-out screencap -p > p3-yt.png
-            adb shell uiautomator dump /sdcard/u3.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/u3.xml > u3.xml 2>/dev/null || true
+            cat > ui.py <<'PY'
+            import subprocess, re, sys, time
+            def sh(*a):
+                return subprocess.run(["adb","shell"]+list(a), capture_output=True, text=True).stdout
+            def dump():
+                sh("uiautomator","dump","/sdcard/u.xml")
+                return sh("cat","/sdcard/u.xml")
+            def nodes(x):
+                out=[]
+                for m in re.finditer(r'<node[^>]*>', x):
+                    tag=m.group(0)
+                    t=(re.search(r'text="([^"]*)"',tag) or [None,""])[1]
+                    d=(re.search(r'content-desc="([^"]*)"',tag) or [None,""])[1]
+                    cls=(re.search(r'class="([^"]*)"',tag) or [None,""])[1]
+                    b=re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"',tag)
+                    if not b: continue
+                    out.append((t,d,cls,tuple(map(int,b.groups()))))
+                return out
+            def show(x,label):
+                print("TEXTS["+label+"]: " + " | ".join(sorted({(t or d) for (t,d,c,b) in nodes(x) if (t or d)})))
+                for (t,d,c,b) in nodes(x):
+                    if "EditText" in c: print("EDIT["+label+"]: " + str(b))
+            def tap(x1,y1,x2,y2):
+                sh("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+            def tapmatch(x, needle):
+                for (t,d,c,b) in nodes(x):
+                    if needle in (t or "") or needle in (d or ""):
+                        tap(*b); print("TAP " + needle + " " + str(b)); return True
+                return False
+            x=dump(); show(x,"home")
+            if not tapmatch(x,"موقع"):
+                print("NOHOME")
+            time.sleep(4)
+            x=dump(); show(x,"dialog")
+            tapped=False
+            for (t,d,c,b) in nodes(x):
+                if "EditText" in c:
+                    tap(*b); tapped=True; print("EDIT-TAP " + str(b)); break
+            if not tapped: print("NOEDIT")
+            time.sleep(2)
+            sh("input","text","youtube.com/tv")
+            time.sleep(2)
+            x=dump(); show(x,"typed")
+            ok=False
+            for word in ["حفظ","إضافة","افتح","تمام","موافق","OK","Add","Save"]:
+                if tapmatch(x,word): ok=True; break
+            print("CONFIRM " + str(ok))
+            time.sleep(20)
+            x=dump(); show(x,"yt")
+            PY
+            python3 ui.py > probe.txt 2>&1
+            adb exec-out screencap -p > p1-after.png
             adb shell input keyevent 20
             sleep 2
-            adb exec-out screencap -p > p4-down1.png
+            adb exec-out screencap -p > p2-down.png
             adb shell input keyevent 22
             sleep 2
-            adb exec-out screencap -p > p5-right.png
+            adb exec-out screencap -p > p3-right.png
             adb logcat -d > logcat.txt
-            ls -l
+            cat probe.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: shots2
@@ -71,14 +103,8 @@ jobs:
           make_latest: false
           prerelease: true
           files: |
-            p0-home.png
-            p1-add.png
-            p2-typed.png
-            p3-yt.png
-            p4-down1.png
-            p5-right.png
-            u0.xml
-            u1.xml
-            u2.xml
-            u3.xml
+            p1-after.png
+            p2-down.png
+            p3-right.png
+            probe.txt
             logcat.txt
