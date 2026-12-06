@@ -136,7 +136,20 @@ public class MainActivity extends Activity {
         cursor.setVisibility(View.GONE);
         root.addView(cursor, new FrameLayout.LayoutParams(-1, -1));
         if (!isTv) { buildPhoneMenuButton(); buildZoomBar(); }   // phone only: the box stays exactly as it was
-        setContentView(root);
+        if (isTv) {
+            // letterbox: كل الـroot جوه إطار بمقاس «مقاس الشاشة» في النص — أي قص من التلفزيون يقع على الحواف الفاضية
+            android.util.DisplayMetrics dmL = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(dmL);
+            stageW = dmL.widthPixels; stageH = dmL.heightPixels;
+            stageOuter = new FrameLayout(this);
+            stageBox = new FrameLayout(this);
+            stageBox.addView(root, new FrameLayout.LayoutParams(-1, -1));
+            stageOuter.addView(stageBox);
+            applyStage();
+            setContentView(stageOuter);
+        } else {
+            setContentView(root);
+        }
         // the page must already hold the view focus when a press lands: asking for it at ACTION_DOWN
         // cancels that very gesture, so the first press only focuses the page and nothing opens
         web.requestFocus();
@@ -250,6 +263,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String u) {
                 diag("DONE " + u);
+                if (isTv) v.postDelayed(() -> uiDiag("loaded"), 1500);
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null); }
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
                 if (!v.hasFocus() && customView == null) v.requestFocus();
@@ -810,6 +824,12 @@ public class MainActivity extends Activity {
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             android.util.Log.i("sajo-key", "k=" + code + " a=" + e.getAction() + " rc=" + e.getRepeatCount() + " cv=" + (customView != null) + " pm=" + playerMode() + " tv=" + isTv + " st=" + stretched + " home=" + atHome());
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && isTv
+                && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_CENTER)) {
+            final int fc = code;
+            if (web != null) web.postDelayed(() -> uiDiag("key" + fc), 900);
+        }
         if (ytTvPage() && customView == null && code != KeyEvent.KEYCODE_MENU && code != KeyEvent.KEYCODE_GUIDE) {
             // YouTube TV: the remote drives it exactly like the YouTube app on a TV box (no mouse)
             if (cursor.getVisibility() == View.VISIBLE) cursor.setVisibility(View.GONE);
@@ -1546,6 +1566,44 @@ public class MainActivity extends Activity {
             }
             return best >= 10 ? (int) best : 0;
         } catch (Exception e) { return 0; }
+    }
+
+    // ---- مقاس الشاشة (letterbox): التلفزيون بيقص حواف الشاشة، فبنرسم كل حاجة جوه نسبة في النص
+    private FrameLayout stageOuter, stageBox;
+    private int stageW, stageH;
+
+    int screenPct() {
+        int v = getSharedPreferences("adblock", MODE_PRIVATE).getInt("screenPct", 90);
+        return v < 85 ? 85 : (v > 100 ? 100 : v);
+    }
+
+    private void applyStage() {
+        if (stageBox == null || stageW <= 0) return;
+        float f = screenPct() / 100f;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(stageW * f), Math.round(stageH * f), android.view.Gravity.CENTER);
+        stageBox.setLayoutParams(lp);
+    }
+
+    void setScreenPct(int v) {
+        if (v < 85) v = 85;
+        if (v > 100) v = 100;
+        getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("screenPct", v).apply();
+        runOnUiThread(new Runnable() { public void run() { applyStage(); } });
+        diag("SCREENPCT " + v);
+    }
+
+    /** تشخيص: مقاس الـWebView مقابل مقاس الصفحة — عند الفتح وبعد كل حركة ريموت */
+    void uiDiag(final String tag) {
+        if (web == null) return;
+        String js = "(function(){var d=document.documentElement;var vv=window.visualViewport;"
+                + "return JSON.stringify({iw:window.innerWidth,ih:window.innerHeight,vh:vv?Math.round(vv.height):-1,vs:vv?vv.scale:-1,"
+                + "dpr:window.devicePixelRatio||0,sh:d.scrollHeight,sw:d.scrollWidth,sy:Math.round(window.scrollY||0),"
+                + "zoom:getComputedStyle(d).zoom||'1'})})()";
+        try {
+            web.evaluateJavascript(js, s -> android.util.Log.i("sajo-ui", tag + " view=" + web.getWidth() + "x" + web.getHeight()
+                    + " stage=" + (stageBox == null ? "-" : stageBox.getWidth() + "x" + stageBox.getHeight())
+                    + " pct=" + screenPct() + " page=" + s));
+        } catch (Exception ignored) { }
     }
 
     private int ytMode() {
@@ -2680,6 +2738,8 @@ public class MainActivity extends Activity {
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
         @JavascriptInterface public boolean isTv() { return isTv; }
+        @JavascriptInterface public int screenPct() { return MainActivity.this.screenPct(); }
+        @JavascriptInterface public void setScreenPct(int v) { MainActivity.this.setScreenPct(v); }
         @JavascriptInterface public String versionName() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
         /** الجافاسكريبت بيقولنا دخلنا أو خرجنا من الفول سكرين: نخبّي الماوس جوه ونرجّعه لما نخرج */
         @JavascriptInterface public void fsChanged(final boolean on) {
