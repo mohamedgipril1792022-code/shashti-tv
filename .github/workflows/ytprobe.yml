@@ -1,0 +1,84 @@
+name: Sajo YT probe
+
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the shipped APK
+        run: |
+          curl -sL https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk -o tv.apk
+          ls -l tv.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r tv.apk
+            adb root
+            sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 14
+            adb exec-out screencap -p > p0-home.png
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/u0.xml > u0.xml 2>/dev/null || true
+            # open the "add site" dialog
+            adb shell input tap 1017 78
+            sleep 4
+            adb exec-out screencap -p > p1-add.png
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/u1.xml > u1.xml 2>/dev/null || true
+            adb shell input text "youtube.com/tv"
+            sleep 2
+            adb exec-out screencap -p > p2-typed.png
+            adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/u2.xml > u2.xml 2>/dev/null || true
+            adb shell input keyevent 66
+            sleep 18
+            adb exec-out screencap -p > p3-yt.png
+            adb shell uiautomator dump /sdcard/u3.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/u3.xml > u3.xml 2>/dev/null || true
+            adb shell input keyevent 20
+            sleep 2
+            adb exec-out screencap -p > p4-down1.png
+            adb shell input keyevent 22
+            sleep 2
+            adb exec-out screencap -p > p5-right.png
+            adb logcat -d > logcat.txt
+            ls -l
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shots2
+          name: sajo probe shots
+          make_latest: false
+          prerelease: true
+          files: |
+            p0-home.png
+            p1-add.png
+            p2-typed.png
+            p3-yt.png
+            p4-down1.png
+            p5-right.png
+            u0.xml
+            u1.xml
+            u2.xml
+            u3.xml
+            logcat.txt
