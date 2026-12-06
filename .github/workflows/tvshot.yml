@@ -39,6 +39,12 @@ jobs:
             adb shell input tap 134 67
             sleep 4
             adb exec-out screencap -p > shot-tv2.png
+            adb shell am start -n com.shashti.tv/.MainActivity -d "https://www.youtube.com/tv#/" >/dev/null 2>&1 || true
+            sleep 20
+            adb exec-out screencap -p > shot-yt.png
+            adb shell input keyevent 20
+            sleep 2
+            adb exec-out screencap -p > shot-yt2.png
             adb shell input keyevent 20
             sleep 1
             adb shell input keyevent 20
@@ -58,4 +64,6 @@ jobs:
             shot-tv.png
             shot-tv2.png
             shot-tv3.png
+            shot-yt.png
+            shot-yt2.png
             log-tv.txt
