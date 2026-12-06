@@ -807,6 +807,9 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            android.util.Log.i("sajo-key", "k=" + code + " a=" + e.getAction() + " rc=" + e.getRepeatCount() + " cv=" + (customView != null) + " pm=" + playerMode() + " tv=" + isTv + " st=" + stretched + " home=" + atHome());
         if (ytTvPage() && customView == null && code != KeyEvent.KEYCODE_MENU && code != KeyEvent.KEYCODE_GUIDE) {
             // YouTube TV: the remote drives it exactly like the YouTube app on a TV box (no mouse)
             if (cursor.getVisibility() == View.VISIBLE) cursor.setVisibility(View.GONE);
@@ -843,7 +846,9 @@ public class MainActivity extends Activity {
             return true;
         }
         // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
-        if (isTv && customView == null && playerMode()) {
+        boolean mediaPad = customView != null || playerMode();
+        boolean noTouch = !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
+        if (mediaPad && (isTv || noTouch)) {
             int act = -1;
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) act = 0;
@@ -2373,7 +2378,7 @@ public class MainActivity extends Activity {
         if (n > 300) n = 300;
         getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("seekStep", n).apply();
     }
-    private void seekAct(String op, int n) { web.evaluateJavascript("window.__sajoAct&&__sajoAct('" + op + "'," + n + ")", null); }
+    private void seekAct(String op, int n) { web.evaluateJavascript("window.__sajoAct&&__sajoAct('" + op + "'," + n + ")", v -> android.util.Log.i("sajo-key", "act " + op + " " + n + " -> " + v)); }
     private int introEndFor(String host) {
         try { return host == null ? 0 : introMap().optInt(FilterEngine.base(host), 0); } catch (Exception e) { return 0; }
     }
