@@ -1369,6 +1369,7 @@ function openSettings(){
   openModal(`<h3>⚙ الإعدادات</h3>
    <label>المظهر</label><div class="acts"><button class="fbtn" data-nav data-th="dark">🌙 داكن</button><button class="fbtn" data-nav data-th="light">☀ فاتح</button></div>
    <label>حجم الخط</label><div class="acts"><button class="fbtn" data-nav data-z="0.9">صغير</button><button class="fbtn" data-nav data-z="1">عادي</button><button class="fbtn" data-nav data-z="1.15">كبير</button><button class="fbtn" data-nav data-z="1.35">كبير جدًا</button><button class="fbtn" data-nav data-z="1.6">ضخم</button></div>
+   ${window.Android&&Android.screenPct?'<label>مقاس الشاشة (لو التلفزيون بيقص من الأطراف)</label><div class="acts"><button class="fbtn" data-nav id="spM">−</button><button class="fbtn" data-nav id="spV">'+Android.screenPct()+'%</button><button class="fbtn" data-nav id="spP">+</button></div>':''}
    <label>تكملة المشاهدة</label><div class="acts"><button class="fbtn" data-nav data-eps="0">بلاطة لكل مسلسل</button><button class="fbtn" data-nav data-eps="1">كل الحلقات</button></div>
    <label>الخلفية السينمائية</label><div class="acts"><button class="fbtn" data-nav data-cn="0">شغالة</button><button class="fbtn" data-nav data-cn="1">مقفولة</button></div>
    <label>🚀 وضع الأداء (للأجهزة الضعيفة)</label><div class="acts"><button class="fbtn" data-nav data-pf="1">شغّال</button><button class="fbtn" data-nav data-pf="0">مقفول</button></div>
@@ -1381,6 +1382,10 @@ function openSettings(){
    <label>🧒 الأطفال والقفل</label><div class="acts"><button class="fbtn" id="kdb" data-nav>🧒 وضع الأطفال</button><button class="fbtn" id="lkb" data-nav>🔒 قفل المجموعات</button></div>
    <div class="acts"><button class="fbtn red" id="cc" data-nav>تمام</button></div>`);
   const bx=$('#box');
+  const spM=$('#spM'),spP=$('#spP'),spV=$('#spV');
+  if(spM&&spP){const spUpd=()=>{try{spV.textContent=Android.screenPct()+'%'}catch(e){}};
+    spM.onclick=()=>{try{Android.setScreenPct(Android.screenPct()-1)}catch(e){}setTimeout(spUpd,150)};
+    spP.onclick=()=>{try{Android.setScreenPct(Android.screenPct()+1)}catch(e){}setTimeout(spUpd,150)};}
   const pbtn=$('#pairBtn');if(pbtn)pbtn.onclick=openPair;
   const mark=()=>{bx.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('red',b.dataset.th===UI.theme));bx.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('red',+b.dataset.z===+UI.zoom));
     bx.querySelectorAll('[data-eps]').forEach(b=>b.classList.toggle('red',(b.dataset.eps==='1')===!!UI.allEps));bx.querySelectorAll('[data-cn]').forEach(b=>b.classList.toggle('red',(b.dataset.cn==='1')===!!UI.nocine));
