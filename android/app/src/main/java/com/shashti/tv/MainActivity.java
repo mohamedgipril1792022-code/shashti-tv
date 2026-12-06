@@ -1747,7 +1747,7 @@ public class MainActivity extends Activity {
                         getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("yttv", on).apply();
                         if (!on && baseUA != null) web.getSettings().setUserAgentString(baseUA);
                         Toast.makeText(this, on ? "📺 يوتيوب هيفتح بواجهة التليفزيون" : "يوتيوب هيفتح بشكله العادي", Toast.LENGTH_SHORT).show();
-                        if (pageHost != null && isYt(pageHost)) web.loadUrl(on ? "https://www.youtube.com/tv#/" : "https://m.youtube.com/");
+                        if (pageHost != null && isYt(pageHost)) web.loadUrl(on ? "https://www.youtube.com/tv#/" : "https://www.youtube.com/");
                         break;
                     }
                     case 16: {
@@ -1871,7 +1871,7 @@ public class MainActivity extends Activity {
     // ---- box: YouTube's TV interface (youtube.com/tv) — the remote drives it directly, like the YouTube app
     private String baseUA;
     private static final String TV_UA = "Mozilla/5.0 (Linux; Android 9; SMART-TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Cobalt/25.lts.30.1034943-gold (unlike Gecko) v8/8.8.278.17-jit gles Starboard/15, SystemIntegratorName_TV_2025/FirmwareVersion (Brand, Model, Wired)";
-    private boolean ytTv() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("yttv", true); }
+    private boolean ytTv() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("yttv", false); }
     private static boolean isYt(String host) { return host != null && (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be")); }
 
     /** Sites a page may jump to and stay in front: the big platforms and the player libraries' servers.
