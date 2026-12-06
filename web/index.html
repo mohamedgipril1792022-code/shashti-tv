@@ -1292,6 +1292,12 @@ const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.pa
   try{var w=Math.max(screen.width||0,window.innerWidth||0),h=Math.min(screen.height||0,window.innerHeight||0);
   return ((navigator.maxTouchPoints||0)===0)&&w>h}catch(e){return false}}
 try{if(tvLike())document.documentElement.classList.add('tvtop')}catch(e){}
+/* البوكس: الشريط العلوي يفضل ثابت فوق مهما نزل — sticky بيتكسر مع الزوم، فبنثبّته بإحناة على السكرول */
+(function(){if(!tvLike())return;var hd=document.querySelector('header');if(!hd)return;hd.style.position='relative';hd.style.top='0';hd.style.zIndex='60';var rf=0;
+ function pinH(){rf=0;var y=window.scrollY||document.documentElement.scrollTop||0;hd.style.transform='translateY('+y+'px)';}
+ addEventListener('scroll',function(){if(!rf)rf=requestAnimationFrame(pinH)},{passive:true});
+ addEventListener('resize',pinH);pinH();
+ setInterval(pinH,1200);})();
 setTimeout(function(){try{if(tvLike())document.documentElement.classList.add('tvtop')}catch(e){}},1500);
 // v171: طلبه: المسلسل بلاطة واحدة في تكملة المشاهدة — مرة واحدة بس نرجّع «كل الحلقات» لوضع التجميع (يقدر يغيّره بعدها من الإعدادات)
 if(!UI.m171){UI.allEps=false;UI.m171=1;try{localStorage.setItem(UIK,JSON.stringify(UI))}catch(e){}}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
@@ -1299,7 +1305,7 @@ const ROW_LABELS={cont:'▶ تكملة المشاهدة',my:'📺 مسلسلات
 const ROW_DEF=['cont','sites','matches','my','trend','sar','sfr','str','mar','mfr','later','visit'];   // ترتيب البيت اللي طلبه: تكملة ← مواقعي ← الماتشات ← الباقي
 function rowOrder(){const o=(UI.rowOrder||[]).filter(k=>ROW_DEF.indexOf(k)>=0);ROW_DEF.forEach(k=>{if(o.indexOf(k)<0)o.push(k)});return o}
 function applyRowOrder(){const m=$('#main');if(!m)return;rowOrder().forEach(k=>{const el=m.querySelector('[data-rk="'+k+'"]');if(el)m.appendChild(el)})}
-function applyUI(){document.documentElement.classList.toggle('light',UI.theme==='light');document.documentElement.classList.toggle('perf',!!UI.perf);document.body.style.zoom=UI.zoom;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=UI.theme==='light'?'#f6f1f1':'#160e10'}
+function applyUI(){document.documentElement.classList.toggle('light',UI.theme==='light');document.documentElement.classList.toggle('perf',!!UI.perf);/* على البوكس: الزوم على الـbody بيكسر ثبات الشريط العلوي، فبنحطه على المحتوى بس. الموبايل زي ما هو */if(tvLike()){document.body.style.zoom='';const _mn=document.querySelector('main');if(_mn)_mn.style.zoom=UI.zoom;}else{document.body.style.zoom=UI.zoom;}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=UI.theme==='light'?'#f6f1f1':'#160e10'}
 function rmState(){try{return JSON.parse(Android.remoteInfo()||'{}')}catch(e){return {}}}
 // 🔬 تشخيص المصادر: كل جلب بيتسجل، وكل تحديث بيسجّل بدايته ونهايته وغلطته — بيظهر هنا حتى لو الصفوف فاضية
 function trDiagSave(){try{localStorage.setItem('sajo-trdiag',JSON.stringify({log:TRLOG.slice(-80),stat:TRSTAT}))}catch(e){}}
