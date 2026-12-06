@@ -113,6 +113,14 @@ public class MainActivity extends Activity {
         isTv = (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
                 || getPackageManager().hasSystemFeature("android.software.leanback")
                 || !getPackageManager().hasSystemFeature("android.hardware.touchscreen");
+        // الإيموليتور عنده touchscreen، فبنسمح بتشغيل وضع التلفزيون للتجربة: adb shell setprop debug.shashti.tv 1
+        if (!isTv) {
+            try {
+                Class<?> spc = Class.forName("android.os.SystemProperties");
+                Object v = spc.getMethod("get", String.class).invoke(null, "debug.shashti.tv");
+                if ("1".equals(v)) { isTv = true; android.util.Log.i("sajo-ui", "isTv forced by debug.shashti.tv"); }
+            } catch (Throwable ignored) { }
+        }
         root = new FrameLayout(this);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
