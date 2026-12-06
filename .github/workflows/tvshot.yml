@@ -36,8 +36,8 @@ jobs:
             adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
             sleep 12
             adb exec-out screencap -p > shot-tv.png
-            adb shell input keyevent 82
-            sleep 3
+            adb shell input tap 134 67
+            sleep 4
             adb exec-out screencap -p > shot-tv2.png
             adb shell input keyevent 20
             sleep 1
