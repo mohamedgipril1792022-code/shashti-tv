@@ -475,6 +475,8 @@ public class MainActivity extends Activity {
     private void newWindow(String url, boolean gesture) {
         if (atHome() && tryYoutubeApp(url)) return;
         diag("NEWWINDOW " + url + " g=" + gesture + " home=" + atHome());
+        // يوتيوب من نافذة جديدة لازم يعدّي على نفس تبديل الـUA والتحويل لـ/tv، مش تحميل مباشر
+        if (isYt(Uri.parse(url).getHost()) && ytRoute(web, url)) { diag("NEWWINDOW-YT " + url); return; }
         if (atHome()) { web.loadUrl(url); return; }                                 // tiles of the launcher
         String host = Uri.parse(url).getHost();
         if (host != null && pageHost != null && !FilterEngine.sameSite(pageHost, host) && learnedUnwrap(url, host, gesture)) return;
@@ -1810,7 +1812,7 @@ public class MainActivity extends Activity {
                     case 17: {
                         if (!isTv) break;
                         boolean on = !ytTv();
-                        getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("yttv", on).apply();
+                        getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("yttv2", on).apply();
                         if (!on && baseUA != null) web.getSettings().setUserAgentString(baseUA);
                         Toast.makeText(this, on ? "📺 يوتيوب هيفتح بواجهة التليفزيون" : "يوتيوب هيفتح بشكله العادي", Toast.LENGTH_SHORT).show();
                         if (pageHost != null && isYt(pageHost)) web.loadUrl(on ? "https://www.youtube.com/tv#/" : "https://m.youtube.com/");
@@ -1937,7 +1939,7 @@ public class MainActivity extends Activity {
     // ---- box: YouTube's TV interface (youtube.com/tv) — the remote drives it directly, like the YouTube app
     private String baseUA;
     private static final String TV_UA = "Mozilla/5.0 (Linux; Android 9; SMART-TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Cobalt/25.lts.30.1034943-gold (unlike Gecko) v8/8.8.278.17-jit gles Starboard/15, SystemIntegratorName_TV_2025/FirmwareVersion (Brand, Model, Wired)";
-    private boolean ytTv() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("yttv", true); }
+    private boolean ytTv() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("yttv2", true); }
     private static boolean isYt(String host) { return host != null && (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be")); }
 
     /** Sites a page may jump to and stay in front: the big platforms and the player libraries' servers.
@@ -1991,6 +1993,7 @@ public class MainActivity extends Activity {
             if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
             String path = Uri.parse(url).getPath();
             if (path == null || !path.startsWith("/tv")) {
+                android.util.Log.i("sajo", "ytRoute -> tv ua=Cobalt from " + url);
                 String vid = Uri.parse(url).getQueryParameter("v");
                 v.loadUrl("https://www.youtube.com/tv" + (vid != null ? "#/watch?v=" + vid : "#/"));
                 return true;
