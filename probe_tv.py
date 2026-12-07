@@ -274,50 +274,34 @@ for _att in range(3):
     print("ADDED-TRY " + str(_att) + " " + str(ok))
     if ok:
         break
-    time.sleep(5)
 print("ADDED " + str(ok))
 
-def find_text(x, s):
-    for (t, c, b) in allnodes(x):
-        if s.lower() in (t or "").lower():
-            return norm(b)
-    return None
+KEY = {"up": 19, "down": 20, "left": 21, "right": 22, "ok": 23, "back": 4}
 
-if ok:
-    if open_tile("YouTube", "tv-ui", wait=30):
-        print("FG[tv1] " + fg())
-        shot("06-tv-ui.png")
-        x = dump()
-        print("TEXTS[tv]: " + texts(x)[:1200])
-        gb = find_text(x, "Watch as guest")
-        print("GUESTBTN " + str(gb))
-        if gb:
-            tap(gb)
-            time.sleep(12)
-            shot("09-guest.png")
-            print("FG[guest] " + fg())
-            print("TEXTS[guest]: " + texts(dump())[:1200])
-            sh("input", "keyevent", "4")
-            time.sleep(5)
-            shot("10-back1.png")
-            print("FG[back1] " + fg())
-            print("TEXTS[back1]: " + texts(dump())[:600])
-            sh("input", "keyevent", "4")
-            time.sleep(5)
-            shot("11-back2.png")
-            print("FG[back2] " + fg())
-            print("TEXTS[back2]: " + texts(dump())[:400])
-    ok2 = add_site("YouTube AR", "https://www.youtube.com/tv?hl=ar", "ar")
-    print("ADDED-AR " + str(ok2))
-    if ok2 and open_tile("YouTube AR", "ar-ui", wait=30):
-        print("FG[ar1] " + fg())
-        shot("12-ar.png")
-        print("TEXTS[ar]: " + texts(dump())[:1200])
-    sh("am", "force-stop", P)
-    time.sleep(2)
-    sh("am", "start", "-n", P + "/.MainActivity")
-    time.sleep(25)
-    shot("08-after-restart.png")
-    print("FG[restart] " + fg())
-    print("TEXTS[restart]: " + texts(dump())[:600])
+def key(name, wait=2.0, tag=""):
+    sh("input", "keyevent", str(KEY[name]))
+    time.sleep(wait)
+    shot("k" + tag + "-" + name + ".png")
+    print("KEY " + name + " " + tag + " -> " + fg())
+
+if ok and open_tile("YouTube", "tv-ui", wait=30):
+    print("TEXTS[tv]: " + texts(dump())[:900])
+    key("down", 2.5, "1")
+    key("down", 2.5, "2")
+    key("up", 2.5, "3")
+    key("right", 2.5, "4")
+    key("left", 2.5, "5")
+    print("TEXTS[after-moves]: " + texts(dump())[:900])
+    key("down", 1.6, "6")
+    key("down", 1.6, "7")
+    key("down", 1.6, "8")
+    print("TEXTS[3down]: " + texts(dump())[:900])
+    key("ok", 12, "10")
+    print("TEXTS[ok-guest]: " + texts(dump())[:1200])
+    key("back", 5, "12")
+    print("TEXTS[back1]: " + texts(dump())[:600])
+    key("back", 5, "13")
+    print("TEXTS[back2]: " + texts(dump())[:600])
+    key("back", 5, "14")
+    print("TEXTS[back3]: " + texts(dump())[:400])
 print("DONE")
