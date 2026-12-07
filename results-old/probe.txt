@@ -1,18 +1,29 @@
 IME-OFF com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME Input method com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME: now disabled for user #0
 IME-OFF com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService Input method com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService: now disabled for user #0
 IME-LEFT ''
+PKGS package:com.google.android.apps.youtube.music package:com.google.android.youtube
 SHOT 01-home.png
-TEXTS[home-yt]: &#10; | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128344; آخر ما شاهدت | أول ما تفتح موقع من هنا هيظهر في القسم ده. | شاشتي TV | لسه مفيش مواقع — دوس «＋ موقع» وحط رابط الموقع واختار صورة ليه. | نسخة ٥ · ٢٢-١١-٢٠٢٦ | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ✎ تعديل | ⭐ مواقعي | ＋ موقع
 ADDBTN yt (385, 27, 534, 103)
 SHOT 02-modal-yt.png
 LABEL name-yt (570, 138, 1350, 187)
 NAMEBOX yt (570, 192, 1350, 270)
-LABEL url-yt None
-LABEL url-yt None
-LABEL url-yt None
-LABEL url-yt None
-LABEL url-yt None
-URLBOX yt None
-NO-URLBOX yt
-ADDED False
+LABEL url-yt (570, 286, 1350, 336)
+URLBOX yt (570, 339, 1350, 418)
+SHOT 03-filled-yt.png
+FIELDS yt ['YouTube', 'https://www.youtube.com/tv', 'YouTube']
+KB False
+SAVETRY yt 0.0 (966, 870, 1350, 949)
+MODAL-CLOSED yt
+TEXTS[saved-yt]: &#10; | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128260; تحديث الرابط | &#128344; آخر ما شاهدت | YouTube | أول ما تفتح موقع من هنا هيظهر في القسم ده. | شاشتي TV | نسخة ٥ · ٢٢-١١-٢٠٢٦ | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ☆ | ✎ تعديل | ⭐ مواقعي | ＋ موقع
+SHOT 04-home-yt.png
+TILE-PRESENT yt True
+ADDED True
+TILE tile (1596, 951, 1782, 990)
+FG[tile] mCurrentFocus=Window{f84be70 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+SHOT 05-tile.png
+DIAG 
+FG[tile] mCurrentFocus=Window{f84be70 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+DIAG 
+FG[back] mCurrentFocus=Window{f84be70 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+SHOT 06-back.png
 DONE
