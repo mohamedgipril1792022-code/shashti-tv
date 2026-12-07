@@ -1,4 +1,4 @@
-name: tv web look
+name: yt app test
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tvweb
+  group: yt-app-test
   cancel-in-progress: true
 
 jobs:
@@ -42,378 +42,6 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
 
-      - name: Build the YouTube stand-in app (the emulator has no YouTube)
-        run: |
-          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
-            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          mkdir -p stub/app/src/main/java/com/google/android/youtube/tv
-          cp debug.keystore stub/app/debug.keystore
-          cat > stub/settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "ytstandin"
-          include ':app'
-          EOF
-          cat > stub/build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.5.2' apply false }
-          EOF
-          cat > stub/app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
-          android {
-              namespace 'com.google.android.youtube.tv'
-              compileSdk 34
-              defaultConfig { applicationId 'com.google.android.youtube.tv'; minSdk 21; targetSdk 34; versionCode 1; versionName '1' }
-              signingConfigs {
-                  d { storeFile file('debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }
-              }
-              buildTypes { release { minifyEnabled false; signingConfig signingConfigs.d } }
-          }
-          EOF
-          cat > stub/app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="YouTube">
-                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                      <intent-filter>
-                          <action android:name="android.intent.action.VIEW"/>
-                          <category android:name="android.intent.category.DEFAULT"/>
-                          <category android:name="android.intent.category.BROWSABLE"/>
-                          <data android:scheme="https" android:host="www.youtube.com" android:path="/watch"/>
-                          <data android:scheme="https" android:host="youtube.com" android:path="/watch"/>
-                          <data android:scheme="https" android:host="m.youtube.com" android:path="/watch"/>
-                          <data android:scheme="https" android:host="www.youtube.com" android:pathPrefix="/shorts/"/>
-                          <data android:scheme="https" android:host="youtu.be"/>
-                          <data android:scheme="vnd.youtube"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-          cat > stub/app/src/main/java/com/google/android/youtube/tv/MainActivity.java <<'EOF'
-          package com.google.android.youtube.tv;
-
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.graphics.Color;
-          import android.os.Bundle;
-          import android.util.Log;
-          import android.view.Gravity;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-
-          /** Stand-in for YouTube for Android TV, only for the emulator: it shows the link the app was handed. */
-          public class MainActivity extends Activity {
-              private LinearLayout box;
-
-              @Override protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  box = new LinearLayout(this);
-                  box.setOrientation(LinearLayout.VERTICAL);
-                  box.setBackgroundColor(Color.BLACK);
-                  box.setGravity(Gravity.CENTER);
-                  box.setPadding(80, 80, 80, 80);
-                  setContentView(box);
-                  show(getIntent());
-              }
-
-              @Override protected void onNewIntent(Intent in) {
-                  super.onNewIntent(in);
-                  setIntent(in);
-                  show(in);
-              }
-
-              private void show(Intent in) {
-                  String data = (in == null || in.getData() == null) ? "no link - opened from its own icon" : in.getData().toString();
-                  Log.i("STUB-YT", "action=" + (in == null ? "-" : in.getAction()) + " data=" + data);
-                  box.removeAllViews();
-                  box.addView(line("YouTube", 64, Color.WHITE));
-                  box.addView(line("YouTube for Android TV - emulator stand-in", 26, Color.GRAY));
-                  box.addView(line(data, 40, Color.RED));
-              }
-
-              private TextView line(String s, int sp, int color) {
-                  TextView v = new TextView(this);
-                  v.setText(s);
-                  v.setTextSize(sp);
-                  v.setTextColor(color);
-                  v.setPadding(0, 26, 0, 26);
-                  return v;
-              }
-          }
-          EOF
-          cd stub && gradle :app:assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../yt-standin.apk && ls -l ../yt-standin.apk
-
-      - name: Write the probe helper
-        run: |
-          mkdir -p shots
-          cat > probe.py <<'PY'
-          import subprocess, re, time
-
-          P = "com.shashti.tv"
-          S = "com.google.android.youtube.tv"
-
-          def sh(*a):
-              return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
-
-          def dump():
-              sh("uiautomator", "dump", "/sdcard/u.xml")
-              return sh("cat", "/sdcard/u.xml")
-
-          def allnodes(x):
-              out = []
-              for m in re.finditer(r'<node[^>]*>', x):
-                  tag = m.group(0)
-                  t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
-                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
-                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
-                  if not b:
-                      continue
-                  out.append((t, c, tuple(map(int, b.groups()))))
-              return out
-
-          def norm(b):
-              x1, y1, x2, y2 = b
-              return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
-
-          def edits(x):
-              return [norm(b) for (t, c, b) in allnodes(x) if "EditText" in c]
-
-          def btn(x, label):
-              for (t, c, b) in allnodes(x):
-                  if t == label and "Button" in c:
-                      bb = norm(b)
-                      if bb[2] - bb[0] > 10 and bb[3] - bb[1] > 10:
-                          return bb
-              return None
-
-          def labelbox(x, label):
-              for (t, c, b) in allnodes(x):
-                  if t == label:
-                      return norm(b)
-              return None
-
-          def find(x, s, top=False):
-              hits = [norm(b) for (t, c, b) in allnodes(x) if s in (t or "")]
-              if not hits:
-                  return None
-              return sorted(hits, key=lambda b: b[1])[0] if top else hits[0]
-
-          def tap(b):
-              x1, y1, x2, y2 = norm(b)
-              sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-
-          def shot(n):
-              with open("shots/" + n, "wb") as f:
-                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
-              print("SHOT " + n)
-
-          def texts(x):
-              return " | ".join(sorted({(t or "") for (t, c, b) in allnodes(x) if t}))[:1500]
-
-          def fg():
-              o = subprocess.run(["adb", "shell", "dumpsys", "window", "displays"], capture_output=True, text=True).stdout
-              for l in o.splitlines():
-                  if "mCurrentFocus" in l:
-                      return l.strip()
-              return "?"
-
-          def diag():
-              print("DIAG " + sh("cat", "/data/data/com.shashti.tv/shared_prefs/diag.xml").replace("\n", " "))
-
-          def pkgs():
-              print("PKGS " + " ".join(sorted([l.strip() for l in sh("pm", "list", "packages").splitlines() if "youtube" in l.lower()])))
-
-          def kb_up():
-              o = subprocess.run(["adb", "shell", "dumpsys", "input_method"], capture_output=True, text=True).stdout
-              return "mInputShown=true" in o
-
-          def hide_kb():
-              if kb_up():
-                  sh("input", "keyevent", "4")
-                  time.sleep(2)
-              print("KB " + str(kb_up()))
-
-          def field_under(label, tag, maxy=470):
-              for i in range(5):
-                  x = dump()
-                  lb = labelbox(x, label)
-                  print("LABEL " + tag + " " + str(lb))
-                  if lb is not None and 0 <= lb[1] < maxy:
-                      best = None
-                      for b in edits(x):
-                          if b[1] >= lb[3] - 8:
-                              d = b[1] - lb[3]
-                              if best is None or d < best[0]:
-                                  best = (d, b)
-                      if best is not None and best[1][3] < maxy + 150:
-                          return best[1]
-                  if lb is not None and lb[1] < 0:
-                      sh("input", "swipe", "960", "380", "960", "800", "300")
-                  else:
-                      sh("input", "swipe", "960", "800", "960", "380", "300")
-                  time.sleep(1)
-              return None
-
-          def home_top():
-              for _ in range(3):
-                  sh("input", "swipe", "960", "400", "960", "900", "250")
-                  time.sleep(1)
-
-          def close_modal():
-              x = dump()
-              if "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0642\u0639" in texts(x):
-                  cb = btn(x, "\u0625\u0644\u063a\u0627\u0621")
-                  print("CLOSEMODAL " + str(cb))
-                  if cb:
-                      tap(cb)
-                      time.sleep(3)
-
-          def modal_open():
-              return "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0642\u0639" in texts(dump())
-
-          def tap_save(tag):
-              hide_kb()
-              for attempt in range(3):
-                  for i in range(6):
-                      x = dump()
-                      sb = btn(x, "\u062d\u0641\u0638")
-                      print("SAVETRY " + tag + " " + str(attempt) + "." + str(i) + " " + str(sb))
-                      if sb:
-                          if sb[3] > 1010:
-                              print("SAVE-EDGE " + tag + " " + str(sb))
-                              sh("input", "swipe", "960", "800", "960", "500", "300")
-                              time.sleep(2)
-                              x2 = dump()
-                              sb2 = btn(x2, "\u062d\u0641\u0638")
-                              print("SAVE-RETRY " + tag + " " + str(sb2))
-                              if sb2:
-                                  sb = sb2
-                          tap(sb)
-                          time.sleep(5)
-                          break
-                      sh("input", "swipe", "960", "800", "960", "300", "300")
-                      time.sleep(2)
-                  if not modal_open():
-                      print("MODAL-CLOSED " + tag)
-                      return True
-                  print("MODAL-STILL-OPEN " + tag)
-              return False
-
-          def add_site(name, url, tag):
-              home_top()
-              x = dump()
-              b = btn(x, "\uff0b \u0645\u0648\u0642\u0639") or find(x, "\uff0b", top=True)
-              print("ADDBTN " + tag + " " + str(b))
-              if not b:
-                  return False
-              tap(b)
-              time.sleep(3)
-              shot("02-modal-" + tag + ".png")
-              nb = field_under("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0644\u064a \u064a\u0638\u0647\u0631 \u0639\u0644\u0649 \u0627\u0644\u0623\u064a\u0642\u0648\u0646\u0629", "name-" + tag)
-              print("NAMEBOX " + tag + " " + str(nb))
-              if not nb:
-                  print("NO-NAMEBOX " + tag)
-                  return False
-              tap(nb)
-              time.sleep(1)
-              sh("input", "text", name)
-              time.sleep(1)
-              ub = field_under("\u0627\u0644\u0631\u0627\u0628\u0637 (URL)", "url-" + tag)
-              print("URLBOX " + tag + " " + str(ub))
-              if not ub:
-                  print("NO-URLBOX " + tag)
-                  return False
-              tap(ub)
-              time.sleep(1)
-              sh("input", "text", url)
-              time.sleep(1)
-              x = dump()
-              shot("03-filled-" + tag + ".png")
-              got = [t for (t, c, b) in allnodes(x) if "youtu" in (t or "").lower()]
-              print("FIELDS " + tag + " " + str(got))
-              if not any(("youtube.com" in g) or ("youtu.be" in g) for g in got):
-                  print("URL-NOT-PLACED " + tag)
-                  return False
-              if not tap_save(tag):
-                  print("SAVE-FAILED " + tag)
-                  close_modal()
-                  return False
-              x = dump()
-              print("TEXTS[saved-" + tag + "]: " + texts(x)[:700])
-              shot("04-home-" + tag + ".png")
-              cb = btn(x, "\u0627\u0644\u0643\u0644") or find(x, "\u0627\u0644\u0643\u0644")
-              if cb:
-                  tap(cb)
-                  time.sleep(2)
-                  x = dump()
-                  shot("04b-all-" + tag + ".png")
-              here = [t for (t, c, b) in allnodes(x) if t == name and "EditText" not in c]
-              print("TILE-PRESENT " + tag + " " + str(bool(here)))
-              return bool(here)
-
-          def open_tile(name, tag, wait=8):
-              close_modal()
-              home_top()
-              x = dump()
-              b = None
-              for (t, c, bb) in allnodes(x):
-                  if t == name and "EditText" not in c:
-                      b = norm(bb)
-                      break
-              print("TILE " + tag + " " + str(b))
-              if not b:
-                  return False
-              tap(b)
-              time.sleep(wait)
-              print("FG[" + tag + "] " + fg())
-              shot("05-" + tag + ".png")
-              diag()
-              return True
-
-          for ime in [l.strip() for l in sh("ime", "list", "-s").splitlines() if l.strip()]:
-              print("IME-OFF " + ime + " " + sh("ime", "disable", ime).strip())
-          pkgs()
-          print("LOCALE " + sh("getprop", "persist.sys.locale").strip() + " / " + sh("settings", "get", "system", "system_locales").strip())
-          sh("am", "force-stop", P)
-          sh("am", "start", "-n", P + "/.MainActivity")
-          for _ in range(12):
-              time.sleep(5)
-              if texts(dump()).strip():
-                  break
-          shot("01-home.png")
-
-          ok = add_site("YouTube", "https://www.youtube.com/tv", "tv")
-          print("ADDED " + str(ok))
-          if ok:
-              x = dump()
-              print("TEXTS[home-tv]: " + texts(x)[:500])
-              if open_tile("YouTube", "tv-ui", wait=30):
-                  print("FG[tv1] " + fg())
-                  shot("06-tv-ui.png")
-                  x = dump()
-                  print("TEXTS[tv]: " + texts(x)[:1200])
-                  diag()
-                  sh("input", "tap", "1820", "540")
-                  time.sleep(6)
-                  shot("07-tv-right.png")
-                  print("FG[tv2] " + fg())
-                  print("TEXTS[tv2]: " + texts(dump())[:800])
-              sh("am", "force-stop", P)
-              time.sleep(2)
-              sh("am", "start", "-n", P + "/.MainActivity")
-              time.sleep(14)
-              shot("08-after-restart.png")
-              print("FG[restart] " + fg())
-              print("TEXTS[restart]: " + texts(dump())[:600])
-              diag()
-          print("DONE")
-          PY
-          python3 -c "import ast;ast.parse(open('probe.py').read())" && echo py-ok
-
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -428,42 +56,31 @@ jobs:
           arch: x86_64
           emulator-boot-timeout: 900
           script: |
-            adb shell pm list packages | grep -i youtube || true
+            mkdir -p shots
             adb shell pm uninstall --user 0 com.google.android.youtube || true
             adb install -r sajo.apk
-            adb shell pm list packages | grep -i youtube || true
-            adb root
-            sleep 3
-            adb shell setprop debug.shashti.tv 1
+            adb shell setprop persist.sys.locale ar-EG
             adb shell wm size 1920x1080
             adb shell wm density 240
-            adb shell "setprop persist.sys.locale ar-EG"
-            adb shell "setprop persist.sys.language ar; setprop persist.sys.country EG"
-            adb shell stop
-            sleep 4
-            adb shell start
-            for i in $(seq 1 40); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 5; done
+            adb reboot
+            sleep 15
+            for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 5; done
             adb shell getprop persist.sys.locale
             adb shell setprop debug.shashti.tv 1
             adb shell wm size 1920x1080
             adb shell wm density 240
             adb logcat -c
-            python3 probe.py > probe.txt 2>&1 || true
+            python3 probe_tv.py > probe.txt 2>&1 || true
             cat probe.txt
-            adb logcat -d -s STUB-YT > stub.txt || true
-            cat stub.txt
             adb logcat -d > log.txt
 
       - name: Save the results on the branch (no release, no preview)
         if: always()
         run: |
-          git config user.name "ci"; git config user.email "ci@example.invalid"
-          git fetch origin yt-app-test
-          git checkout -f -B res-tmp origin/yt-app-test
           rm -rf results-tv
           mkdir -p results-tv
           cp -r shots results-tv/ || true
-          cp probe.txt stub.txt log.txt results-tv/ || true
+          cp probe.txt log.txt results-tv/ || true
           git add -f results-tv
-          git commit -m "yt app test results" || true
-          git push origin HEAD:yt-app-test
+          git -c user.name=ci -c user.email=ci@local commit -m "tv web results" || true
+          git push
