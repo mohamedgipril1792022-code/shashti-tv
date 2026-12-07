@@ -7,8 +7,8 @@ ADDBTN yt (1288, 60, 1434, 138)
 SHOT 02-modal-yt.png
 LABEL name-yt (570, 459, 1350, 502)
 NAMEBOX yt (570, 505, 1350, 585)
-LABEL url-yt (570, 339, 1350, 383)
-URLBOX yt (570, 386, 1350, 465)
+LABEL url-yt (570, 327, 1350, 371)
+URLBOX yt (570, 374, 1350, 453)
 SHOT 03-filled-yt.png
 FIELDS yt ['YouTube', 'https://www.youtube.com/tv', 'YouTube']
 KB False
@@ -20,38 +20,16 @@ TEXTS[saved-yt]: &#10; | &#127918; ريموت | &#128190; نسخة احتياط�
 SHOT 04-home-yt.png
 SHOT 04b-all-yt.png
 TILE-PRESENT yt True
-ADDBTN vid (1293, 61, 1429, 135)
-SHOT 02-modal-vid.png
-LABEL name-vid (570, 459, 1350, 502)
-NAMEBOX vid (570, 505, 1350, 585)
-LABEL url-vid (570, 339, 1350, 383)
-URLBOX vid (570, 386, 1350, 465)
-SHOT 03-filled-vid.png
-FIELDS vid ['YouTube', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ']
-KB False
-SAVETRY vid 0.0 None
-SAVETRY vid 0.1 (966, 981, 1350, 1075)
-MODAL-STILL-OPEN vid
-SAVETRY vid 1.0 (966, 981, 1350, 1075)
-MODAL-STILL-OPEN vid
-SAVETRY vid 2.0 (966, 981, 1350, 1075)
-MODAL-STILL-OPEN vid
-SAVE-FAILED vid
-ADDED yt=True vid=False
+ADDED yt=True
 TILE app-home (973, 868, 1146, 894)
-FG[app-home] mCurrentFocus=Window{74f108b u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity}
+FG[app-home] mCurrentFocus=Window{ad65d0e u0 com.shashti.tv/com.shashti.tv.MainActivity}
 SHOT 05-app-home.png
-DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
-FG[back1] mCurrentFocus=Window{ab6b6b3 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:58:43 onCreate restored=false&#10;18:58:45 START https://appassets.androidplatform.net/assets/index.html&#10;18:58:50 DONE https://appassets.androidplatform.net/assets/index.html&#10;19:00:18 OVERRIDE https://www.youtube.com/tv g=true&#10;19:00:18 APP-FAIL com.google.android.youtube.tv https ActivityNotFoundException&#10;19:00:18 APP-NOT com.google.android.youtube.tv&#10;19:00:18 APP-FAIL com.google.android.youtube https ActivityNotFoundException&#10;19:00:18 APP-NOT com.google.android.youtube&#10;19:00:18 APP none installed for www.youtube.com, WebView fallback&#10;19:00:21 START https://appassets.androidplatform.net/assets/index.html&#10;19:00:24 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+FG[back1] mCurrentFocus=Window{81e99cf u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
 SHOT 06-back-to-sajo.png
-DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
-TILE app-video (1231, 918, 1302, 970)
-FG[app-video] mCurrentFocus=Window{ab6b6b3 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-SHOT 05-app-video.png
-DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
-FG[back2] mCurrentFocus=Window{503a43b u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
-SHOT 07-back-to-sajo-2.png
-DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:58:43 onCreate restored=false&#10;18:58:45 START https://appassets.androidplatform.net/assets/index.html&#10;18:58:50 DONE https://appassets.androidplatform.net/assets/index.html&#10;19:00:18 OVERRIDE https://www.youtube.com/tv g=true&#10;19:00:18 APP-FAIL com.google.android.youtube.tv https ActivityNotFoundException&#10;19:00:18 APP-NOT com.google.android.youtube.tv&#10;19:00:18 APP-FAIL com.google.android.youtube https ActivityNotFoundException&#10;19:00:18 APP-NOT com.google.android.youtube&#10;19:00:18 APP none installed for www.youtube.com, WebView fallback&#10;19:00:21 START https://appassets.androidplatform.net/assets/index.html&#10;19:00:24 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+ADDBTN vid None
+ADDED vid=False
 PKGS package:com.google.android.apps.youtube.music
 TILE no-app-webview None
 STUB LOG: 
