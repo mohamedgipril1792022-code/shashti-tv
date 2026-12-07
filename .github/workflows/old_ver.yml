@@ -128,6 +128,8 @@ jobs:
                       return l.strip()
               return "?"
 
+          for ime in sh("ime", "list", "-s").split():
+              sh("ime", "disable", ime.strip())
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
           for _ in range(14):
@@ -141,14 +143,15 @@ jobs:
           if b:
               tap(b); time.sleep(3)
               x = dump(); print("TEXTS[modal]: " + texts(x)); shot("02-modal.png")
-              es = edits(x)
-              print("EDITS " + str(es))
+              es = edits(x); print("EDITS " + str(es))
               if len(es) >= 3:
                   tap(es[1]); time.sleep(1); sh("input", "text", "YouTube"); time.sleep(1)
-                  tap(es[2]); time.sleep(1); sh("input", "text", "https://www.youtube.com/"); time.sleep(1)
+                  x = dump(); es = edits(x); print("EDITS2 " + str(es))
+                  if len(es) >= 3:
+                      tap(es[2]); time.sleep(1); sh("input", "text", "https://www.youtube.com/"); time.sleep(1)
               x = dump(); print("TEXTS[filled]: " + texts(x)); shot("03-filled.png")
               if button("\u062d\u0641\u0638"):
-                  time.sleep(4)
+                  time.sleep(5)
                   x = dump(); print("TEXTS[after-save]: " + texts(x)); shot("04-home-with-tile.png")
 
           x = dump()
