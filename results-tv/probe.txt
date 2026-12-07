@@ -1,3 +1,42 @@
-ADDBTN tv None
-ADDED False
+BOOT 1
+UPTIME 90.79 19.47
+FG[start] mCurrentFocus=Window{d79b58c u0 com.shashti.tv/com.shashti.tv.MainActivity}
+HOME-READY 7
+SHOT 01-home.png
+ADDBTN tv (1288, 60, 1434, 138)
+SHOT 02-modal-tv.png
+LABEL name-tv (570, 459, 1350, 502)
+NAMEBOX tv (570, 505, 1350, 585)
+LABEL url-tv (570, 327, 1350, 371)
+URLBOX tv (570, 374, 1350, 453)
+SHOT 03-filled-tv.png
+FIELDS tv ['YouTube', 'https://www.youtube.com/tv', 'YouTube']
+KB False
+SAVETRY tv 0.0 None
+SAVETRY tv 0.1 None
+SAVETRY tv 0.2 (966, 834, 1350, 912)
+MODAL-CLOSED tv
+TEXTS[saved-tv]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | YouTube | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | انتهت | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ⁦6 - 1⁩ | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تك
+SHOT 04-home-tv.png
+SHOT 04b-all-tv.png
+TILE-PRESENT tv True
+ADDED-TRY 0 True
+ADDED True
+TEXTS[home-tv]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | YouTube | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | انتهت | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Saba
+TILE tv-ui (973, 868, 1146, 894)
+STILL-HOME tv-ui -> tap the label
+FG[tv-ui] mCurrentFocus=Window{d79b58c u0 com.shashti.tv/com.shashti.tv.MainActivity}
+SHOT 05-tv-ui.png
+DIAG 
+FG[tv1] mCurrentFocus=Window{d79b58c u0 com.shashti.tv/com.shashti.tv.MainActivity}
+SHOT 06-tv-ui.png
+TEXTS[tv]: , | Enter the code | Get started | Scan QR code or go to | Sign in with your phone | Y,M,D. K,Q,X. R,Z,Q,Z. ! Press the OK button to repeat the code | YouTube on TV | yt.be/activate |  | Sign in with your phone
+DIAG 
+SHOT 07-tv-right.png
+FG[tv2] mCurrentFocus=Window{d79b58c u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[tv2]: , | Enter the code | Get started | Scan QR code or go to | Sign in with your phone | Y,M,D. K,Q,X. R,Z,Q,Z. ! Press the OK button to repeat the code | YouTube on TV | yt.be/activate |  | Sign in with your phone
+SHOT 08-after-restart.png
+FG[restart] mCurrentFocus=Window{4c58d02 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[restart]: 
+DIAG 
 DONE
