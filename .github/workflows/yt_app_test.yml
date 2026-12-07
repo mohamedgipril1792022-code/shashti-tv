@@ -1,4 +1,4 @@
-name: yt app test
+name: tv web look
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: yt-app-test
+  group: tvweb
   cancel-in-progress: true
 
 jobs:
@@ -28,8 +28,8 @@ jobs:
 
       - name: Apply the change under test
         run: |
-          patch -p1 < yt.patch
-          grep -n "APP-HOME\|فتحت النسخة الويب" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          patch -p1 < ytweb.patch
+          grep -n "Sajo TV player (default)" android/app/src/main/java/com/shashti/tv/MainActivity.java
 
       - name: Version above the published one (so no update prompt)
         run: |
@@ -376,8 +376,8 @@ jobs:
 
           for ime in [l.strip() for l in sh("ime", "list", "-s").splitlines() if l.strip()]:
               print("IME-OFF " + ime + " " + sh("ime", "disable", ime).strip())
-          print("IME-LEFT " + repr(sh("ime", "list", "-s").strip()))
           pkgs()
+          print("LOCALE " + sh("getprop", "persist.sys.locale").strip() + " / " + sh("settings", "get", "system", "system_locales").strip())
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
           for _ in range(12):
@@ -386,29 +386,30 @@ jobs:
                   break
           shot("01-home.png")
 
-          ok1 = add_site("YouTube", "https://www.youtube.com/tv", "yt")
-          print("ADDED yt=" + str(ok1))
-          if ok1 and open_tile("YouTube", "app-home"):
-              sh("input", "keyevent", "4")
-              time.sleep(4)
-              print("FG[back1] " + fg())
-              shot("06-back-to-sajo.png")
+          ok = add_site("YouTube", "https://www.youtube.com/tv", "tv")
+          print("ADDED " + str(ok))
+          if ok:
+              x = dump()
+              print("TEXTS[home-tv]: " + texts(x)[:500])
+              if open_tile("YouTube", "tv-ui", wait=30):
+                  print("FG[tv1] " + fg())
+                  shot("06-tv-ui.png")
+                  x = dump()
+                  print("TEXTS[tv]: " + texts(x)[:1200])
+                  diag()
+                  sh("input", "tap", "1820", "540")
+                  time.sleep(6)
+                  shot("07-tv-right.png")
+                  print("FG[tv2] " + fg())
+                  print("TEXTS[tv2]: " + texts(dump())[:800])
+              sh("am", "force-stop", P)
+              time.sleep(2)
+              sh("am", "start", "-n", P + "/.MainActivity")
+              time.sleep(14)
+              shot("08-after-restart.png")
+              print("FG[restart] " + fg())
+              print("TEXTS[restart]: " + texts(dump())[:600])
               diag()
-          ok2 = add_site("Video", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "vid")
-          print("ADDED vid=" + str(ok2))
-          if ok2 and open_tile("Video", "app-video"):
-              sh("input", "keyevent", "4")
-              time.sleep(4)
-              print("FG[back2] " + fg())
-              shot("07-back-to-sajo-2.png")
-              diag()
-          sh("pm", "uninstall", S)
-          time.sleep(2)
-          pkgs()
-          if open_tile("YouTube", "no-app-webview", wait=18):
-              print("FG[no-app] " + fg())
-              diag()
-          print("STUB LOG: " + " || ".join([l.strip() for l in sh("logcat", "-d", "-s", "STUB-YT").splitlines() if "STUB-YT" in l]))
           print("DONE")
           PY
           python3 -c "import ast;ast.parse(open('probe.py').read())" && echo py-ok
@@ -429,14 +430,20 @@ jobs:
           script: |
             adb shell pm list packages | grep -i youtube || true
             adb shell pm uninstall --user 0 com.google.android.youtube || true
-            adb shell pm list packages | grep -i youtube || true
-            adb shell pm uninstall --user 0 com.google.android.youtube || true
-            adb install -r yt-standin.apk
             adb install -r sajo.apk
-            adb shell pm list packages | grep -i youtube || true
             adb shell pm list packages | grep -i youtube || true
             adb root
             sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb shell "setprop persist.sys.locale ar-EG"
+            adb shell "setprop persist.sys.language ar; setprop persist.sys.country EG"
+            adb shell stop
+            sleep 4
+            adb shell start
+            for i in $(seq 1 40); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 5; done
+            adb shell getprop persist.sys.locale
             adb shell setprop debug.shashti.tv 1
             adb shell wm size 1920x1080
             adb shell wm density 240
@@ -453,10 +460,10 @@ jobs:
           git config user.name "ci"; git config user.email "ci@example.invalid"
           git fetch origin yt-app-test
           git checkout -f -B res-tmp origin/yt-app-test
-          rm -rf results-yt
-          mkdir -p results-yt
-          cp -r shots results-yt/ || true
-          cp probe.txt stub.txt log.txt results-yt/ || true
-          git add -f results-yt
+          rm -rf results-tv
+          mkdir -p results-tv
+          cp -r shots results-tv/ || true
+          cp probe.txt stub.txt log.txt results-tv/ || true
+          git add -f results-tv
           git commit -m "yt app test results" || true
           git push origin HEAD:yt-app-test
