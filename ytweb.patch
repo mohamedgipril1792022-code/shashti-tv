@@ -1,0 +1,13 @@
+diff --git a/android/app/src/main/java/com/shashti/tv/MainActivity.java b/android/app/src/main/java/com/shashti/tv/MainActivity.java
+index ff60ad8..f2df875 100644
+--- a/android/app/src/main/java/com/shashti/tv/MainActivity.java
++++ b/android/app/src/main/java/com/shashti/tv/MainActivity.java
+@@ -1618,7 +1618,7 @@ public class MainActivity extends Activity {
+ 
+     private int ytMode() {
+         android.content.SharedPreferences sp = getSharedPreferences("adblock", MODE_PRIVATE);
+-        return sp.getInt("ytmode", sp.getBoolean("ytapp", true) ? 0 : 1);   // 0 = YouTube app, 1 = Sajo player, 2 = SmartTube
++        return sp.getInt("ytmode", 1);   // 0 = YouTube app, 1 = Sajo TV player (default), 2 = SmartTube
+     }
+ 
+     private boolean tryYoutubeApp(String url) {
