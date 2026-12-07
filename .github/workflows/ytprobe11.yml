@@ -1,0 +1,172 @@
+name: sajo yt tv route probe 11
+
+on:
+  push:
+    branches: [test]
+    paths: [".github/workflows/ytprobe11.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytprobe11
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
+      - name: Probe helper
+        run: |
+          cat > ui.py <<'PY'
+          import subprocess, re, time
+          def sh(*a):
+              return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
+          def dump():
+              sh("uiautomator", "dump", "/sdcard/u.xml")
+              return sh("cat", "/sdcard/u.xml")
+          def nodes(x):
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
+                  d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b: continue
+                  out.append((t, d, c, tuple(map(int, b.groups()))))
+              return out
+          def tap(b):
+              x1, y1, x2, y2 = b
+              sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+          def shot(n):
+              with open(n, "wb") as f:
+                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
+              print("SHOT " + n)
+          def imeoff():
+              sh("input", "keyevent", "111"); time.sleep(1)
+          def show(x, label):
+              vals = sorted({(t or d) for (t, d, c, b) in nodes(x) if (t or d)})
+              print("TEXTS[" + label + "]: " + " | ".join(vals)[:2500])
+          def edits(x):
+              return sorted([b for (t, d, c, b) in nodes(x) if "EditText" in c], key=lambda b: b[1])
+          def yt():
+              return sh("logcat", "-d") 
+          for _ in range(4):
+              x = dump(); hit = False
+              for (t, d, c, b) in nodes(x):
+                  if (t or "") in ("بعدين", "لاحقاً", "إلغاء"):
+                      tap(b); print("DISMISS", t); hit = True; time.sleep(2); break
+              if not hit: break
+          x = dump(); show(x, "home")
+          have = None
+          for (t, d, c, b) in nodes(x):
+              v = ((t or "") + " " + (d or "")).lower()
+              if "youtube" in v or "يوتيوب" in v:
+                  have = b; print("EXISTING-TILE", repr(t), repr(d)); break
+          if have:
+              tap(have); print("TAP-EXISTING")
+          else:
+              for (t, d, c, b) in nodes(x):
+                  if "موقع" in (t or "") or "موقع" in (d or ""):
+                      tap(b); print("TAP-ADD"); break
+              time.sleep(3)
+              x = dump(); shot("e1-form.png")
+              es = [b for b in edits(x) if b[1] > 350]
+              print("FORM-EDITS", len(es))
+              for i, b in enumerate(es):
+                  print("E", i, b)
+              if len(es) >= 1:
+                  tap(es[0]); time.sleep(1); sh("input", "text", "yt")
+              x = dump(); print("--- after name")
+              for (t, d, c, b) in nodes(x):
+                  if "EditText" in c: print("F", repr(t), b)
+              es = [b for b in edits(dump()) if b[1] > 350]
+              if len(es) >= 2:
+                  tap(es[1]); time.sleep(1); sh("input", "text", "https://m.youtube.com")
+              x = dump(); shot("e2-filled.png"); print("--- after url")
+              for (t, d, c, b) in nodes(x):
+                  if "EditText" in c: print("G", repr(t), b)
+              sh("input", "swipe", "960", "900", "960", "400", "300")
+              time.sleep(2)
+              x = dump(); shot("e3-scrolled.png")
+              print("BTNS: " + " | ".join(sorted({(t or d) for (t, d, c, b) in nodes(x) if (t or d)}))[:600])
+              for (t, d, c, b) in nodes(x):
+                  if (t or "") in ("حفظ", "تم", "موافق"):
+                      tap(b); print("TAP-SAVE", t); break
+              time.sleep(6)
+              x = dump(); shot("e3-saved.png"); show(x, "saved")
+              for (t, d, c, b) in nodes(x):
+                  if (t or "").strip() == "yt":
+                      tap(b); print("TAP-TILE"); break
+          print("--- waiting for page")
+          time.sleep(28)
+          x = dump(); shot("e4-page.png"); show(x, "page")
+          lg = yt()
+          print("YTROUTE-A: " + " | ".join([l for l in lg.splitlines() if "ytRoute" in l][-5:]))
+          for (cx, cy) in [(560, 480), (900, 620), (400, 700)]:
+              sh("input", "tap", str(cx), str(cy))
+              print("TAP-AT", cx, cy)
+              time.sleep(14)
+              shot("e5-tap-%d-%d.png" % (cx, cy))
+              lg = yt()
+              hits = [l for l in lg.splitlines() if "ytRoute" in l]
+              print("YTROUTE: " + " | ".join(hits[-4:]))
+              if hits: break
+          x = dump(); show(x, "final")
+          print("DONE")
+          PY
+          python3 -c "import ast;ast.parse(open('ui.py').read())" && echo py-ok
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r sajo.apk
+            adb root || true
+            sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb shell settings put secure show_ime_with_hard_keyboard 0 || true
+            adb logcat -c
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            python3 ui.py > probe-ui.txt 2>&1 || true
+            cat probe-ui.txt
+            adb logcat -d > log-probe.txt
+            ls -l *.png
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: probe11
+          name: sajo yt tv route probe 11
+          make_latest: false
+          prerelease: true
+          files: |
+            probe-ui.txt
+            log-probe.txt
+            e1-form.png
+            e2-filled.png
+            e3-scrolled.png
+            e4-page.png
