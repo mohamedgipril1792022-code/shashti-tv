@@ -57,10 +57,24 @@ jobs:
                   tag = m.group(0)
                   t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
                   d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
                   b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
                   if not b:
                       continue
                   out.append((t, d, tuple(map(int, b.groups()))))
+              return out
+
+          def edits(x):
+              """the text fields on screen, in page order"""
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  if 'EditText' not in tag:
+                      continue
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b:
+                      continue
+                  out.append(tuple(map(int, b.groups())))
               return out
 
           def find(x, s, top=False):
@@ -116,7 +130,10 @@ jobs:
 
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
-          time.sleep(10)
+          for _ in range(14):
+              time.sleep(5)
+              if texts(dump()).strip():
+                  break
           x = dump(); print("TEXTS[home]: " + texts(x)); shot("01-home.png")
 
           b = find(x, "\uff0b", top=True)
@@ -124,10 +141,11 @@ jobs:
           if b:
               tap(b); time.sleep(3)
               x = dump(); print("TEXTS[modal]: " + texts(x)); shot("02-modal.png")
-              if field("\u0627\u0644\u0627\u0633\u0645"):
-                  sh("input", "text", "YouTube"); time.sleep(1)
-              if field("\u0627\u0644\u0631\u0627\u0628\u0637"):
-                  sh("input", "text", "https://www.youtube.com/"); time.sleep(1)
+              es = edits(x)
+              print("EDITS " + str(es))
+              if len(es) >= 3:
+                  tap(es[1]); time.sleep(1); sh("input", "text", "YouTube"); time.sleep(1)
+                  tap(es[2]); time.sleep(1); sh("input", "text", "https://www.youtube.com/"); time.sleep(1)
               x = dump(); print("TEXTS[filled]: " + texts(x)); shot("03-filled.png")
               if button("\u062d\u0641\u0638"):
                   time.sleep(4)
