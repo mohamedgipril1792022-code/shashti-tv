@@ -1,0 +1,72 @@
+name: sajo youtube tv deep link probe
+
+on:
+  push:
+    branches: [test]
+    paths: [".github/workflows/ytprobe4.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytprobe4
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the shipped APK
+        run: |
+          curl -sL "https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk?x=$(date +%s)" -o tv.apk
+          ls -l tv.apk
+          sha256sum tv.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r tv.apk
+            adb root
+            sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            open() {
+              adb shell am force-stop com.shashti.tv
+              sleep 2
+              adb shell am start -n com.shashti.tv/.MainActivity -d "$1" >/dev/null 2>&1 || true
+              sleep 22
+            }
+            open "https://www.youtube.com/tv#/"
+            adb exec-out screencap -p > p1-tv-home.png
+            open "https://www.youtube.com/tv#/results?search_query=Quran"
+            adb exec-out screencap -p > p2-tv-results.png
+            open "https://www.youtube.com/tv#/search"
+            adb exec-out screencap -p > p3-tv-search.png
+            open "https://m.youtube.com/results?search_query=Quran"
+            adb exec-out screencap -p > p4-mobile-results.png
+            adb logcat -d > log-probe.txt
+            grep -i "sajo" log-probe.txt | tail -60 || true
+            ls -l *.png
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: probe4
+          name: sajo youtube deep link probe
+          make_latest: false
+          prerelease: true
+          files: |
+            p1-tv-home.png
+            p2-tv-results.png
+            p3-tv-search.png
+            p4-mobile-results.png
+            log-probe.txt
