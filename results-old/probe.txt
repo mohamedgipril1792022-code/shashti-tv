@@ -7,22 +7,12 @@ ADDBTN yt (385, 27, 534, 103)
 SHOT 02-modal-yt.png
 LABEL name-yt (570, 138, 1350, 187)
 NAMEBOX yt (570, 192, 1350, 270)
-LABEL url-yt (570, 286, 1350, 336)
-URLBOX yt (570, 339, 1350, 418)
-TEXTS[filled-yt]: &#10; | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128270; مش عارف الرابط؟ ابحث بالاسم في جوجل | &#128344; آخر ما شاهدت | No file chosen, Choose File | YouTube | https://www.youtube.com/tv | أول ما تفتح موقع من هنا هيظهر في القسم ده. | إضافة موقع | إلغاء | اختار أي صورة من الفون (بوستر أو لوجو) — هتتقص مربع تلقائي. | افتح الموقع من النتايج، انسخ الرابط من شريط العنوان، وارجع الصقه في خانة الرابط. | الاسم اللي يظهر على الأيقونة | الرابط (URL) | الصورة (الأيقونة) | بدون صورة | حفظ | شاشتي TV | لسه مفيش مواقع — دوس «＋ موقع» وحط رابط الموقع واختار صورة ليه. | نسخة ٥ · ٢٢-١١-٢٠٢٦ | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ✎ تعديل | ⭐ مواقعي | ＋ موقع
-SHOT 03-filled-yt.png
-FIELDS yt ['YouTube', 'https://www.youtube.com/tv', 'YouTube']
-SAVEBTN yt (966, 853, 1350, 572)
-TEXTS[saved-yt]: &#10; | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128270; مش عارف الرابط؟ ابحث بالاسم في جوجل | &#128344; آخر ما شاهدت | No file chosen, Choose File | YouTube | https://www.youtube.com/tvu | أول ما تفتح موقع من هنا هيظهر في القسم ده. | إضافة موقع | إلغاء | اختار أي صورة من الفون (بوستر أو لوجو) — هتتقص مربع تلقائي. | افتح الموقع من النتايج، انسخ الرابط من شريط العنوان، وارجع الصقه في خانة الرابط. | الاسم اللي يظهر على الأيقونة | الرابط (URL) | الصورة (الأيقونة) | بدون صورة | حفظ | شاشتي TV | لسه مفيش مواقع — دوس «＋ موقع» وحط رابط الموقع واختار صورة ليه. | نسخة ٥ · ٢٢-١١-٢٠٢٦ | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ✎ تعديل | ⭐ مواقعي | ＋ موقع
-SHOT 04-home-yt.png
-TILE-PRESENT yt True
-ADDED True
-TILE tile (570, 187, 1350, 267)
-FG[tile] mCurrentFocus=Window{9fec12a u0 com.shashti.tv/com.shashti.tv.MainActivity}
-SHOT 05-tile.png
-DIAG 
-FG[tile] mCurrentFocus=Window{9fec12a u0 com.shashti.tv/com.shashti.tv.MainActivity}
-DIAG 
-FG[back] mCurrentFocus=Window{9fec12a u0 com.shashti.tv/com.shashti.tv.MainActivity}
-SHOT 06-back.png
+LABEL url-yt None
+LABEL url-yt None
+LABEL url-yt None
+LABEL url-yt None
+LABEL url-yt None
+URLBOX yt None
+NO-URLBOX yt
+ADDED False
 DONE
