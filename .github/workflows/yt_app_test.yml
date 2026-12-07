@@ -29,7 +29,9 @@ jobs:
       - name: Apply the change under test
         run: |
           patch -p1 < ytweb.patch
+          patch -p1 < nav.patch
           grep -n "Sajo TV player (default)" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -n "ytJsKey" android/app/src/main/java/com/shashti/tv/MainActivity.java | head -3
 
       - name: Version above the published one (so no update prompt)
         run: |
