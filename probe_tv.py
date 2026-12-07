@@ -202,7 +202,7 @@ def add_site(name, url, tag):
     print("TILE-PRESENT " + tag + " " + str(bool(here)))
     return bool(here)
 
-def open_tile(name, tag, wait=8):
+def open_tile(name, tag, wait=10):
     close_modal()
     home_top()
     x = dump()
@@ -214,24 +214,23 @@ def open_tile(name, tag, wait=8):
     print("TILE " + tag + " " + str(b))
     if not b:
         return False
-    tap(b)
+    cx = (b[0] + b[2]) // 2
+    sh("input", "tap", str(cx), str(max(b[1] - 130, 60)))
+    time.sleep(4)
+    if "\u0645\u0648\u0627\u0642\u0639\u064a" in texts(dump()):
+        print("STILL-HOME " + tag + " -> tap the label")
+        tap(b)
+        time.sleep(3)
+    if "\u0645\u0648\u0627\u0642\u0639\u064a" in texts(dump()):
+        print("STILL-HOME2 " + tag + " -> enter key")
+        sh("input", "keyevent", "66")
+        time.sleep(4)
+    sh("input", "keyevent", "66")
     time.sleep(wait)
     print("FG[" + tag + "] " + fg())
     shot("05-" + tag + ".png")
     diag()
     return True
-
-for ime in [l.strip() for l in sh("ime", "list", "-s").splitlines() if l.strip()]:
-    print("IME-OFF " + ime + " " + sh("ime", "disable", ime).strip())
-pkgs()
-print("LOCALE " + sh("getprop", "persist.sys.locale").strip() + " / " + sh("settings", "get", "system", "system_locales").strip())
-sh("am", "force-stop", P)
-sh("am", "start", "-n", P + "/.MainActivity")
-for _ in range(12):
-    time.sleep(5)
-    if texts(dump()).strip():
-        break
-shot("01-home.png")
 
 ok = add_site("YouTube", "https://www.youtube.com/tv", "tv")
 print("ADDED " + str(ok))
@@ -252,7 +251,7 @@ if ok:
     sh("am", "force-stop", P)
     time.sleep(2)
     sh("am", "start", "-n", P + "/.MainActivity")
-    time.sleep(14)
+    time.sleep(25)
     shot("08-after-restart.png")
     print("FG[restart] " + fg())
     print("TEXTS[restart]: " + texts(dump())[:600])
