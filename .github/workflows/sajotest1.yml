@@ -1,0 +1,38 @@
+name: sajo test build
+
+on:
+  push:
+    branches: [test]
+    paths: [".github/workflows/sajotest1.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - run: |
+          cp android/app/build/outputs/apk/release/app-release.apk sajo-test.apk
+          ls -l sajo-test.apk
+          sha256sum sajo-test.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sajo-test-1
+          name: Sajo TEST build 1 (youtube to TV UI)
+          make_latest: false
+          prerelease: true
+          files: sajo-test.apk
