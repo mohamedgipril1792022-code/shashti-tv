@@ -21,6 +21,76 @@ jobs:
         run: |
           curl -sL https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk -o tv.apk
           ls -l tv.apk
+      - name: Write the probe helper
+        run: |
+          cat > ui.py <<'PY'
+          import subprocess, re, time
+          def sh(*a):
+              return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
+          def dump():
+              sh("uiautomator", "dump", "/sdcard/u.xml")
+              return sh("cat", "/sdcard/u.xml")
+          def nodes(x):
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
+                  d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b:
+                      continue
+                  out.append((t, d, c, tuple(map(int, b.groups()))))
+              return out
+          def show(x, label):
+              vals = sorted({(t or d) for (t, d, c, b) in nodes(x) if (t or d)})
+              print("TEXTS[" + label + "]: " + " | ".join(vals))
+              for (t, d, c, b) in nodes(x):
+                  if "EditText" in c:
+                      print("EDIT[" + label + "]: " + str(b))
+          def tap(b):
+              x1, y1, x2, y2 = b
+              sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+          def tapmatch(x, needle):
+              for (t, d, c, b) in nodes(x):
+                  if needle in (t or "") or needle in (d or ""):
+                      tap(b)
+                      print("TAP " + needle + " " + str(b))
+                      return True
+              return False
+          x = dump()
+          show(x, "home")
+          if not tapmatch(x, "موقع"):
+              print("NOHOME")
+          time.sleep(4)
+          x = dump()
+          show(x, "dialog")
+          hit = False
+          for (t, d, c, b) in nodes(x):
+              if "EditText" in c:
+                  tap(b)
+                  hit = True
+                  print("EDIT-TAP " + str(b))
+                  break
+          if not hit:
+              print("NOEDIT")
+          time.sleep(2)
+          sh("input", "text", "youtube.com/tv")
+          time.sleep(2)
+          x = dump()
+          show(x, "typed")
+          ok = False
+          for word in ["حفظ", "إضافة", "افتح", "تمام", "موافق", "OK", "Add", "Save"]:
+              if tapmatch(x, word):
+                  ok = True
+                  break
+          print("CONFIRM " + str(ok))
+          time.sleep(20)
+          x = dump()
+          show(x, "yt")
+          print("DONE")
+          PY
+          python3 -c "import ast;ast.parse(open('ui.py').read())" && echo py-ok
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -36,57 +106,11 @@ jobs:
             adb shell wm size 1920x1080
             adb shell wm density 240
             adb logcat -c
-            cat > ui.py <<'PY'
-            import subprocess, re, sys, time
-            def sh(*a):
-                return subprocess.run(["adb","shell"]+list(a), capture_output=True, text=True).stdout
-            def dump():
-                sh("uiautomator","dump","/sdcard/u.xml")
-                return sh("cat","/sdcard/u.xml")
-            def nodes(x):
-                out=[]
-                for m in re.finditer(r'<node[^>]*>', x):
-                    tag=m.group(0)
-                    t=(re.search(r'text="([^"]*)"',tag) or [None,""])[1]
-                    d=(re.search(r'content-desc="([^"]*)"',tag) or [None,""])[1]
-                    cls=(re.search(r'class="([^"]*)"',tag) or [None,""])[1]
-                    b=re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"',tag)
-                    if not b: continue
-                    out.append((t,d,cls,tuple(map(int,b.groups()))))
-                return out
-            def show(x,label):
-                print("TEXTS["+label+"]: " + " | ".join(sorted({(t or d) for (t,d,c,b) in nodes(x) if (t or d)})))
-                for (t,d,c,b) in nodes(x):
-                    if "EditText" in c: print("EDIT["+label+"]: " + str(b))
-            def tap(x1,y1,x2,y2):
-                sh("input","tap",str((x1+x2)//2),str((y1+y2)//2))
-            def tapmatch(x, needle):
-                for (t,d,c,b) in nodes(x):
-                    if needle in (t or "") or needle in (d or ""):
-                        tap(*b); print("TAP " + needle + " " + str(b)); return True
-                return False
-            x=dump(); show(x,"home")
-            if not tapmatch(x,"موقع"):
-                print("NOHOME")
-            time.sleep(4)
-            x=dump(); show(x,"dialog")
-            tapped=False
-            for (t,d,c,b) in nodes(x):
-                if "EditText" in c:
-                    tap(*b); tapped=True; print("EDIT-TAP " + str(b)); break
-            if not tapped: print("NOEDIT")
-            time.sleep(2)
-            sh("input","text","youtube.com/tv")
-            time.sleep(2)
-            x=dump(); show(x,"typed")
-            ok=False
-            for word in ["حفظ","إضافة","افتح","تمام","موافق","OK","Add","Save"]:
-                if tapmatch(x,word): ok=True; break
-            print("CONFIRM " + str(ok))
-            time.sleep(20)
-            x=dump(); show(x,"yt")
-            PY
-            python3 ui.py > probe.txt 2>&1
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 14
+            adb exec-out screencap -p > p0-home.png
+            python3 ui.py > probe.txt 2>&1 || true
+            cat probe.txt
             adb exec-out screencap -p > p1-after.png
             adb shell input keyevent 20
             sleep 2
@@ -95,7 +119,6 @@ jobs:
             sleep 2
             adb exec-out screencap -p > p3-right.png
             adb logcat -d > logcat.txt
-            cat probe.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: shots2
@@ -103,6 +126,7 @@ jobs:
           make_latest: false
           prerelease: true
           files: |
+            p0-home.png
             p1-after.png
             p2-down.png
             p3-right.png
