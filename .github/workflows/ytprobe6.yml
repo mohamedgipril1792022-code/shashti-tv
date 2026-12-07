@@ -1,0 +1,83 @@
+name: sajo yt remote search probe
+
+on:
+  push:
+    branches: [test]
+    paths: [".github/workflows/ytprobe6.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytprobe6
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r sajo.apk
+            adb root || true
+            sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > p0-home.png
+            PIN=$(adb shell cat /data/data/com.shashti.tv/shared_prefs/adblock.xml 2>/dev/null | grep -o 'rpin">[0-9]*' | grep -o '[0-9]*' | head -1)
+            echo "pin=$PIN"
+            adb forward tcp:18765 tcp:8765 || true
+            curl -s -m 15 "http://127.0.0.1:18765/?k=$PIN&s=Quran"; echo
+            sleep 20
+            adb exec-out screencap -p > p1-search.png
+            adb shell input keyevent 23
+            sleep 14
+            adb exec-out screencap -p > p2-after-ok.png
+            adb shell input keyevent 20
+            sleep 2
+            adb shell input keyevent 23
+            sleep 14
+            adb exec-out screencap -p > p3-second.png
+            adb logcat -d > log-probe.txt
+            grep -i "sajo" log-probe.txt | tail -40 || true
+            ls -l *.png
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: probe6
+          name: sajo remote search probe
+          make_latest: false
+          prerelease: true
+          files: |
+            p0-home.png
+            p1-search.png
+            p2-after-ok.png
+            p3-second.png
+            log-probe.txt
