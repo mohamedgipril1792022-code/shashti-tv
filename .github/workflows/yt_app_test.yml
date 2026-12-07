@@ -175,29 +175,35 @@ jobs:
                   out.append((t, c, tuple(map(int, b.groups()))))
               return out
 
+          def norm(b):
+              x1, y1, x2, y2 = b
+              return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
+
           def edits(x):
-              return [b for (t, c, b) in allnodes(x) if "EditText" in c]
+              return [norm(b) for (t, c, b) in allnodes(x) if "EditText" in c]
 
           def btn(x, label):
               for (t, c, b) in allnodes(x):
                   if t == label and "Button" in c:
-                      return b
+                      bb = norm(b)
+                      if bb[2] - bb[0] > 10 and bb[3] - bb[1] > 10:
+                          return bb
               return None
 
           def labelbox(x, label):
               for (t, c, b) in allnodes(x):
                   if t == label:
-                      return b
+                      return norm(b)
               return None
 
           def find(x, s, top=False):
-              hits = [b for (t, c, b) in allnodes(x) if s in (t or "")]
+              hits = [norm(b) for (t, c, b) in allnodes(x) if s in (t or "")]
               if not hits:
                   return None
               return sorted(hits, key=lambda b: b[1])[0] if top else hits[0]
 
           def tap(b):
-              x1, y1, x2, y2 = b
+              x1, y1, x2, y2 = norm(b)
               sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
           def shot(n):
@@ -217,6 +223,16 @@ jobs:
 
           def diag():
               print("DIAG " + sh("cat", "/data/data/com.shashti.tv/shared_prefs/diag.xml").replace("\n", " "))
+
+          def kb_up():
+              o = subprocess.run(["adb", "shell", "dumpsys", "input_method"], capture_output=True, text=True).stdout
+              return "mInputShown=true" in o
+
+          def hide_kb():
+              if kb_up():
+                  sh("input", "keyevent", "4")
+                  time.sleep(2)
+              print("KB " + str(kb_up()))
 
           def field_under(label, tag, maxy=470):
               for i in range(5):
@@ -238,6 +254,20 @@ jobs:
                       sh("input", "swipe", "960", "800", "960", "380", "300")
                   time.sleep(1)
               return None
+
+          def tap_save(tag):
+              hide_kb()
+              for i in range(6):
+                  x = dump()
+                  sb = btn(x, "\u062d\u0641\u0638")
+                  print("SAVETRY " + tag + " " + str(i) + " " + str(sb))
+                  if sb:
+                      tap(sb)
+                      time.sleep(6)
+                      return True
+                  sh("input", "swipe", "960", "800", "960", "300", "300")
+                  time.sleep(2)
+              return False
 
           def add_site(name, url, tag):
               x = dump()
@@ -275,13 +305,9 @@ jobs:
               if not any(("youtube.com" in g) or ("youtu.be" in g) for g in got):
                   print("URL-NOT-PLACED " + tag)
                   return False
-              sb = btn(x, "\u062d\u0641\u0638")
-              print("SAVEBTN " + tag + " " + str(sb))
-              if not sb:
+              if not tap_save(tag):
                   print("NO-SAVEBTN " + tag)
                   return False
-              tap(sb)
-              time.sleep(6)
               x = dump()
               print("TEXTS[saved-" + tag + "]: " + texts(x))
               shot("04-home-" + tag + ".png")
@@ -291,7 +317,7 @@ jobs:
                   time.sleep(2)
                   x = dump()
                   shot("04b-all-" + tag + ".png")
-              here = [t for (t, c, b) in allnodes(x) if t == name]
+              here = [t for (t, c, b) in allnodes(x) if t == name and "EditText" not in c]
               print("TILE-PRESENT " + tag + " " + str(bool(here)))
               return bool(here)
 
@@ -299,8 +325,8 @@ jobs:
               x = dump()
               b = None
               for (t, c, bb) in allnodes(x):
-                  if t == name:
-                      b = bb
+                  if t == name and "EditText" not in c:
+                      b = norm(bb)
                       break
               print("TILE " + tag + " " + str(b))
               if not b:
