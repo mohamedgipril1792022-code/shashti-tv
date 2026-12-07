@@ -224,6 +224,9 @@ jobs:
           def diag():
               print("DIAG " + sh("cat", "/data/data/com.shashti.tv/shared_prefs/diag.xml").replace("\n", " "))
 
+          def pkgs():
+              print("PKGS " + " ".join(sorted([l.strip() for l in sh("pm", "list", "packages").splitlines() if "youtube" in l.lower()])))
+
           def kb_up():
               o = subprocess.run(["adb", "shell", "dumpsys", "input_method"], capture_output=True, text=True).stdout
               return "mInputShown=true" in o
@@ -255,23 +258,30 @@ jobs:
                   time.sleep(1)
               return None
 
+          def modal_open():
+              return "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0642\u0639" in texts(dump())
+
           def tap_save(tag):
               hide_kb()
-              for i in range(6):
-                  x = dump()
-                  sb = btn(x, "\u062d\u0641\u0638")
-                  print("SAVETRY " + tag + " " + str(i) + " " + str(sb))
-                  if sb:
-                      tap(sb)
-                      time.sleep(6)
+              for attempt in range(3):
+                  for i in range(6):
+                      x = dump()
+                      sb = btn(x, "\u062d\u0641\u0638")
+                      print("SAVETRY " + tag + " " + str(attempt) + "." + str(i) + " " + str(sb))
+                      if sb:
+                          tap(sb)
+                          time.sleep(5)
+                          break
+                      sh("input", "swipe", "960", "800", "960", "300", "300")
+                      time.sleep(2)
+                  if not modal_open():
+                      print("MODAL-CLOSED " + tag)
                       return True
-                  sh("input", "swipe", "960", "800", "960", "300", "300")
-                  time.sleep(2)
+                  print("MODAL-STILL-OPEN " + tag)
               return False
 
           def add_site(name, url, tag):
               x = dump()
-              print("TEXTS[home-" + tag + "]: " + texts(x))
               b = btn(x, "\uff0b \u0645\u0648\u0642\u0639") or find(x, "\uff0b", top=True)
               print("ADDBTN " + tag + " " + str(b))
               if not b:
@@ -298,7 +308,6 @@ jobs:
               sh("input", "text", url)
               time.sleep(1)
               x = dump()
-              print("TEXTS[filled-" + tag + "]: " + texts(x))
               shot("03-filled-" + tag + ".png")
               got = [t for (t, c, b) in allnodes(x) if "youtu" in (t or "").lower()]
               print("FIELDS " + tag + " " + str(got))
@@ -306,10 +315,10 @@ jobs:
                   print("URL-NOT-PLACED " + tag)
                   return False
               if not tap_save(tag):
-                  print("NO-SAVEBTN " + tag)
+                  print("SAVE-FAILED " + tag)
                   return False
               x = dump()
-              print("TEXTS[saved-" + tag + "]: " + texts(x))
+              print("TEXTS[saved-" + tag + "]: " + texts(x)[:700])
               shot("04-home-" + tag + ".png")
               cb = btn(x, "\u0627\u0644\u0643\u0644") or find(x, "\u0627\u0644\u0643\u0644")
               if cb:
@@ -341,6 +350,7 @@ jobs:
           for ime in [l.strip() for l in sh("ime", "list", "-s").splitlines() if l.strip()]:
               print("IME-OFF " + ime + " " + sh("ime", "disable", ime).strip())
           print("IME-LEFT " + repr(sh("ime", "list", "-s").strip()))
+          pkgs()
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
           for _ in range(12):
@@ -366,6 +376,7 @@ jobs:
               diag()
           sh("pm", "uninstall", S)
           time.sleep(2)
+          pkgs()
           if open_tile("YouTube", "no-app-webview", wait=18):
               print("FG[no-app] " + fg())
               diag()
@@ -388,8 +399,11 @@ jobs:
           arch: x86_64
           emulator-boot-timeout: 900
           script: |
+            adb shell pm list packages | grep -i youtube || true
+            adb shell pm uninstall --user 0 com.google.android.youtube || true
             adb install -r yt-standin.apk
             adb install -r sajo.apk
+            adb shell pm list packages | grep -i youtube || true
             adb root
             sleep 3
             adb shell setprop debug.shashti.tv 1
