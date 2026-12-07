@@ -258,6 +258,20 @@ jobs:
                   time.sleep(1)
               return None
 
+          def home_top():
+              for _ in range(3):
+                  sh("input", "swipe", "960", "400", "960", "900", "250")
+                  time.sleep(1)
+
+          def close_modal():
+              x = dump()
+              if "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0642\u0639" in texts(x):
+                  cb = btn(x, "\u0625\u0644\u063a\u0627\u0621")
+                  print("CLOSEMODAL " + str(cb))
+                  if cb:
+                      tap(cb)
+                      time.sleep(3)
+
           def modal_open():
               return "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0642\u0639" in texts(dump())
 
@@ -269,6 +283,15 @@ jobs:
                       sb = btn(x, "\u062d\u0641\u0638")
                       print("SAVETRY " + tag + " " + str(attempt) + "." + str(i) + " " + str(sb))
                       if sb:
+                          if sb[3] > 1010:
+                              print("SAVE-EDGE " + tag + " " + str(sb))
+                              sh("input", "swipe", "960", "800", "960", "500", "300")
+                              time.sleep(2)
+                              x2 = dump()
+                              sb2 = btn(x2, "\u062d\u0641\u0638")
+                              print("SAVE-RETRY " + tag + " " + str(sb2))
+                              if sb2:
+                                  sb = sb2
                           tap(sb)
                           time.sleep(5)
                           break
@@ -281,6 +304,7 @@ jobs:
               return False
 
           def add_site(name, url, tag):
+              home_top()
               x = dump()
               b = btn(x, "\uff0b \u0645\u0648\u0642\u0639") or find(x, "\uff0b", top=True)
               print("ADDBTN " + tag + " " + str(b))
@@ -316,6 +340,7 @@ jobs:
                   return False
               if not tap_save(tag):
                   print("SAVE-FAILED " + tag)
+                  close_modal()
                   return False
               x = dump()
               print("TEXTS[saved-" + tag + "]: " + texts(x)[:700])
@@ -331,6 +356,8 @@ jobs:
               return bool(here)
 
           def open_tile(name, tag, wait=8):
+              close_modal()
+              home_top()
               x = dump()
               b = None
               for (t, c, bb) in allnodes(x):
@@ -360,15 +387,16 @@ jobs:
           shot("01-home.png")
 
           ok1 = add_site("YouTube", "https://www.youtube.com/tv", "yt")
-          ok2 = add_site("Video", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "vid")
-          print("ADDED yt=" + str(ok1) + " vid=" + str(ok2))
-          if open_tile("YouTube", "app-home"):
+          print("ADDED yt=" + str(ok1))
+          if ok1 and open_tile("YouTube", "app-home"):
               sh("input", "keyevent", "4")
               time.sleep(4)
               print("FG[back1] " + fg())
               shot("06-back-to-sajo.png")
               diag()
-          if open_tile("Video", "app-video"):
+          ok2 = add_site("Video", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "vid")
+          print("ADDED vid=" + str(ok2))
+          if ok2 and open_tile("Video", "app-video"):
               sh("input", "keyevent", "4")
               time.sleep(4)
               print("FG[back2] " + fg())
@@ -401,8 +429,11 @@ jobs:
           script: |
             adb shell pm list packages | grep -i youtube || true
             adb shell pm uninstall --user 0 com.google.android.youtube || true
+            adb shell pm list packages | grep -i youtube || true
+            adb shell pm uninstall --user 0 com.google.android.youtube || true
             adb install -r yt-standin.apk
             adb install -r sajo.apk
+            adb shell pm list packages | grep -i youtube || true
             adb shell pm list packages | grep -i youtube || true
             adb root
             sleep 3
