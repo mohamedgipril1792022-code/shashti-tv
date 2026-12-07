@@ -1,51 +1,58 @@
 IME-OFF com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME Input method com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME: now disabled for user #0
 IME-OFF com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService Input method com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService: now disabled for user #0
 IME-LEFT ''
+PKGS package:com.google.android.apps.youtube.music package:com.google.android.youtube.tv
 SHOT 01-home.png
-TEXTS[home-yt]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | اليوم | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ★ | ⚙ إعدادات | ⚽ ماتشات الكورة أهم الماتشات المصرية والعالمية | ⚽ مباريات وأهداف اليوم | ✎ اختار المواقع | ✎ تعديل | ⭐ المفضلة | ⭐ مواقعي | ＋ موقع
 ADDBTN yt (1288, 60, 1434, 138)
 SHOT 02-modal-yt.png
 LABEL name-yt (570, 459, 1350, 502)
 NAMEBOX yt (570, 505, 1350, 585)
-LABEL url-yt (570, 327, 1350, 371)
-URLBOX yt (570, 374, 1350, 453)
-TEXTS[filled-yt]: &#10; | &#127481;&#127479; مسلسلات تركية | &#127871; أفلام أجنبية | &#127916; أفلام عربية | &#127917; مسلسلات أجنبية | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128250; مسلسلات عربية | &#128260; تحديث | &#128270; ابحث في جوجل | &#128270; دوّر على الموقع في جوجل | &#128270; رابط البحث في الموقع (اختياري) | &#128450; الأرشيف | &#128450; الموقع ده بيتميّز في (صفوف الأقسام) | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | No file chosen, Choose File | Sajo TV | Viking FK × فينورد | YouTube | https://www.youtube.com/tv | «تلقائي» = التطبيق بيحسب القسم اللي الموقع فيه أكتر محتوى. دوس أي قسم عشان تثبّته بنفسك — والموقع اللي تختاره بنفسك بيبقى الأول في القسم ده. | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | إضافة موقع | إلغاء | اختار أي صورة من الفون (بوستر أو لوجو) — هتتقص مربع تلقائي. | افتح الموقع من النتايج. في تطبيق الـTV: دوس Menu (أو OK ضغطة طويلة) ← «أضف الموقع ده» ويتحط الرابط لوحده. | الاسم اللي يظهر على الأيقونة | الدوري الإسباني | الدوري المصري | الرابط (URL) | الصورة (الأيقونة) | الكل | المجموعة (اختياري) | اليوم | بايرن ميونخ × سلافيا براغ | بدون صورة | برستيج | برشلونة × مانشستر سيتي | بكرة | تلقائي | حط {q} مكان كلمة البحث — يخليك تدوّر في كل مواقعك مرة واحدة. لو سيبته فاضي بيتحط النمط الشائع تلقائي؛ لو البحث في موقع طلع غلط، صحّح الرابط من هنا. | حفظ | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | ن
+LABEL url-yt (570, 339, 1350, 383)
+URLBOX yt (570, 386, 1350, 465)
 SHOT 03-filled-yt.png
 FIELDS yt ['YouTube', 'https://www.youtube.com/tv', 'YouTube']
 KB False
-SAVETRY yt 0 None
-SAVETRY yt 1 None
-SAVETRY yt 2 (966, 834, 1350, 912)
-TEXTS[saved-yt]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | YouTube | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | اليوم | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ★ | ☆ | ⚙ إعدادات | ⚽ ماتشات الكورة أهم الماتشات المصرية والعالمية | ⚽ مباريات وأهداف اليوم | ✎ اختار المواقع | ✎ تعديل | ⭐ المفضلة | ⭐ مواقعي | ＋ موقع
+SAVETRY yt 0.0 None
+SAVETRY yt 0.1 None
+SAVETRY yt 0.2 (966, 834, 1350, 912)
+MODAL-CLOSED yt
+TEXTS[saved-yt]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | YouTube | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | اليوم | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاه
 SHOT 04-home-yt.png
 SHOT 04b-all-yt.png
 TILE-PRESENT yt True
-TEXTS[home-vid]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | YouTube | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | اليوم | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ★ | ☆ | ⚙ إعدادات | ⚽ ماتشات الكورة أهم الماتشات المصرية والعالمية | ⚽ مباريات وأهداف اليوم | ✎ اختار المواقع | ✎ تعديل | ⭐ المفضلة | ⭐ مواقعي | ＋ موقع
 ADDBTN vid (1293, 61, 1429, 135)
 SHOT 02-modal-vid.png
 LABEL name-vid (570, 459, 1350, 502)
 NAMEBOX vid (570, 505, 1350, 585)
-LABEL url-vid (570, 327, 1350, 371)
-URLBOX vid (570, 374, 1350, 453)
-TEXTS[filled-vid]: &#10; | &#127481;&#127479; مسلسلات تركية | &#127871; أفلام أجنبية | &#127916; أفلام عربية | &#127917; مسلسلات أجنبية | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128250; مسلسلات عربية | &#128260; تحديث | &#128270; ابحث في جوجل | &#128270; دوّر على الموقع في جوجل | &#128270; رابط البحث في الموقع (اختياري) | &#128450; الأرشيف | &#128450; الموقع ده بيتميّز في (صفوف الأقسام) | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | No file chosen, Choose File | Sajo TV | Video | Viking FK × فينورد | YouTube | https://www.youtube.com/watch?v=aqz-KE-bpKQ | «تلقائي» = التطبيق بيحسب القسم اللي الموقع فيه أكتر محتوى. دوس أي قسم عشان تثبّته بنفسك — والموقع اللي تختاره بنفسك بيبقى الأول في القسم ده. | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | إضافة موقع | إلغاء | اختار أي صورة من الفون (بوستر أو لوجو) — هتتقص مربع تلقائي. | افتح الموقع من النتايج. في تطبيق الـTV: دوس Menu (أو OK ضغطة طويلة) ← «أضف الموقع ده» ويتحط الرابط لوحده. | الاسم اللي يظهر على الأيقونة | الدوري الإسباني | الدوري المصري | الرابط (URL) | الصورة (الأيقونة) | الكل | المجموعة (اختياري) | اليوم | بايرن ميونخ × سلافيا براغ | بدون صورة | برستيج | برشلونة × مانشستر سيتي | بكرة | تلقائي | حط {q} مكان كلمة البحث — يخليك تدوّر في كل مواقعك مرة واحدة. لو سيبته فاضي بيتحط النمط الشائع تلقائي؛ لو البحث في موقع طلع غلط، صحّح الرابط من هنا. | حفظ | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ
+LABEL url-vid (570, 339, 1350, 383)
+URLBOX vid (570, 386, 1350, 465)
 SHOT 03-filled-vid.png
 FIELDS vid ['YouTube', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ']
 KB False
-SAVETRY vid 0 None
-SAVETRY vid 1 (966, 981, 1350, 1053)
-TEXTS[saved-vid]: &#10; | &#127481;&#127479; مسلسلات تركية | &#127871; أفلام أجنبية | &#127916; أفلام عربية | &#127917; مسلسلات أجنبية | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128250; مسلسلات عربية | &#128260; تحديث | &#128270; ابحث في جوجل | &#128270; دوّر على الموقع في جوجل | &#128270; رابط البحث في الموقع (اختياري) | &#128450; الأرشيف | &#128450; الموقع ده بيتميّز في (صفوف الأقسام) | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | No file chosen, Choose File | Sajo TV | Video | Viking FK × فينورد | YouTube | https://www.youtube.com/watch?v=aqz-KE-bpKQ | «تلقائي» = التطبيق بيحسب القسم اللي الموقع فيه أكتر محتوى. دوس أي قسم عشان تثبّته بنفسك — والموقع اللي تختاره بنفسك بيبقى الأول في القسم ده. | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | إضافة موقع | إلغاء | اختار أي صورة من الفون (بوستر أو لوجو) — هتتقص مربع تلقائي. | افتح الموقع من النتايج. في تطبيق الـTV: دوس Menu (أو OK ضغطة طويلة) ← «أضف الموقع ده» ويتحط الرابط لوحده. | الاسم اللي يظهر على الأيقونة | الدوري الإسباني | الدوري المصري | الرابط (URL) | الصورة (الأيقونة) | الكل | المجموعة (اختياري) | اليوم | بايرن ميونخ × سلافيا براغ | بدون صورة | برستيج | برشلونة × مانشستر سيتي | بكرة | تلقائي | حط {q} مكان كلمة البحث — يخليك تدوّر في كل مواقعك مرة واحدة. لو سيبته فاضي بيتحط النمط الشائع تلقائي؛ لو البحث في موقع طلع غلط، صحّح الرابط من هنا. | حفظ | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ
-SHOT 04-home-vid.png
-SHOT 04b-all-vid.png
-TILE-PRESENT vid False
+SAVETRY vid 0.0 None
+SAVETRY vid 0.1 (966, 981, 1350, 1075)
+MODAL-STILL-OPEN vid
+SAVETRY vid 1.0 (966, 981, 1350, 1075)
+MODAL-STILL-OPEN vid
+SAVETRY vid 2.0 (966, 981, 1350, 1075)
+MODAL-STILL-OPEN vid
+SAVE-FAILED vid
 ADDED yt=True vid=False
 TILE app-home (973, 868, 1146, 894)
-FG[app-home] mCurrentFocus=Window{468b289 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}
+FG[app-home] mCurrentFocus=Window{74f108b u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity}
 SHOT 05-app-home.png
-DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:13:32 onCreate restored=false&#10;18:13:33 START https://appassets.androidplatform.net/assets/index.html&#10;18:13:36 DONE https://appassets.androidplatform.net/assets/index.html&#10;18:15:24 OVERRIDE https://www.youtube.com/tv g=true&#10;18:15:24 APP-FAIL com.google.android.youtube.tv https ActivityNotFoundException&#10;18:15:24 APP-NOT com.google.android.youtube.tv&#10;18:15:24 APP com.google.android.youtube https://www.youtube.com/tv</string> </map> 
-FG[back1] mCurrentFocus=Window{483f265 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity}
+DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+FG[back1] mCurrentFocus=Window{ab6b6b3 u0 com.shashti.tv/com.shashti.tv.MainActivity}
 SHOT 06-back-to-sajo.png
-DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:13:32 onCreate restored=false&#10;18:13:33 START https://appassets.androidplatform.net/assets/index.html&#10;18:13:36 DONE https://appassets.androidplatform.net/assets/index.html&#10;18:15:24 OVERRIDE https://www.youtube.com/tv g=true&#10;18:15:24 APP-FAIL com.google.android.youtube.tv https ActivityNotFoundException&#10;18:15:24 APP-NOT com.google.android.youtube.tv&#10;18:15:24 APP com.google.android.youtube https://www.youtube.com/tv</string> </map> 
-TILE app-video None
+DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+TILE app-video (1231, 918, 1302, 970)
+FG[app-video] mCurrentFocus=Window{ab6b6b3 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+SHOT 05-app-video.png
+DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+FG[back2] mCurrentFocus=Window{503a43b u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+SHOT 07-back-to-sajo-2.png
+DIAG <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map>     <string name="d">18:32:58 onCreate restored=false&#10;18:33:00 START https://appassets.androidplatform.net/assets/index.html&#10;18:33:03 DONE https://appassets.androidplatform.net/assets/index.html</string> </map> 
+PKGS package:com.google.android.apps.youtube.music
 TILE no-app-webview None
 STUB LOG: 
 DONE
