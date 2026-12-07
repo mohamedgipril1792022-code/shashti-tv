@@ -4,7 +4,11 @@ P = "com.shashti.tv"
 S = "com.google.android.youtube.tv"
 
 def sh(*a):
-    return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
+    try:
+        return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True, timeout=60).stdout
+    except Exception as ex:
+        print("SH-TIMEOUT " + " ".join(a)[:70])
+        return ""
 
 def dump():
     sh("uiautomator", "dump", "/sdcard/u.xml")
@@ -54,9 +58,12 @@ def tap(b):
     sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 def shot(n):
-    with open("shots/" + n, "wb") as f:
-        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
-    print("SHOT " + n)
+    try:
+        with open("shots/" + n, "wb") as f:
+            subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=60)
+        print("SHOT " + n)
+    except Exception as ex:
+        print("SHOT-FAIL " + n)
 
 def texts(x):
     return " | ".join(sorted({(t or "") for (t, c, b) in allnodes(x) if t}))[:1500]
