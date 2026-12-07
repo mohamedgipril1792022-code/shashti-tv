@@ -59,20 +59,9 @@ jobs:
             mkdir -p shots
             adb shell pm uninstall --user 0 com.google.android.youtube || true
             adb install -r sajo.apk || true
-            adb root || true
-            sleep 3
-            adb shell setprop persist.sys.locale ar-EG || true
-            adb shell setprop persist.sys.language ar || true
-            adb shell setprop persist.sys.country EG || true
             adb shell wm size 1920x1080 || true
             adb shell wm density 240 || true
-            adb reboot || true
-            sleep 25
-            for i in $(seq 1 50); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 5; done
-            adb shell getprop persist.sys.locale || true
             adb shell setprop debug.shashti.tv 1 || true
-            adb shell wm size 1920x1080 || true
-            adb shell wm density 240 || true
             adb logcat -c || true
             python3 probe_tv.py > probe.txt 2>&1 || true
             cat probe.txt || true
