@@ -195,6 +195,22 @@ jobs:
               x1, y1, x2, y2 = b
               sh("input", "tap", str((x1 + x2) // 2), str(y2 + 22))
 
+          def field(label):
+              for i in range(5):
+                  x = dump(); b = find(x, label)
+                  if b and b[1] >= 0 and b[3] + 70 <= 1080:
+                      tap_under(b); time.sleep(1); return True
+                  sh("input", "swipe", "960", "820", "960", "420", "250"); time.sleep(1)
+              return False
+
+          def button(t):
+              for i in range(6):
+                  x = dump(); b = find(x, t)
+                  if b and b[1] >= 0 and b[3] <= 1075:
+                      tap(b); time.sleep(1); return True
+                  sh("input", "swipe", "960", "820", "960", "420", "250"); time.sleep(1)
+              return False
+
           def shot(n):
               with open("shots/" + n, "wb") as f:
                   subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
@@ -226,14 +242,16 @@ jobs:
               print("LABELS " + tag + " name=" + str(nb) + " url=" + str(ub))
               if not nb or not ub:
                   return False
-              tap_under(nb); time.sleep(1); sh("input", "text", name); time.sleep(1)
-              tap_under(ub); time.sleep(1); sh("input", "text", url); time.sleep(1)
+              if not field("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0644\u064a \u064a\u0638\u0647\u0631"):
+                  print("NAME-FIELD not found"); return False
+              sh("input", "text", name); time.sleep(1)
+              if not field("\u0627\u0644\u0631\u0627\u0628\u0637"):
+                  print("URL-FIELD not found"); return False
+              sh("input", "text", url); time.sleep(1)
               x = dump(); print("TEXTS[filled-" + tag + "]: " + texts(x)); shot("03-filled-" + tag + ".png")
-              sb = find(x, "\u062d\u0641\u0638")
-              print("SAVEBTN " + tag + " " + str(sb))
-              if not sb:
-                  return False
-              tap(sb); time.sleep(4)
+              if not button("\u062d\u0641\u0638"):
+                  print("SAVEBTN " + tag + " not found"); return False
+              time.sleep(4)
               x = dump(); print("TEXTS[saved-" + tag + "]: " + texts(x)); shot("04-home-" + tag + ".png")
               return True
 
