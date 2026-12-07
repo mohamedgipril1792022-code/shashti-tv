@@ -58,8 +58,8 @@ jobs:
           arch: x86_64
           emulator-boot-timeout: 900
           script: |
-            timeout 300 adb wait-for-device || true
-            timeout 240 adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || true
+            adb wait-for-device
+            adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || true
             sleep 25
             mkdir -p shots
             adb shell pm uninstall --user 0 com.google.android.youtube || true
