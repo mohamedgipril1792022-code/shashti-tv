@@ -19,11 +19,11 @@ SHOT 04-home-yt.png
 TILE-PRESENT yt True
 ADDED True
 TILE tile (1596, 951, 1782, 990)
-FG[tile] mCurrentFocus=Window{f84be70 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+FG[tile] mCurrentFocus=Window{27f47b1 u0 com.shashti.tv/com.shashti.tv.MainActivity}
 SHOT 05-tile.png
 DIAG 
-FG[tile] mCurrentFocus=Window{f84be70 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+FG[tile] mCurrentFocus=Window{27f47b1 u0 com.shashti.tv/com.shashti.tv.MainActivity}
 DIAG 
-FG[back] mCurrentFocus=Window{f84be70 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+FG[back] mCurrentFocus=Window{27f47b1 u0 com.shashti.tv/com.shashti.tv.MainActivity}
 SHOT 06-back.png
 DONE
