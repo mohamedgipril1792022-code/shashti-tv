@@ -1,0 +1,145 @@
+name: sajo add site dialog probe 8
+
+on:
+  push:
+    branches: [test]
+    paths: [".github/workflows/ytprobe8.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytprobe8
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk sajo.apk && ls -l sajo.apk
+      - name: Probe helper
+        run: |
+          cat > ui.py <<'PY'
+          import subprocess, re, time
+          def sh(*a):
+              return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
+          def dump():
+              sh("uiautomator", "dump", "/sdcard/u.xml")
+              return sh("cat", "/sdcard/u.xml")
+          def nodes(x):
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
+                  d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b: continue
+                  out.append((t, d, c, tuple(map(int, b.groups()))))
+              return out
+          def tap(b):
+              x1, y1, x2, y2 = b
+              sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+          def shot(n):
+              with open(n, "wb") as f:
+                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
+              print("SHOT " + n)
+          # اقفل أي دايالوج تحديث («بعدين») قبل أي حاجة
+          for _ in range(4):
+              x = dump()
+              hit = False
+              for (t, d, c, b) in nodes(x):
+                  if (t or "") in ("بعدين", "لاحقاً", "إلغاء"):
+                      tap(b); print("DISMISS", t); hit = True; time.sleep(2); break
+              if not hit: break
+          x = dump()
+          print("--- HOME NODES")
+          for (t, d, c, b) in nodes(x):
+              if t or d or "Edit" in c: print(repr(t), repr(d), c, b)
+          for (t, d, c, b) in nodes(x):
+              if "موقع" in (t or "") or "موقع" in (d or ""):
+                  tap(b); print("TAP-ADD"); break
+          time.sleep(3)
+          x = dump()
+          print("--- DIALOG NODES")
+          for (t, d, c, b) in nodes(x):
+              print(repr(t), repr(d), c, b)
+          shot("d1-dialog.png")
+          edits = [b for (t, d, c, b) in nodes(x) if "EditText" in c]
+          print("edits:", len(edits))
+          url = "youtube.com/tv#/"
+          if len(edits) >= 1:
+              tap(edits[0]); time.sleep(1); sh("input", "text", "'yt'"); time.sleep(1)
+          if len(edits) >= 2:
+              tap(edits[1]); time.sleep(1); sh("input", "text", "'" + url + "'"); time.sleep(1)
+          x = dump(); shot("d2-filled.png")
+          for (t, d, c, b) in nodes(x):
+              if (t or "") in ("حفظ", "تم", "موافق"):
+                  tap(b); print("TAP-SAVE", t); break
+          time.sleep(6)
+          x = dump(); shot("d3-after-save.png")
+          print("--- AFTER SAVE")
+          for (t, d, c, b) in nodes(x):
+              if t or d: print(repr(t), repr(d), c, b)
+          for (t, d, c, b) in nodes(x):
+              if "yt" == (t or "") or "youtube" in (t or "").lower():
+                  tap(b); print("TAP-TILE", t); break
+          time.sleep(18)
+          x = dump(); shot("d4-page.png")
+          print("--- PAGE TEXTS")
+          vals = sorted({(t or d) for (t, d, c, b) in nodes(x) if (t or d)})
+          print(" | ".join(vals)[:2500])
+          print("DONE")
+          PY
+          python3 -c "import ast;ast.parse(open('ui.py').read())" && echo py-ok
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r sajo.apk
+            adb root || true
+            sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            python3 ui.py > probe-ui.txt 2>&1 || true
+            cat probe-ui.txt
+            adb logcat -d > log-probe.txt
+            ls -l *.png
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: probe8
+          name: sajo add site dialog probe 8
+          make_latest: false
+          prerelease: true
+          files: |
+            probe-ui.txt
+            log-probe.txt
+            d1-dialog.png
+            d2-filled.png
+            d3-after-save.png
+            d4-page.png
