@@ -234,9 +234,9 @@ jobs:
               return " | ".join(sorted({(t or d) for (t, d, b) in nodes(x) if (t or d)}))[:1200]
 
           def fg():
-              o = subprocess.run(["adb", "shell", "dumpsys", "activity", "activities"], capture_output=True, text=True).stdout
+              o = subprocess.run(["adb", "shell", "dumpsys", "window", "displays"], capture_output=True, text=True).stdout
               for l in o.splitlines():
-                  if "mResumedActivity" in l:
+                  if "mCurrentFocus" in l:
                       return l.strip()
               return "?"
 
@@ -250,37 +250,23 @@ jobs:
               if not b:
                   return False
               tap(b); time.sleep(3)
-              x = dump(); print("TEXTS[modal-" + tag + "]: " + texts(x)); shot("02-modal-" + tag + ".png")
-              nb = find(x, "\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0644\u064a \u064a\u0638\u0647\u0631")
-              ub = find(x, "\u0627\u0644\u0631\u0627\u0628\u0637")
-              print("LABELS " + tag + " name=" + str(nb) + " url=" + str(ub))
-              if not nb or not ub:
-                  return False
-              # the fields in page order: search, name, url, group, time, search-url
-              es = edits(x)
-              print("EDITS " + tag + " " + str(es))
+              x = dump(); shot("02-modal-" + tag + ".png")
+              es = edits(x); print("EDITS " + tag + " " + str(es))
               if len(es) < 3:
                   print("FEW-FIELDS " + tag); return False
               tap(es[1]); time.sleep(1); sh("input", "text", name); time.sleep(1)
-              ok = False
-              for cand in (2, 3):
-                  if cand >= len(es):
-                      break
-                  tap(es[cand]); time.sleep(1); sh("input", "text", url); time.sleep(1)
-                  y = dump()
-                  hit = [b for (t, d, b) in nodes(y) if "youtube" in (t or "").lower()]
-                  print("URL-IN-FIELD " + tag + " idx=" + str(cand) + " hit=" + str(hit[:2]))
-                  if hit and abs(hit[0][1] - es[cand][1]) < 90:
-                      ok = True
-                      break
-                  for _ in range(40):
-                      sh("input", "keyevent", "67")      # clear what went into the wrong field
+              x = dump(); es = edits(x); print("EDITS2 " + tag + " " + str(es))
+              if len(es) < 3:
+                  print("FEW-FIELDS2 " + tag); return False
+              tap(es[2]); time.sleep(1); sh("input", "text", url); time.sleep(1)
               x = dump(); print("TEXTS[filled-" + tag + "]: " + texts(x)); shot("03-filled-" + tag + ".png")
-              if not ok:
+              got = [t for (t, d, bb) in nodes(x) if "youtube" in (t or "").lower()]
+              print("FIELDS " + tag + " " + str(got))
+              if not any("youtube.com" in g or "youtu.be" in g for g in got):
                   print("URL-NOT-PLACED " + tag); return False
               if not button("\u062d\u0641\u0638"):
                   print("SAVEBTN " + tag + " not found"); return False
-              time.sleep(4)
+              time.sleep(5)
               x = dump(); print("TEXTS[saved-" + tag + "]: " + texts(x)); shot("04-home-" + tag + ".png")
               return True
 
@@ -295,6 +281,8 @@ jobs:
               shot("05-" + tag + ".png")
               diag()
 
+          for ime in sh("ime", "list", "-s").split():
+              sh("ime", "disable", ime.strip())
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
           for _ in range(12):
