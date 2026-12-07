@@ -1,0 +1,141 @@
+name: sajo youtube tv ui probe
+
+on:
+  push:
+    branches: [test]
+    paths: [".github/workflows/ytprobe5.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytprobe5
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the shipped APK
+        run: |
+          curl -sL "https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk?x=$(date +%s)" -o tv.apk
+          ls -l tv.apk
+          sha256sum tv.apk
+      - name: Probe helper
+        run: |
+          cat > ui.py <<'PY'
+          import subprocess, re, sys, time
+          def sh(*a):
+              return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
+          def dump():
+              sh("uiautomator", "dump", "/sdcard/u.xml")
+              return sh("cat", "/sdcard/u.xml")
+          def nodes(x):
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
+                  d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b:
+                      continue
+                  out.append((t, d, c, tuple(map(int, b.groups()))))
+              return out
+          def show(x, label):
+              vals = sorted({(t or d) for (t, d, c, b) in nodes(x) if (t or d)})
+              print("TEXTS[" + label + "]: " + " | ".join(vals)[:3000])
+          def tap(b):
+              x1, y1, x2, y2 = b
+              sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+          def tapmatch(x, *needles):
+              for (t, d, c, b) in nodes(x):
+                  for n in needles:
+                      if n in (t or "") or n in (d or ""):
+                          tap(b)
+                          print("TAP " + n + " " + str(b))
+                          return True
+              return False
+          def shot(name):
+              with open(name, "wb") as f:
+                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
+              print("SHOT " + name)
+          def typeinto(url):
+              x = dump()
+              ok = False
+              for (t, d, c, b) in nodes(x):
+                  if "EditText" in c:
+                      tap(b); time.sleep(1)
+                      sh("input", "text", "'" + url + "'")
+                      time.sleep(1)
+                      print("TYPED " + url)
+                      ok = True
+                      break
+              if not ok:
+                  print("NO-EDITTEXT")
+                  return False
+              x = dump()
+              if not tapmatch(x, "حفظ", "تم", "موافق"):
+                  print("NO-SAVE")
+                  return False
+              return True
+          def openurl(url, tag):
+              x = dump(); show(x, "home-" + tag)
+              if not tapmatch(x, "موقع"):
+                  print("NO-ADD-TILE-" + tag)
+              time.sleep(3)
+              typeinto(url)
+              time.sleep(18)
+              x = dump(); show(x, "page-" + tag)
+              shot("q-" + tag + ".png")
+          for tag, url in [("tvhome", "youtube.com/tv#/"),
+                           ("tvresults", "youtube.com/tv#/results?search_query=Quran"),
+                           ("tvsearch", "youtube.com/tv#/search"),
+                           ("mobile", "m.youtube.com/results?search_query=Quran")]:
+              openurl(url, tag)
+              sh("am", "force-stop", "com.shashti.tv")
+              time.sleep(3)
+              sh("monkey", "-p", "com.shashti.tv", "-c", "android.intent.category.LAUNCHER", "1")
+              time.sleep(10)
+          print("DONE")
+          PY
+          python3 -c "import ast;ast.parse(open('ui.py').read())" && echo py-ok
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r tv.apk
+            adb root
+            sleep 3
+            adb shell setprop debug.shashti.tv 1
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 14
+            python3 ui.py > probe-ui.txt 2>&1 || true
+            cat probe-ui.txt
+            adb logcat -d > log-probe.txt
+            ls -l *.png
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: probe5
+          name: sajo youtube ui probe
+          make_latest: false
+          prerelease: true
+          files: |
+            probe-ui.txt
+            log-probe.txt
+            q-tvhome.png
+            q-tvresults.png
+            q-tvsearch.png
+            q-mobile.png
