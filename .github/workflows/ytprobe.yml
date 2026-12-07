@@ -60,32 +60,17 @@ jobs:
               return False
           x = dump()
           show(x, "home")
-          if not tapmatch(x, "موقع"):
-              print("NOHOME")
-          time.sleep(4)
-          x = dump()
-          show(x, "dialog")
-          hit = False
+          # اكتب الرابط في خانة بحث اللانشر ودوس Enter
           for (t, d, c, b) in nodes(x):
               if "EditText" in c:
                   tap(b)
-                  hit = True
-                  print("EDIT-TAP " + str(b))
+                  print("SEARCH-TAP " + str(b))
                   break
-          if not hit:
-              print("NOEDIT")
           time.sleep(2)
           sh("input", "text", "youtube.com/tv")
-          time.sleep(2)
-          x = dump()
-          show(x, "typed")
-          ok = False
-          for word in ["حفظ", "إضافة", "افتح", "تمام", "موافق", "OK", "Add", "Save"]:
-              if tapmatch(x, word):
-                  ok = True
-                  break
-          print("CONFIRM " + str(ok))
-          time.sleep(20)
+          time.sleep(1)
+          sh("input", "keyevent", "66")
+          time.sleep(22)
           x = dump()
           show(x, "yt")
           print("DONE")
