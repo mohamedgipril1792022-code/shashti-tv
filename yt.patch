@@ -1,0 +1,37 @@
+diff --git a/android/app/src/main/java/com/shashti/tv/MainActivity.java b/android/app/src/main/java/com/shashti/tv/MainActivity.java
+index ff60ad8..6d35a19 100644
+--- a/android/app/src/main/java/com/shashti/tv/MainActivity.java
++++ b/android/app/src/main/java/com/shashti/tv/MainActivity.java
+@@ -1664,6 +1664,21 @@ public class MainActivity extends Activity {
+                         return true;
+                     } catch (Exception ex) { diag("APP-FAIL " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }
+                 }
++                // The box's own YouTube is installed but did not take the page link: the launcher's YouTube tile is
++                // youtube.com/tv, and the TV app's link filter does not always cover that path, so the link throws and
++                // the page used to fall back to the WebView he does not want. Open the app itself, its own home.
++                if (isYt(h)) {
++                    try {
++                        Intent home = getPackageManager().getLaunchIntentForPackage(p);
++                        if (home != null) {
++                            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++                            startActivity(home);
++                            diag("APP-HOME " + p);
++                            return true;
++                        }
++                        diag("APP-NOT " + p);
++                    } catch (Exception ex) { diag("APP-HOME-FAIL " + p + " " + ex.getClass().getSimpleName()); }
++                }
+             }
+             if (isYt(h) && ytm == 2) {
+                 diag("SmartTube not installed -> YouTube app");
+@@ -1675,6 +1690,10 @@ public class MainActivity extends Activity {
+                 }
+             }
+             diag("APP none installed for " + h + ", WebView fallback");
++            if (isYt(h)) {
++                final boolean ytPick = ytm == 0;
++                runOnUiThread(() -> Toast.makeText(this, ytPick ? "تطبيق يوتيوب مش منصّب على البوكس — فتحت النسخة الويب" : "يوتيوب فتح النسخة الويب", Toast.LENGTH_LONG).show());
++            }
+         } catch (Exception ignored) { }
+         return false;
+     }
