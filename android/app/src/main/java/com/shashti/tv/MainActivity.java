@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     private volatile String pageUrl = null;    // its address (continue watching is kept per page)
     private volatile String pageTitle = "";
     private boolean longPressed = false, backLong = false;
+    private long ytBackAt = 0;   // last short BACK on the YouTube TV page (a second press leaves for Sajo)
     private long lastPlayerTap = 0, pressStart = 0, lastToast = 0;
     private String pendingAdd = null;
     private WebView bgTab;
@@ -832,7 +833,8 @@ public class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
-                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP
+                || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             android.util.Log.i("sajo-key", "k=" + code + " a=" + e.getAction() + " rc=" + e.getRepeatCount() + " cv=" + (customView != null) + " pm=" + playerMode() + " tv=" + isTv + " st=" + stretched + " home=" + atHome());
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && isTv
                 && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT
@@ -847,12 +849,23 @@ public class MainActivity extends Activity {
             if (code == KeyEvent.KEYCODE_BACK) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() >= 6 && !backLong) {
                     backLong = true; web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
-                } else if (e.getAction() == KeyEvent.ACTION_UP) { if (!backLong) ytKey(KeyEvent.KEYCODE_ESCAPE); backLong = false; }
+                } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                    if (!backLong) {
+                        // short BACK: first press closes what the page has open, a second one within 2s leaves for Sajo
+                        long now = SystemClock.uptimeMillis();
+                        if (now - ytBackAt < 2000) { ytBackAt = 0; web.loadUrl(HOME); Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show(); }
+                        else { ytBackAt = now; ytKey(KeyEvent.KEYCODE_ESCAPE); }
+                    }
+                    backLong = false;
+                }
                 else if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) backLong = false;
                 return true;
             }
             if (!web.hasFocus()) web.requestFocus();
-            return web.dispatchKeyEvent(e);
+            boolean handled = web.dispatchKeyEvent(e);
+            // some boxes hand the key to the page but the page's own key handler never runs: repeat it as a DOM event
+            if (!handled && e.getAction() == KeyEvent.ACTION_DOWN) ytJsKey(code);
+            return handled;
         }
         if (code == KeyEvent.KEYCODE_BACK) {   // short = back, held = home
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
@@ -1618,7 +1631,7 @@ public class MainActivity extends Activity {
 
     private int ytMode() {
         android.content.SharedPreferences sp = getSharedPreferences("adblock", MODE_PRIVATE);
-        return sp.getInt("ytmode", sp.getBoolean("ytapp", true) ? 0 : 1);   // 0 = YouTube app, 1 = Sajo player, 2 = SmartTube
+        return sp.getInt("ytmode", 1);   // 0 = YouTube app, 1 = Sajo TV player (default), 2 = SmartTube
     }
 
     private boolean tryYoutubeApp(String url) {
@@ -2071,6 +2084,21 @@ public class MainActivity extends Activity {
         long t = SystemClock.uptimeMillis();
         web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
         web.dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, code, 0));
+    }
+
+    /** The same remote key as a DOM event: what a TV web app listens for when the native key never reaches it. */
+    private void ytJsKey(int code) {
+        String key; int kc;
+        if (code == KeyEvent.KEYCODE_DPAD_UP) { key = "ArrowUp"; kc = 38; }
+        else if (code == KeyEvent.KEYCODE_DPAD_DOWN) { key = "ArrowDown"; kc = 40; }
+        else if (code == KeyEvent.KEYCODE_DPAD_LEFT) { key = "ArrowLeft"; kc = 37; }
+        else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { key = "ArrowRight"; kc = 39; }
+        else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) { key = "Enter"; kc = 13; }
+        else return;
+        web.evaluateJavascript("(function(){var o={key:'" + key + "',code:'" + key + "',keyCode:" + kc + ",which:" + kc
+                + ",bubbles:true,cancelable:true};var t=document.activeElement||document.body||document;"
+                + "['keydown','keyup'].forEach(function(n){var ev=new KeyboardEvent(n,o);t.dispatchEvent(ev);window.dispatchEvent(ev);});})()", null);
+        android.util.Log.i("sajo-key", "js " + key);
     }
 
     // phone + YouTube: the video keeps playing with the phone locked or the app in the background
