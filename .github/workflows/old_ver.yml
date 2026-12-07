@@ -1,0 +1,182 @@
+name: old version shot
+
+on:
+  push:
+    branches: [old-ver]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: old-ver
+  cancel-in-progress: true
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Get the oldest commit of Sajo (version 5)
+        run: |
+          git clone -q https://github.com/mohamedgipril1792022-code/shashti-tv.git old
+          cd old && git checkout -q f9a52210 && git log --oneline -1 && grep -E 'versionCode|versionName' android/app/build.gradle
+
+      - name: Build that version
+        working-directory: old/android
+        run: gradle :app:assembleRelease --no-daemon
+      - run: cp old/android/app/build/outputs/apk/release/app-release.apk old.apk && ls -l old.apk
+
+      - name: Write the probe helper
+        run: |
+          mkdir -p shots
+          cat > probe.py <<'PY'
+          import subprocess, re, time
+
+          P = "com.shashti.tv"
+
+          def sh(*a):
+              return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
+
+          def dump():
+              sh("uiautomator", "dump", "/sdcard/u.xml")
+              return sh("cat", "/sdcard/u.xml")
+
+          def nodes(x):
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
+                  d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b:
+                      continue
+                  out.append((t, d, tuple(map(int, b.groups()))))
+              return out
+
+          def find(x, s, top=False):
+              hits = [b for (t, d, b) in nodes(x) if s in (t or "") or s in (d or "")]
+              if not hits:
+                  return None
+              return sorted(hits, key=lambda b: b[1])[0] if top else hits[0]
+
+          def find_exact(x, s):
+              for (t, d, b) in nodes(x):
+                  if (t or "") == s or (d or "") == s:
+                      return b
+              return None
+
+          def tap(b):
+              x1, y1, x2, y2 = b
+              sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+          def tap_under(b):
+              x1, y1, x2, y2 = b
+              sh("input", "tap", str((x1 + x2) // 2), str(y2 + 22))
+
+          def field(label):
+              for i in range(5):
+                  x = dump(); b = find(x, label)
+                  if b and b[1] >= 0 and b[3] + 70 <= 1080:
+                      tap_under(b); time.sleep(1); return True
+                  sh("input", "swipe", "960", "820", "960", "420", "250"); time.sleep(1)
+              return False
+
+          def button(t):
+              for i in range(6):
+                  x = dump(); b = find(x, t)
+                  if b and b[1] >= 0 and b[3] <= 1075:
+                      tap(b); time.sleep(1); return True
+                  sh("input", "swipe", "960", "820", "960", "420", "250"); time.sleep(1)
+              return False
+
+          def shot(n):
+              with open("shots/" + n, "wb") as f:
+                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
+              print("SHOT " + n)
+
+          def texts(x):
+              return " | ".join(sorted({(t or d) for (t, d, b) in nodes(x) if (t or d)}))[:1200]
+
+          def fg():
+              o = subprocess.run(["adb", "shell", "dumpsys", "activity", "activities"], capture_output=True, text=True).stdout
+              for l in o.splitlines():
+                  if "mResumedActivity" in l:
+                      return l.strip()
+              return "?"
+
+          sh("am", "force-stop", P)
+          sh("am", "start", "-n", P + "/.MainActivity")
+          time.sleep(10)
+          x = dump(); print("TEXTS[home]: " + texts(x)); shot("01-home.png")
+
+          b = find(x, "\uff0b", top=True)
+          print("ADDBTN " + str(b))
+          if b:
+              tap(b); time.sleep(3)
+              x = dump(); print("TEXTS[modal]: " + texts(x)); shot("02-modal.png")
+              if field("\u0627\u0644\u0627\u0633\u0645"):
+                  sh("input", "text", "YouTube"); time.sleep(1)
+              if field("\u0627\u0644\u0631\u0627\u0628\u0637"):
+                  sh("input", "text", "https://www.youtube.com/"); time.sleep(1)
+              x = dump(); print("TEXTS[filled]: " + texts(x)); shot("03-filled.png")
+              if button("\u062d\u0641\u0638"):
+                  time.sleep(4)
+                  x = dump(); print("TEXTS[after-save]: " + texts(x)); shot("04-home-with-tile.png")
+
+          x = dump()
+          tb = find_exact(x, "YouTube") or find(x, "youtube")
+          print("TILE " + str(tb))
+          if tb:
+              tap(tb)
+              time.sleep(10)
+              print("FG[10s] " + fg()); shot("05-youtube-10s.png")
+              time.sleep(12)
+              print("FG[22s] " + fg()); shot("06-youtube-22s.png")
+              time.sleep(15)
+              print("FG[37s] " + fg()); shot("07-youtube-37s.png")
+              x = dump(); print("TEXTS[yt]: " + texts(x))
+              print("URL " + sh("dumpsys", "activity", "activities").split("mResumedActivity")[-1][:200])
+          print("DONE")
+          PY
+          python3 -c "import ast;ast.parse(open('probe.py').read())" && echo py-ok
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r old.apk
+            adb root
+            sleep 3
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb logcat -c
+            python3 probe.py > probe.txt 2>&1 || true
+            cat probe.txt
+            adb logcat -d > log.txt
+
+      - name: Save the results on the branch
+        if: always()
+        run: |
+          git config user.name "ci"; git config user.email "ci@example.invalid"
+          git fetch origin old-ver
+          git checkout -f -B res-tmp origin/old-ver
+          rm -rf results-old
+          mkdir -p results-old
+          cp -r shots results-old/ || true
+          cp probe.txt log.txt results-old/ || true
+          git add -f results-old
+          git commit -m "old version shots" || true
+          git push origin HEAD:old-ver
