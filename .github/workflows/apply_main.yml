@@ -1,0 +1,36 @@
+name: apply to main
+
+on:
+  push:
+    branches: [yt-app-test]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: apply the two patches on main and push
+        run: |
+          set -e
+          F=android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git fetch origin main
+          if git show origin/main:$F | grep -q "Sajo TV player (default)"; then
+            echo "main already has the change - nothing to do"
+            exit 0
+          fi
+          cp ytweb.patch nav.patch /tmp/
+          git config user.name "sajo-ci"
+          git config user.email "ci@local"
+          git checkout -B main origin/main
+          patch -p1 < /tmp/ytweb.patch
+          patch -p1 < /tmp/nav.patch
+          grep -n "Sajo TV player (default)" "$F"
+          echo "ytJsKey occurrences: $(grep -c ytJsKey "$F")"
+          git add "$F"
+          git commit -m "YouTube in Sajo: Sajo player is the default, and the remote drives the YouTube TV page"
+          git push origin main
