@@ -232,7 +232,49 @@ def open_tile(name, tag, wait=10):
     diag()
     return True
 
-ok = add_site("YouTube", "https://www.youtube.com/tv", "tv")
+def boot_settle():
+    subprocess.run(["adb", "wait-for-device"], capture_output=True)
+    for i in range(90):
+        if sh("getprop", "sys.boot_completed").strip() == "1":
+            break
+        time.sleep(2)
+    print("BOOT " + sh("getprop", "sys.boot_completed").strip())
+    time.sleep(25)
+    print("UPTIME " + sh("cat", "/proc/uptime").strip())
+
+HOME_MARKS = ["\uff0b \u0645\u0648\u0642\u0639", "\u0645\u0648\u0627\u0642\u0639\u064a"]
+
+def wait_home(timeout=180):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if any(m in texts(dump()) for m in HOME_MARKS):
+            print("HOME-READY " + str(int(time.time() - t0)))
+            shot("01-home.png")
+            return True
+        if P not in fg():
+            print("RESTART-APP " + fg())
+            sh("am", "start", "-n", P + "/.MainActivity")
+        time.sleep(6)
+    print("HOME-NOT-READY")
+    shot("01-home-fail.png")
+    print("TEXTS[home-fail]: " + texts(dump())[:800])
+    return False
+
+boot_settle()
+sh("am", "force-stop", P)
+time.sleep(2)
+sh("am", "start", "-n", P + "/.MainActivity")
+time.sleep(6)
+print("FG[start] " + fg())
+wait_home()
+
+ok = False
+for _att in range(3):
+    ok = add_site("YouTube", "https://www.youtube.com/tv", "tv")
+    print("ADDED-TRY " + str(_att) + " " + str(ok))
+    if ok:
+        break
+    time.sleep(5)
 print("ADDED " + str(ok))
 if ok:
     x = dump()
