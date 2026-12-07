@@ -1984,6 +1984,16 @@ public class MainActivity extends Activity {
         WebSettings st = v.getSettings();
         // the mobile site is the one that answers a typed search: keep it on the phone user agent
         if (host != null && host.startsWith("m.youtube.")) {
+            // الضغط على فيديو من نتايج البحث لازم يرجع لواجهة التليفزيون، مش يفضل على الصفحة الموبايل
+            String mv = Uri.parse(url).getQueryParameter("v");
+            String mp = Uri.parse(url).getPath();
+            if (mv == null && mp != null && mp.startsWith("/shorts/")) mv = mp.substring(8);
+            if (mv != null && ytTv()) {
+                if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
+                android.util.Log.i("sajo", "ytRoute mobile->tv v=" + mv);
+                v.loadUrl("https://www.youtube.com/tv#/watch?v=" + mv);
+                return true;
+            }
             if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
             return false;
         }
