@@ -169,10 +169,24 @@ jobs:
                   tag = m.group(0)
                   t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
                   d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
+                  c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
                   b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
                   if not b:
                       continue
                   out.append((t, d, tuple(map(int, b.groups()))))
+              return out
+
+          def edits(x):
+              """the text fields on screen, in page order"""
+              out = []
+              for m in re.finditer(r'<node[^>]*>', x):
+                  tag = m.group(0)
+                  if 'EditText' not in tag:
+                      continue
+                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
+                  if not b:
+                      continue
+                  out.append(tuple(map(int, b.groups())))
               return out
 
           def find(x, s, top=False):
@@ -242,13 +256,28 @@ jobs:
               print("LABELS " + tag + " name=" + str(nb) + " url=" + str(ub))
               if not nb or not ub:
                   return False
-              if not field("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0644\u064a \u064a\u0638\u0647\u0631"):
-                  print("NAME-FIELD not found"); return False
-              sh("input", "text", name); time.sleep(1)
-              if not field("\u0627\u0644\u0631\u0627\u0628\u0637"):
-                  print("URL-FIELD not found"); return False
-              sh("input", "text", url); time.sleep(1)
+              # the fields in page order: search, name, url, group, time, search-url
+              es = edits(x)
+              print("EDITS " + tag + " " + str(es))
+              if len(es) < 3:
+                  print("FEW-FIELDS " + tag); return False
+              tap(es[1]); time.sleep(1); sh("input", "text", name); time.sleep(1)
+              ok = False
+              for cand in (2, 3):
+                  if cand >= len(es):
+                      break
+                  tap(es[cand]); time.sleep(1); sh("input", "text", url); time.sleep(1)
+                  y = dump()
+                  hit = [b for (t, d, b) in nodes(y) if "youtube" in (t or "").lower()]
+                  print("URL-IN-FIELD " + tag + " idx=" + str(cand) + " hit=" + str(hit[:2]))
+                  if hit and abs(hit[0][1] - es[cand][1]) < 90:
+                      ok = True
+                      break
+                  for _ in range(40):
+                      sh("input", "keyevent", "67")      # clear what went into the wrong field
               x = dump(); print("TEXTS[filled-" + tag + "]: " + texts(x)); shot("03-filled-" + tag + ".png")
+              if not ok:
+                  print("URL-NOT-PLACED " + tag); return False
               if not button("\u062d\u0641\u0638"):
                   print("SAVEBTN " + tag + " not found"); return False
               time.sleep(4)
@@ -268,7 +297,10 @@ jobs:
 
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
-          time.sleep(9)
+          for _ in range(12):
+              time.sleep(5)
+              if texts(dump()).strip():
+                  break
           shot("01-home.png")
 
           add_site("YouTube", "https://www.youtube.com/tv", "yt")
