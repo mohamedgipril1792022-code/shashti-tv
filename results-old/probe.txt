@@ -1,0 +1,5 @@
+TEXTS[home]: 
+SHOT 01-home.png
+ADDBTN None
+TILE None
+DONE
