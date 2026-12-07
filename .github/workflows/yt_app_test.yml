@@ -163,67 +163,42 @@ jobs:
               sh("uiautomator", "dump", "/sdcard/u.xml")
               return sh("cat", "/sdcard/u.xml")
 
-          def nodes(x):
+          def allnodes(x):
               out = []
               for m in re.finditer(r'<node[^>]*>', x):
                   tag = m.group(0)
                   t = (re.search(r'text="([^"]*)"', tag) or [None, ""])[1]
-                  d = (re.search(r'content-desc="([^"]*)"', tag) or [None, ""])[1]
                   c = (re.search(r'class="([^"]*)"', tag) or [None, ""])[1]
                   b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
                   if not b:
                       continue
-                  out.append((t, d, tuple(map(int, b.groups()))))
+                  out.append((t, c, tuple(map(int, b.groups()))))
               return out
 
           def edits(x):
-              """the text fields on screen, in page order"""
-              out = []
-              for m in re.finditer(r'<node[^>]*>', x):
-                  tag = m.group(0)
-                  if 'EditText' not in tag:
-                      continue
-                  b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
-                  if not b:
-                      continue
-                  out.append(tuple(map(int, b.groups())))
-              return out
+              return [b for (t, c, b) in allnodes(x) if "EditText" in c]
+
+          def btn(x, label):
+              for (t, c, b) in allnodes(x):
+                  if t == label and "Button" in c:
+                      return b
+              return None
+
+          def labelbox(x, label):
+              for (t, c, b) in allnodes(x):
+                  if t == label:
+                      return b
+              return None
 
           def find(x, s, top=False):
-              hits = [b for (t, d, b) in nodes(x) if s in (t or "") or s in (d or "")]
+              hits = [b for (t, c, b) in allnodes(x) if s in (t or "")]
               if not hits:
                   return None
               return sorted(hits, key=lambda b: b[1])[0] if top else hits[0]
 
-          def find_exact(x, s):
-              for (t, d, b) in nodes(x):
-                  if (t or "") == s or (d or "") == s:
-                      return b
-              return None
-
           def tap(b):
               x1, y1, x2, y2 = b
               sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-
-          def tap_under(b):
-              x1, y1, x2, y2 = b
-              sh("input", "tap", str((x1 + x2) // 2), str(y2 + 22))
-
-          def field(label):
-              for i in range(5):
-                  x = dump(); b = find(x, label)
-                  if b and b[1] >= 0 and b[3] + 70 <= 1080:
-                      tap_under(b); time.sleep(1); return True
-                  sh("input", "swipe", "960", "820", "960", "420", "250"); time.sleep(1)
-              return False
-
-          def button(t):
-              for i in range(6):
-                  x = dump(); b = find(x, t)
-                  if b and b[1] >= 0 and b[3] <= 1075:
-                      tap(b); time.sleep(1); return True
-                  sh("input", "swipe", "960", "820", "960", "420", "250"); time.sleep(1)
-              return False
 
           def shot(n):
               with open("shots/" + n, "wb") as f:
@@ -231,7 +206,7 @@ jobs:
               print("SHOT " + n)
 
           def texts(x):
-              return " | ".join(sorted({(t or d) for (t, d, b) in nodes(x) if (t or d)}))[:1200]
+              return " | ".join(sorted({(t or "") for (t, c, b) in allnodes(x) if t}))[:1500]
 
           def fg():
               o = subprocess.run(["adb", "shell", "dumpsys", "window", "displays"], capture_output=True, text=True).stdout
@@ -243,46 +218,103 @@ jobs:
           def diag():
               print("DIAG " + sh("cat", "/data/data/com.shashti.tv/shared_prefs/diag.xml").replace("\n", " "))
 
+          def field_under(label, tag, maxy=470):
+              for i in range(5):
+                  x = dump()
+                  lb = labelbox(x, label)
+                  print("LABEL " + tag + " " + str(lb))
+                  if lb is not None and 0 <= lb[1] < maxy:
+                      best = None
+                      for b in edits(x):
+                          if b[1] >= lb[3] - 8:
+                              d = b[1] - lb[3]
+                              if best is None or d < best[0]:
+                                  best = (d, b)
+                      if best is not None and best[1][3] < maxy + 150:
+                          return best[1]
+                  if lb is not None and lb[1] < 0:
+                      sh("input", "swipe", "960", "380", "960", "800", "300")
+                  else:
+                      sh("input", "swipe", "960", "800", "960", "380", "300")
+                  time.sleep(1)
+              return None
+
           def add_site(name, url, tag):
-              x = dump(); print("TEXTS[home-" + tag + "]: " + texts(x))
-              b = find(x, "\uff0b", top=True)
+              x = dump()
+              print("TEXTS[home-" + tag + "]: " + texts(x))
+              b = btn(x, "\uff0b \u0645\u0648\u0642\u0639") or find(x, "\uff0b", top=True)
               print("ADDBTN " + tag + " " + str(b))
               if not b:
                   return False
-              tap(b); time.sleep(3)
-              x = dump(); shot("02-modal-" + tag + ".png")
-              es = edits(x); print("EDITS " + tag + " " + str(es))
-              if len(es) < 3:
-                  print("FEW-FIELDS " + tag); return False
-              tap(es[1]); time.sleep(1); sh("input", "text", name); time.sleep(1)
-              x = dump(); es = edits(x); print("EDITS2 " + tag + " " + str(es))
-              if len(es) < 3:
-                  print("FEW-FIELDS2 " + tag); return False
-              tap(es[2]); time.sleep(1); sh("input", "text", url); time.sleep(1)
-              x = dump(); print("TEXTS[filled-" + tag + "]: " + texts(x)); shot("03-filled-" + tag + ".png")
-              got = [t for (t, d, bb) in nodes(x) if "youtube" in (t or "").lower()]
-              print("FIELDS " + tag + " " + str(got))
-              if not any("youtube.com" in g or "youtu.be" in g for g in got):
-                  print("URL-NOT-PLACED " + tag); return False
-              if not button("\u062d\u0641\u0638"):
-                  print("SAVEBTN " + tag + " not found"); return False
-              time.sleep(5)
-              x = dump(); print("TEXTS[saved-" + tag + "]: " + texts(x)); shot("04-home-" + tag + ".png")
-              return True
-
-          def open_tile(name, tag, wait=7):
+              tap(b)
+              time.sleep(3)
+              shot("02-modal-" + tag + ".png")
+              nb = field_under("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0644\u064a \u064a\u0638\u0647\u0631 \u0639\u0644\u0649 \u0627\u0644\u0623\u064a\u0642\u0648\u0646\u0629", "name-" + tag)
+              print("NAMEBOX " + tag + " " + str(nb))
+              if not nb:
+                  print("NO-NAMEBOX " + tag)
+                  return False
+              tap(nb)
+              time.sleep(1)
+              sh("input", "text", name)
+              time.sleep(1)
+              ub = field_under("\u0627\u0644\u0631\u0627\u0628\u0637 (URL)", "url-" + tag)
+              print("URLBOX " + tag + " " + str(ub))
+              if not ub:
+                  print("NO-URLBOX " + tag)
+                  return False
+              tap(ub)
+              time.sleep(1)
+              sh("input", "text", url)
+              time.sleep(1)
               x = dump()
-              b = find_exact(x, name) or find(x, name)
+              print("TEXTS[filled-" + tag + "]: " + texts(x))
+              shot("03-filled-" + tag + ".png")
+              got = [t for (t, c, b) in allnodes(x) if "youtu" in (t or "").lower()]
+              print("FIELDS " + tag + " " + str(got))
+              if not any(("youtube.com" in g) or ("youtu.be" in g) for g in got):
+                  print("URL-NOT-PLACED " + tag)
+                  return False
+              sb = btn(x, "\u062d\u0641\u0638")
+              print("SAVEBTN " + tag + " " + str(sb))
+              if not sb:
+                  print("NO-SAVEBTN " + tag)
+                  return False
+              tap(sb)
+              time.sleep(6)
+              x = dump()
+              print("TEXTS[saved-" + tag + "]: " + texts(x))
+              shot("04-home-" + tag + ".png")
+              cb = btn(x, "\u0627\u0644\u0643\u0644") or find(x, "\u0627\u0644\u0643\u0644")
+              if cb:
+                  tap(cb)
+                  time.sleep(2)
+                  x = dump()
+                  shot("04b-all-" + tag + ".png")
+              here = [t for (t, c, b) in allnodes(x) if t == name]
+              print("TILE-PRESENT " + tag + " " + str(bool(here)))
+              return bool(here)
+
+          def open_tile(name, tag, wait=8):
+              x = dump()
+              b = None
+              for (t, c, bb) in allnodes(x):
+                  if t == name:
+                      b = bb
+                      break
               print("TILE " + tag + " " + str(b))
               if not b:
-                  return
-              tap(b); time.sleep(wait)
+                  return False
+              tap(b)
+              time.sleep(wait)
               print("FG[" + tag + "] " + fg())
               shot("05-" + tag + ".png")
               diag()
+              return True
 
-          for ime in sh("ime", "list", "-s").split():
-              sh("ime", "disable", ime.strip())
+          for ime in [l.strip() for l in sh("ime", "list", "-s").splitlines() if l.strip()]:
+              print("IME-OFF " + ime + " " + sh("ime", "disable", ime).strip())
+          print("IME-LEFT " + repr(sh("ime", "list", "-s").strip()))
           sh("am", "force-stop", P)
           sh("am", "start", "-n", P + "/.MainActivity")
           for _ in range(12):
@@ -291,22 +323,26 @@ jobs:
                   break
           shot("01-home.png")
 
-          add_site("YouTube", "https://www.youtube.com/tv", "yt")
-          add_site("Video", "https://youtu.be/aqz-KE-bpKQ", "vid")
-
-          # 1) the YouTube tile: the box's app opens (its own home when the link does not match its filter)
-          open_tile("YouTube", "app-home")
-          # back goes to Sajo, same place
-          sh("input", "keyevent", "4"); time.sleep(4)
-          print("FG[back1] " + fg()); shot("06-back-to-sajo.png"); diag()
-          # 2) a video link: the app opens on that video
-          open_tile("Video", "app-video")
-          sh("input", "keyevent", "4"); time.sleep(4)
-          print("FG[back2] " + fg()); shot("07-back-to-sajo-2.png"); diag()
-          # 3) no YouTube app at all: the WebView fallback still works
+          ok1 = add_site("YouTube", "https://www.youtube.com/tv", "yt")
+          ok2 = add_site("Video", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "vid")
+          print("ADDED yt=" + str(ok1) + " vid=" + str(ok2))
+          if open_tile("YouTube", "app-home"):
+              sh("input", "keyevent", "4")
+              time.sleep(4)
+              print("FG[back1] " + fg())
+              shot("06-back-to-sajo.png")
+              diag()
+          if open_tile("Video", "app-video"):
+              sh("input", "keyevent", "4")
+              time.sleep(4)
+              print("FG[back2] " + fg())
+              shot("07-back-to-sajo-2.png")
+              diag()
           sh("pm", "uninstall", S)
           time.sleep(2)
-          open_tile("YouTube", "no-app-webview", wait=18)
+          if open_tile("YouTube", "no-app-webview", wait=18):
+              print("FG[no-app] " + fg())
+              diag()
           print("STUB LOG: " + " || ".join([l.strip() for l in sh("logcat", "-d", "-s", "STUB-YT").splitlines() if "STUB-YT" in l]))
           print("DONE")
           PY
