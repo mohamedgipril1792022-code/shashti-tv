@@ -1,5 +1,5 @@
 diff --git a/android/app/src/main/java/com/shashti/tv/MainActivity.java b/android/app/src/main/java/com/shashti/tv/MainActivity.java
-index ff60ad8..bc2a182 100644
+index ff60ad8..6d9d081 100644
 --- a/android/app/src/main/java/com/shashti/tv/MainActivity.java
 +++ b/android/app/src/main/java/com/shashti/tv/MainActivity.java
 @@ -78,6 +78,7 @@ public class MainActivity extends Activity {
@@ -10,7 +10,15 @@ index ff60ad8..bc2a182 100644
      private long lastPlayerTap = 0, pressStart = 0, lastToast = 0;
      private String pendingAdd = null;
      private WebView bgTab;
-@@ -832,7 +833,8 @@ public class MainActivity extends Activity {
+@@ -275,6 +276,7 @@ public class MainActivity extends Activity {
+                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null); }
+                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
+                 if (!v.hasFocus() && customView == null) v.requestFocus();
++                if (ytTvPage() && cursor != null) cursor.setVisibility(View.GONE);   // no mouse arrow over the YouTube TV page
+                 if (pageHost != null) noteRedirect(u);
+                 if (unwrapTarget != null && unwrapWrapper != null && System.currentTimeMillis() - unwrapAt < 12000) {
+                     // the unwrapped page bounced to the site's front page: it needs its own gate (cimanow). Remember, and go through the gate
+@@ -832,7 +834,8 @@ public class MainActivity extends Activity {
      public boolean dispatchKeyEvent(KeyEvent e) {
          int code = e.getKeyCode();
          if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
@@ -20,7 +28,7 @@ index ff60ad8..bc2a182 100644
              android.util.Log.i("sajo-key", "k=" + code + " a=" + e.getAction() + " rc=" + e.getRepeatCount() + " cv=" + (customView != null) + " pm=" + playerMode() + " tv=" + isTv + " st=" + stretched + " home=" + atHome());
          if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && isTv
                  && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT
-@@ -847,12 +849,18 @@ public class MainActivity extends Activity {
+@@ -847,12 +850,18 @@ public class MainActivity extends Activity {
              if (code == KeyEvent.KEYCODE_BACK) {
                  if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() >= 6 && !backLong) {
                      backLong = true; web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
@@ -41,7 +49,7 @@ index ff60ad8..bc2a182 100644
          }
          if (code == KeyEvent.KEYCODE_BACK) {   // short = back, held = home
              if (e.getAction() == KeyEvent.ACTION_DOWN) {
-@@ -2073,6 +2081,42 @@ public class MainActivity extends Activity {
+@@ -2073,6 +2082,42 @@ public class MainActivity extends Activity {
          web.dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, code, 0));
      }
  
