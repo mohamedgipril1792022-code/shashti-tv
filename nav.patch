@@ -1,12 +1,12 @@
 diff --git a/android/app/src/main/java/com/shashti/tv/MainActivity.java b/android/app/src/main/java/com/shashti/tv/MainActivity.java
-index ff60ad8..e54a72a 100644
+index ff60ad8..bc2a182 100644
 --- a/android/app/src/main/java/com/shashti/tv/MainActivity.java
 +++ b/android/app/src/main/java/com/shashti/tv/MainActivity.java
 @@ -78,6 +78,7 @@ public class MainActivity extends Activity {
      private volatile String pageUrl = null;    // its address (continue watching is kept per page)
      private volatile String pageTitle = "";
      private boolean longPressed = false, backLong = false;
-+    private long ytBackAt = 0;   // last short BACK on the YouTube TV page (a second press leaves for Sajo)
++    private long ytBackAt = 0;   // last short BACK on the YouTube TV page
      private long lastPlayerTap = 0, pressStart = 0, lastToast = 0;
      private String pendingAdd = null;
      private WebView bgTab;
@@ -20,18 +20,13 @@ index ff60ad8..e54a72a 100644
              android.util.Log.i("sajo-key", "k=" + code + " a=" + e.getAction() + " rc=" + e.getRepeatCount() + " cv=" + (customView != null) + " pm=" + playerMode() + " tv=" + isTv + " st=" + stretched + " home=" + atHome());
          if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && isTv
                  && (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT
-@@ -847,12 +849,23 @@ public class MainActivity extends Activity {
+@@ -847,12 +849,18 @@ public class MainActivity extends Activity {
              if (code == KeyEvent.KEYCODE_BACK) {
                  if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() >= 6 && !backLong) {
                      backLong = true; web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
 -                } else if (e.getAction() == KeyEvent.ACTION_UP) { if (!backLong) ytKey(KeyEvent.KEYCODE_ESCAPE); backLong = false; }
 +                } else if (e.getAction() == KeyEvent.ACTION_UP) {
-+                    if (!backLong) {
-+                        // short BACK: first press closes what the page has open, a second one within 2s leaves for Sajo
-+                        long now = SystemClock.uptimeMillis();
-+                        if (now - ytBackAt < 2000) { ytBackAt = 0; web.loadUrl(HOME); Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show(); }
-+                        else { ytBackAt = now; ytKey(KeyEvent.KEYCODE_ESCAPE); }
-+                    }
++                    if (!backLong) ytBack();   // closes what the page has open, else returns to Sajo
 +                    backLong = false;
 +                }
                  else if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) backLong = false;
@@ -46,7 +41,7 @@ index ff60ad8..e54a72a 100644
          }
          if (code == KeyEvent.KEYCODE_BACK) {   // short = back, held = home
              if (e.getAction() == KeyEvent.ACTION_DOWN) {
-@@ -2073,6 +2086,21 @@ public class MainActivity extends Activity {
+@@ -2073,6 +2081,42 @@ public class MainActivity extends Activity {
          web.dispatchKeyEvent(new KeyEvent(t, t + 40, KeyEvent.ACTION_UP, code, 0));
      }
  
@@ -63,6 +58,27 @@ index ff60ad8..e54a72a 100644
 +                + ",bubbles:true,cancelable:true};var t=document.activeElement||document.body||document;"
 +                + "['keydown','keyup'].forEach(function(n){var ev=new KeyboardEvent(n,o);t.dispatchEvent(ev);window.dispatchEvent(ev);});})()", null);
 +        android.util.Log.i("sajo-key", "js " + key);
++    }
++
++    private static final String YT_SIG = "(function(){try{return (location.href||'').slice(0,100)+'|'+(document.body?document.body.innerText.length:0)}catch(e){return ''}})()";
++
++    /** BACK on the YouTube TV page: ESCAPE closes whatever the page has open; if the page did not change, the
++     *  viewer is at the top of it, so the press leaves for Sajo's home instead of doing nothing. */
++    private void ytBack() {
++        final long at = SystemClock.uptimeMillis();
++        ytBackAt = at;
++        web.evaluateJavascript(YT_SIG, before -> {
++            ytKey(KeyEvent.KEYCODE_ESCAPE);
++            web.postDelayed(() -> {
++                if (ytBackAt != at) return;   // another BACK came in, it owns the outcome
++                web.evaluateJavascript(YT_SIG, after -> {
++                    if (before != null && before.equals(after)) {
++                        web.loadUrl(HOME);
++                        Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show();
++                    }
++                });
++            }, 800);
++        });
 +    }
 +
      // phone + YouTube: the video keeps playing with the phone locked or the app in the background
