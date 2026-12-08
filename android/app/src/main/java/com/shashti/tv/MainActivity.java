@@ -276,6 +276,7 @@ public class MainActivity extends Activity {
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null); }
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
                 if (!v.hasFocus() && customView == null) v.requestFocus();
+                if (ytTvPage() && cursor != null) cursor.setVisibility(View.GONE);   // no mouse arrow over the YouTube TV page
                 if (pageHost != null) noteRedirect(u);
                 if (unwrapTarget != null && unwrapWrapper != null && System.currentTimeMillis() - unwrapAt < 12000) {
                     // the unwrapped page bounced to the site's front page: it needs its own gate (cimanow). Remember, and go through the gate
@@ -850,12 +851,7 @@ public class MainActivity extends Activity {
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() >= 6 && !backLong) {
                     backLong = true; web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
                 } else if (e.getAction() == KeyEvent.ACTION_UP) {
-                    if (!backLong) {
-                        // short BACK: first press closes what the page has open, a second one within 2s leaves for Sajo
-                        long now = SystemClock.uptimeMillis();
-                        if (now - ytBackAt < 2000) { ytBackAt = 0; web.loadUrl(HOME); Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show(); }
-                        else { ytBackAt = now; ytKey(KeyEvent.KEYCODE_ESCAPE); }
-                    }
+                    if (!backLong) ytBack();   // closes what the page has open, else returns to Sajo
                     backLong = false;
                 }
                 else if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) backLong = false;
@@ -2099,6 +2095,27 @@ public class MainActivity extends Activity {
                 + ",bubbles:true,cancelable:true};var t=document.activeElement||document.body||document;"
                 + "['keydown','keyup'].forEach(function(n){var ev=new KeyboardEvent(n,o);t.dispatchEvent(ev);window.dispatchEvent(ev);});})()", null);
         android.util.Log.i("sajo-key", "js " + key);
+    }
+
+    private static final String YT_SIG = "(function(){try{return (location.href||'').slice(0,100)+'|'+(document.body?document.body.innerText.length:0)}catch(e){return ''}})()";
+
+    /** BACK on the YouTube TV page: ESCAPE closes whatever the page has open; if the page did not change, the
+     *  viewer is at the top of it, so the press leaves for Sajo's home instead of doing nothing. */
+    private void ytBack() {
+        final long at = SystemClock.uptimeMillis();
+        ytBackAt = at;
+        web.evaluateJavascript(YT_SIG, before -> {
+            ytKey(KeyEvent.KEYCODE_ESCAPE);
+            web.postDelayed(() -> {
+                if (ytBackAt != at) return;   // another BACK came in, it owns the outcome
+                web.evaluateJavascript(YT_SIG, after -> {
+                    if (before != null && before.equals(after)) {
+                        web.loadUrl(HOME);
+                        Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }, 800);
+        });
     }
 
     // phone + YouTube: the video keeps playing with the phone locked or the app in the background
