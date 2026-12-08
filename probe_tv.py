@@ -4,11 +4,7 @@ P = "com.shashti.tv"
 S = "com.google.android.youtube.tv"
 
 def sh(*a):
-    try:
-        return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True, timeout=60).stdout
-    except Exception as ex:
-        print("SH-TIMEOUT " + " ".join(a)[:70])
-        return ""
+    return subprocess.run(["adb", "shell"] + list(a), capture_output=True, text=True).stdout
 
 def dump():
     sh("uiautomator", "dump", "/sdcard/u.xml")
@@ -58,12 +54,9 @@ def tap(b):
     sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 def shot(n):
-    try:
-        with open("shots/" + n, "wb") as f:
-            subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=60)
-        print("SHOT " + n)
-    except Exception as ex:
-        print("SHOT-FAIL " + n)
+    with open("shots/" + n, "wb") as f:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
+    print("SHOT " + n)
 
 def texts(x):
     return " | ".join(sorted({(t or "") for (t, c, b) in allnodes(x) if t}))[:1500]
@@ -275,40 +268,38 @@ time.sleep(6)
 print("FG[start] " + fg())
 wait_home()
 
-ok = False
-for _att in range(3):
-    ok = add_site("YouTube", "https://www.youtube.com/tv", "tv")
-    print("ADDED-TRY " + str(_att) + " " + str(ok))
-    if ok:
+def find_tile():
+    x = dump()
+    for (t, c, bb) in allnodes(x):
+        if t and ("\u064a\u0648\u062a\u064a\u0648\u0628" in t or "YouTube" in t) and "EditText" not in c:
+            return norm(bb)
+    return None
+
+b = None
+for i in range(12):
+    b = find_tile()
+    print("TILE-TRY " + str(i) + " " + str(b))
+    if b:
         break
-print("ADDED " + str(ok))
-
-KEY = {"up": 19, "down": 20, "left": 21, "right": 22, "ok": 23, "back": 4}
-
-def key(name, wait=2.0, tag=""):
-    sh("input", "keyevent", str(KEY[name]))
-    time.sleep(wait)
-    shot("k" + tag + "-" + name + ".png")
-    print("KEY " + name + " " + tag + " -> " + fg())
-
-if ok and open_tile("YouTube", "tv-ui", wait=30):
-    print("TEXTS[tv]: " + texts(dump())[:900])
-    key("down", 2.5, "1")
-    key("down", 2.5, "2")
-    key("up", 2.5, "3")
-    key("right", 2.5, "4")
-    key("left", 2.5, "5")
-    print("TEXTS[after-moves]: " + texts(dump())[:900])
-    key("down", 1.6, "6")
-    key("down", 1.6, "7")
-    key("down", 1.6, "8")
-    print("TEXTS[3down]: " + texts(dump())[:900])
-    key("ok", 12, "10")
-    print("TEXTS[ok-guest]: " + texts(dump())[:1200])
-    key("back", 5, "12")
-    print("TEXTS[back1]: " + texts(dump())[:600])
-    key("back", 5, "13")
-    print("TEXTS[back2]: " + texts(dump())[:600])
-    key("back", 5, "14")
-    print("TEXTS[back3]: " + texts(dump())[:400])
+    time.sleep(3)
+shot("01-grid.png")
+print("TEXTS[grid]: " + texts(dump())[:1500])
+print("YT-TILE " + str(b))
+if b:
+    cx = (b[0] + b[2]) // 2
+    sh("input", "tap", str(cx), str(max(b[1] - 130, 60)))
+    time.sleep(12)
+    shot("02-yt-open.png")
+    print("FG[yt1] " + fg())
+    print("TEXTS[yt1]: " + texts(dump())[:1200])
+    sh("input", "keyevent", "4")
+    time.sleep(4)
+    shot("03-back1.png")
+    print("FG[back1] " + fg())
+    print("TEXTS[back1]: " + texts(dump())[:700])
+    sh("input", "keyevent", "4")
+    time.sleep(5)
+    shot("04-back2.png")
+    print("FG[back2] " + fg())
+    print("TEXTS[back2]: " + texts(dump())[:700])
 print("DONE")
