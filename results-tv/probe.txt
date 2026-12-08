@@ -1,19 +1,22 @@
 BOOT 1
-UPTIME 95.53 13.96
-FG[start] mCurrentFocus=Window{fd7340d u0 com.shashti.tv/com.shashti.tv.MainActivity}
-HOME-READY 6
+UPTIME 98.88 15.90
+FG[start] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+HOME-READY 7
 SHOT 01-home.png
 TILE-TRY 0 (973, 868, 1146, 894)
 SHOT 01-grid.png
 TEXTS[grid]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | اليوم | انتهت | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | يوتيوب | ⁦6 - 1⁩ | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ★ | ⚙ إعدادات | ⚽ ماتشات الكورة أهم الماتشات المصرية والعالمية | ⚽ مباريات وأهداف اليوم | ✎ اختار المواقع | ✎ تعديل | ⭐ المفضلة | ⭐ مواقعي | ＋ موقع
 YT-TILE (973, 868, 1146, 894)
+TEXTS[tap1]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128293; الأكثر فتحًا | &#128336; مناسب دلوقتي | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × با
+TEXTS[tap2]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
 SHOT 02-yt-open.png
-FG[yt1] mCurrentFocus=Window{fd7340d u0 com.shashti.tv/com.shashti.tv.MainActivity}
-TEXTS[yt1]: &#10; | &#127481;&#127479; مسلسلات تركية عرض الكل › | &#127871; أفلام أجنبية عرض الكل › | &#127916; أفلام عربية عرض الكل › | &#127917; مسلسلات أجنبية عرض الكل › | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128250; مسلسلات عربية عرض الكل › | &#128260; تحديث | &#128293; الأكثر فتحًا | &#128336; مناسب دلوقتي | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | 12 12 12 | AEK Athens × غلطة سراي | Abbott Elementary الموسم السادس | Amarte | Confession | Dexter: Resurrection الموسم الثاني | Evil Dress | Flywheel: Ignition of the Soul | Fraggle Rock: A Holiday Gift مدبلج | In a Holidaze | Nocturne | Percy Jackson and the Olympians الموسم الثالث | Sajo TV | The December Breeze | The Designer | The Devil's Hour الموسم الثالث | The Gallerist | The Mad Pooper | Viking FK × فينورد | أجونس 404 | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | احتمال حب مدبلج | احلى نصيب | الجواهرجي | الدوري الإسباني | الدوري المصري | الكل | الكلاب السبعة | الكلام على إيه | الميراج | اليوم | انت من احببت الموسم الثاني مدبلج | انتهت | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بيت الأب مدبلج | بيت بابا الموسم الثاني | تل الر
+FG[yt1] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[yt1]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+OPENED True
 SHOT 03-back1.png
-FG[back1] mCurrentFocus=Window{1339914 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
-TEXTS[back1]: Camera | Chrome | Gmail | Messages | Phone | Sajo TV | Tue, Dec 8
+FG[back1] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[back1]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
 SHOT 04-back2.png
-FG[back2] mCurrentFocus=Window{1339914 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
-TEXTS[back2]: Camera | Chrome | Gmail | Messages | Phone | Sajo TV | Tue, Dec 8
+FG[back2] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[back2]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
 DONE
