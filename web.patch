@@ -1,0 +1,25 @@
+diff --git a/web/index.html b/web/index.html
+index 0e49165..2975569 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -273,7 +273,7 @@ function cloudWrite(id,fn){
+   });
+ }
+ function put(o){items.set(o.id,o);saveLocal();render();if(col){const c=col;cloudWrite(o.id,()=>c.doc(o.id).set(o))}}
+-function del(id){if(id==='s-goals-ys'){try{localStorage.setItem('goals-del','1')}catch(e){}}if(/^s-(akwam|brsteej)$/.test(id)){try{localStorage.setItem('tile-del-'+id,'1')}catch(e){}}items.delete(id);saveLocal();render();if(col){const c=col;cloudWrite(id,()=>c.doc(id).delete())}}
++function del(id){if(id==='s-goals-ys'){try{localStorage.setItem('goals-del','1')}catch(e){}}if(/^s-(akwam|brsteej|youtube)$/.test(id)){try{localStorage.setItem('tile-del-'+id,'1')}catch(e){}}items.delete(id);saveLocal();render();if(col){const c=col;cloudWrite(id,()=>c.doc(id).delete())}}
+ 
+ async function initCloud(){
+   if(!window.claude||!claude.use)return;
+@@ -1974,6 +1974,11 @@ function ensureTiles(){try{[['s-akwam','أكوام','https://akwam.ss/','akwam.s
+   if(sites().some(x=>t[4].test((x.url||'')+' '+(x.name||''))))return;
+   put({id:t[0],kind:'site',name:t[1],url:t[2],icon:'auto:'+t[3],fav:true,createdAt:Date.now()})})}catch(e){}}
+ [3800,9500,20500].forEach(t=>setTimeout(ensureTiles,t));
++/* v187: بلاطة «يوتيوب» — بتتضاف لو مش موجودة ومفيش حذف صريح منك، وبتفتح يوتيوب TV جوه ساجو */
++function ensureYt(){try{if(localStorage.getItem('tile-del-s-youtube')==='1'||items.has('s-youtube'))return;
++  if(sites().some(x=>/youtube|يوتيوب/i.test((x.url||'')+' '+(x.name||''))))return;
++  put({id:'s-youtube',kind:'site',name:'يوتيوب',url:'https://www.youtube.com/tv',icon:'auto:www.youtube.com',fav:true,createdAt:Date.now()})}catch(e){}}
++[4200,10000,21000].forEach(t=>setTimeout(ensureYt,t));
+ setTimeout(focusBoot,1200);setTimeout(()=>trRefresh(!TR.list.length||TR.ver!==VERSION.n||Date.now()-TR.at>10*60e3),2500);setInterval(()=>trRefresh(false),10*60e3);requestAnimationFrame(trTick);setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);setInterval(checkMatches,60e3);setInterval(checkLinks,10*60e3);renderMatches();setTimeout(()=>matchRefresh(false),4000);setInterval(()=>matchRefresh(false),20*60e3);
+ setInterval(()=>{if(!$('#modal').classList.contains('open'))softRender()},60000);
+ </script>
