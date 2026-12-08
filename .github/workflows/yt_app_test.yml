@@ -30,6 +30,7 @@ jobs:
         run: |
           patch -p1 < ytweb.patch
           patch -p1 < nav.patch
+          patch -p1 < web.patch
           grep -n "Sajo TV player (default)" android/app/src/main/java/com/shashti/tv/MainActivity.java
           grep -n "ytJsKey" android/app/src/main/java/com/shashti/tv/MainActivity.java | head -3
 
