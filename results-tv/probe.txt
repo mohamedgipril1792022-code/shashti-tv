@@ -1,26 +1,26 @@
 BOOT 1
-UPTIME 101.07 16.10
-FG[start] mCurrentFocus=Window{b529210 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-HOME-READY 7
+UPTIME 90.28 17.53
+FG[start] mCurrentFocus=Window{2de6de0 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+HOME-READY 6
 SHOT 01-home.png
 TILE-TRY 0 (973, 868, 1146, 894)
 SHOT 01-grid.png
-TEXTS[grid]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الكل | اليوم | انتهت | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | دوري أبطال أوروبا | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | يوتيوب | ⁦6 - 1⁩ | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ★ | ⚙ إعدادات | ⚽ ماتشات الكورة أهم الماتشات المصرية والعالمية | ⚽ مباريات وأهداف اليوم | ✎ اختار المواقع | ✎ تعديل | ⭐ المفضلة | ⭐ مواقعي | ＋ موقع
+TEXTS[grid]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × باريس سان جيرمان | أكوام | الدوري الإسباني | الدوري المصري | الكل | اليوم | بايرن ميونخ × سلافيا براغ | برستيج | برشلونة × مانشستر سيتي | بكرة | دوري أبطال أوروبا | رايو فاليكانو × أتلتيك بلباو | روما × سبورتينغ | طلائع الجيش × وادي دجلة | فياريال × Sabah | مانشستر يونايتد × لايبزيغ | نابولي × كلوب بروج | نسخة 9999-test | وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها. | يوتيوب | ⁦٣:٠٠ م⁩ | ⁦٥:٤٥ م⁩ | ⁦٧:٠٠ م⁩ | ⁦٨:٠٠ م⁩ | ▶ تكملة | ▶ تكملة المشاهدة اللي وقفت عنده | ★ | ⚙ إعدادات | ⚽ ماتشات الكورة أهم الماتشات المصرية والعالمية | ⚽ مباريات وأهداف اليوم | ✎ اختار المواقع | ✎ تعديل | ⭐ المفضلة | ⭐ مواقعي | ＋ موقع
 YT-TILE (973, 868, 1146, 894)
 TEXTS[tap1]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128293; الأكثر فتحًا | &#128336; مناسب دلوقتي | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × با
-TEXTS[tap2]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+TEXTS[tap2]: , | ,Scan QR code or go to yt.be/activate Enter the code P,P,F. H,B,B. P,Z,W,D. ! Press the OK button to repeat the code | Add a kids profile | Enter the code | Keep your history private | More options | P,P,F. H,B,B. P,Z,W,D. ! Press the OK button to repeat the code | Scan QR code or go to | Sign i
 SHOT 02-yt-open.png
-FG[yt1] mCurrentFocus=Window{b529210 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-TEXTS[yt1]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+FG[yt1] mCurrentFocus=Window{2de6de0 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[yt1]: , | ,Scan QR code or go to yt.be/activate Enter the code P,P,F. H,B,B. P,Z,W,D. ! Press the OK button to repeat the code | Add a kids profile | Enter the code | Keep your history private | More options | P,P,F. H,B,B. P,Z,W,D. ! Press the OK button to repeat the code | Scan QR code or go to | Sign in with Google | Sign in with Google Watch your favorite videos Keep your history private Add a kids profile | Watch your favorite videos | YouTube on TV | yt.be/activate |  |  | 
 OPENED True
 SHOT 03-yt-down.png
-TEXTS[down]: , | Anyone can add an account to get their YouTube favorites | Terms &amp; Privacy | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+TEXTS[down]: , | ,, | Add a kids profile | Keep your history private | Sign in with Google | Sign in with Google Watch your favorite videos Keep your history private Add a kids profile | Terms &amp; Privacy | Watch your favorite videos | YouTube on TV |  |  | 
 SHOT 04-yt-up.png
-TEXTS[up]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+TEXTS[up]: , | ,Scan QR code or go to yt.be/activate Enter the code P,P,F. H,B,B. P,Z,W,D. ! Press the OK button to repeat the code | Add a kids profile | Enter the code | Keep your history private | More options | P,P,F. H,B,B. P,Z,W,D. ! Press the OK button to repeat the code | Scan QR code or go to | Sign in with Google | Sign in with Google Watch your favorite videos Keep your history private Add a ki
 SHOT 05-yt-ok.png
-FG[ok] mCurrentFocus=Window{b529210 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-TEXTS[ok]: , | Enter the code | Get started | J,L,P. Z,J,N. L,N,Y. ! Press the OK button to repeat the code | Scan QR code or go to | Sign in with your phone | YouTube on TV | yt.be/activate |  | Sign in with your phone
+FG[ok] mCurrentFocus=Window{2de6de0 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[ok]: , | Enter the code | Get started | P,J,R. L,P,M. C,R,F,T. ! Press the OK button to repeat the code | Scan QR code or go to | Sign in with your phone | YouTube on TV | yt.be/activate |  | Sign in with your phone
 SHOT 06-back.png
-FG[back] mCurrentFocus=Window{b529210 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-TEXTS[back]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+FG[back] mCurrentFocus=Window{2de6de0 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[back]: , | ,Scan QR code or go to yt.be/activate Enter the code T,D,N. M,X,Q. C,Z,X. ! Press the OK button to repeat the code | Add a kids profile | Enter the code | Keep your history private | More options | Scan QR code or go to | Sign in with Google | Sign in with Google Watch your favorite videos Keep your history private Add a kids profile | T,D,N. M,X,Q. C,Z,X. ! Press the OK button to repeat the code | Watch your favorite videos | YouTube on TV | yt.be/activate |  |  | 
 DONE
