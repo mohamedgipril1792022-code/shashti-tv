@@ -1,7 +1,7 @@
 BOOT 1
-UPTIME 98.88 15.90
-FG[start] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-HOME-READY 7
+UPTIME 101.28 14.45
+FG[start] mCurrentFocus=Window{b3c58d9 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+HOME-READY 8
 SHOT 01-home.png
 TILE-TRY 0 (973, 868, 1146, 894)
 SHOT 01-grid.png
@@ -10,13 +10,14 @@ YT-TILE (973, 868, 1146, 894)
 TEXTS[tap1]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128293; الأكثر فتحًا | &#128336; مناسب دلوقتي | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × با
 TEXTS[tap2]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
 SHOT 02-yt-open.png
-FG[yt1] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+FG[yt1] mCurrentFocus=Window{b3c58d9 u0 com.shashti.tv/com.shashti.tv.MainActivity}
 TEXTS[yt1]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
 OPENED True
-SHOT 03-back1.png
-FG[back1] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-TEXTS[back1]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
-SHOT 04-back2.png
-FG[back2] mCurrentFocus=Window{1710807 u0 com.shashti.tv/com.shashti.tv.MainActivity}
-TEXTS[back2]: , | Anyone can add an account to get their YouTube favorites | Get started | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+SHOT 03-yt-down.png
+TEXTS[down]: , | Anyone can add an account to get their YouTube favorites | Terms &amp; Privacy | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+SHOT 04-yt-right.png
+TEXTS[right]: , | Anyone can add an account to get their YouTube favorites | Terms &amp; Privacy | Watch the latest videos, just for you | Watch the latest videos, just for you Anyone can add an account to get their YouTube favorites | YouTube on TV
+SHOT 05-back.png
+FG[back] mCurrentFocus=Window{b3c58d9 u0 com.shashti.tv/com.shashti.tv.MainActivity}
+TEXTS[back]: &#10; | &#127918; ريموت | &#128190; نسخة احتياطية | &#128229; استرجاع | &#128241; ريموت | &#128260; تحديث | &#128293; الأكثر فتحًا | &#128336; مناسب دلوقتي | &#128450; الأرشيف | &#128737; مانع الإعلانات: شغال | &#129490; أطفال | AEK Athens × غلطة سراي | Sajo TV | Viking FK × فينورد | أستون فيلا × باريس سان جيرمان | أكوام | إشبيلية × Málaga | الدوري الإسباني | الدوري المصري | الدوري المصري ⁦٣:٠٠ م⁩ طلائع الجيش × وادي دجلة اليوم دوري أبطال أوروبا ⁦٥:٤٥ م⁩ Viking FK × فينورد اليوم دوري أبطال أوروبا ⁦٥:٤٥ م⁩ فياريال × Sabah اليوم دوري أبطال أوروبا ⁦٨:٠٠ م⁩ AEK Athens × غلطة سراي اليوم دوري أبطال أ
 DONE
