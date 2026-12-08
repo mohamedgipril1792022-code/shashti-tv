@@ -14,23 +14,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: apply the two patches on main and push
+      - name: apply the YouTube tile and remote fixes on main
         run: |
           set -e
-          F=android/app/src/main/java/com/shashti/tv/MainActivity.java
+          M=android/app/src/main/java/com/shashti/tv/MainActivity.java
+          W=web/index.html
           git fetch origin main
-          if git show origin/main:$F | grep -q "Sajo TV player (default)"; then
-            echo "main already has the change - nothing to do"
+          if git show origin/main:$M | grep -q "no mouse arrow over the YouTube TV page" && git show origin/main:$W | grep -q "function ensureYt"; then
+            echo "main already has both changes - nothing to do"
             exit 0
           fi
-          cp ytweb.patch nav.patch /tmp/
+          cp nav2.patch web.patch /tmp/
           git config user.name "sajo-ci"
           git config user.email "ci@local"
           git checkout -B main origin/main
-          patch -p1 < /tmp/ytweb.patch
-          patch -p1 < /tmp/nav.patch
-          grep -n "Sajo TV player (default)" "$F"
-          echo "ytJsKey occurrences: $(grep -c ytJsKey "$F")"
-          git add "$F"
-          git commit -m "YouTube in Sajo: Sajo player is the default, and the remote drives the YouTube TV page"
+          patch -p1 < /tmp/nav2.patch
+          patch -p1 < /tmp/web.patch
+          echo "ytBack: $(grep -c ytBack "$M")"
+          echo "ensureYt: $(grep -c ensureYt "$W")"
+          git add "$M" "$W"
+          git commit -m "Sajo: YouTube tile in the sites grid, the remote drives the YouTube TV page, back returns to Sajo"
           git push origin main
