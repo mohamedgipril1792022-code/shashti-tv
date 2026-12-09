@@ -1,0 +1,113 @@
+name: sajo sticky bar probe 4
+
+on:
+  push:
+    branches: [emu-stickybar]
+    paths: [".github/workflows/sb4.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The apk that is on the box now (before)
+        run: |
+          curl -sL "https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk" -o before.apk
+          ls -l before.apk
+      - name: Apply the pinned-bar patch
+        run: |
+          set -e
+          echo 'LS0tIGEvd2ViL2luZGV4Lmh0bWwKKysrIGIvd2ViL2luZGV4Lmh0bWwKQEAgLTE1LDEwICsxNSwxMiBAQAogW2hpZGRlbl17ZGlzcGxheTpub25lIWltcG9ydGFudH0KICp7Ym94LXNpemluZzpib3JkZXItYm94Oy13ZWJraXQtdGFwLWhpZ2hsaWdodC1jb2xvcjp0cmFuc3BhcmVudH0KIGh0bWwsYm9keXttYXJnaW46MDtiYWNrZ3JvdW5kOnZhcigtLWJnKTtjb2xvcjp2YXIoLS10eHQpO2ZvbnQtZmFtaWx5OkNhaXJvLHN5c3RlbS11aSxzYW5zLXNlcmlmfQotYm9keXttaW4taGVpZ2h0OjEwMHZoO3BhZGRpbmctYm90dG9tOjQwcHh9Ci1oZWFkZXJ7cG9zaXRpb246c3RpY2t5O3RvcDowO3otaW5kZXg6NTtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxMHB4O3BhZGRpbmc6MTJweCBjbGFtcCgxMnB4LDN2dyw0MHB4KTtiYWNrZ3JvdW5kOmxpbmVhci1ncmFkaWVudCgjMjQxMzE2LCMxNjBlMTApO2JvcmRlci1ib3R0b206MXB4IHNvbGlkIHZhcigtLWxpbmUpfQorYm9keXttaW4taGVpZ2h0OjEwMHZoO3BhZGRpbmctYm90dG9tOjQwcHg7cGFkZGluZy10b3A6dmFyKC0taGRySCw5NnB4KX0KK2h0bWx7c2Nyb2xsLXBhZGRpbmctdG9wOnZhcigtLWhkckgsOTZweCl9CitoZWFkZXJ7cG9zaXRpb246Zml4ZWQ7dG9wOjA7bGVmdDowO3JpZ2h0OjA7ei1pbmRleDo1MDtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxMHB4O3BhZGRpbmc6MTJweCBjbGFtcCgxMnB4LDN2dyw0MHB4KTtiYWNrZ3JvdW5kOmxpbmVhci1ncmFkaWVudCgjMjQxMzE2LCMxNjBlMTApO2JvcmRlci1ib3R0b206MXB4IHNvbGlkIHZhcigtLWxpbmUpfQogLyog2KfZhNio2YjZg9izOiDYp9mE2KrZhNmB2LLZitmI2YYg2KjZitmC2LUg2KPYudmE2Ykg2KfZhNi02KfYtNipIChvdmVyc2Nhbikg4oCUINin2YTYtNix2YrYtyDYp9mE2LnZhNmI2Yog2YrZhtiy2YQg2YbYs9io2Kkg2YXZhiDYp9ix2KrZgdin2Lkg2KfZhNi02KfYtNip2Iwg2LnZhNmJINin2YTYqtmE2YHYstmK2YjZhiDYqNizICovCi1odG1sLnR2dG9wIGJvZHl7cGFkZGluZy10b3A6dmFyKC0tdHZ0b3ApO3BhZGRpbmctYm90dG9tOnZhcigtLXR2Ym90KTtwYWRkaW5nLWxlZnQ6dmFyKC0tdHZzaWRlKTtwYWRkaW5nLXJpZ2h0OnZhcigtLXR2c2lkZSl9CitodG1sLnR2dG9wIGhlYWRlcntwYWRkaW5nLXRvcDpjYWxjKDEycHggKyB2YXIoLS10dnRvcCkpfQoraHRtbC50dnRvcCBib2R5e3BhZGRpbmctdG9wOnZhcigtLWhkckgsOTZweCk7cGFkZGluZy1ib3R0b206dmFyKC0tdHZib3QpO3BhZGRpbmctbGVmdDp2YXIoLS10dnNpZGUpO3BhZGRpbmctcmlnaHQ6dmFyKC0tdHZzaWRlKX0KIC5sb2dve2ZvbnQtd2VpZ2h0OjkwMDtmb250LXNpemU6Y2xhbXAoMjJweCwyLjZ2dyw0MHB4KTtmbGV4OjE7d2hpdGUtc3BhY2U6bm93cmFwfQogLmxvZ28gYntjb2xvcjp2YXIoLS1yZWQpfQogLmhidG57YmFja2dyb3VuZDojMmExYTFkO2NvbG9yOiNmZmY7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1saW5lKTtib3JkZXItcmFkaXVzOjE0cHg7cGFkZGluZzo4cHggMTRweDtmb250OjcwMCBjbGFtcCgxNHB4LDEuNHZ3LDIycHgpIENhaXJvLHNhbnMtc2VyaWY7Y3Vyc29yOnBvaW50ZXI7d2hpdGUtc3BhY2U6bm93cmFwfQpAQCAtMTUxLDcgKzE1Myw3IEBACiBAbWVkaWEgKG1heC13aWR0aDo1MjBweCl7LmhidG4gLnR7ZGlzcGxheTpub25lfS5oYnRue3BhZGRpbmc6OHB4IDExcHh9fQogaHRtbCxib2R5e292ZXJmbG93LXg6aGlkZGVuO21heC13aWR0aDoxMDAlfQogI21vcmVCdG57ZGlzcGxheTpub25lfQotI21vcmVNZW51e3Bvc2l0aW9uOmZpeGVkO3RvcDo1OHB4O2xlZnQ6MTBweDt6LWluZGV4OjUwO2JhY2tncm91bmQ6IzI0MTMxNjtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmUpO2JvcmRlci1yYWRpdXM6MTRweDtwYWRkaW5nOjZweDttaW4td2lkdGg6MTcwcHg7Ym94LXNoYWRvdzowIDhweCAyOHB4IHJnYmEoMCwwLDAsLjYpfQorI21vcmVNZW51e3Bvc2l0aW9uOmZpeGVkO3RvcDpjYWxjKHZhcigtLWhkckgsOTZweCkgLSA2cHgpO2xlZnQ6MTBweDt6LWluZGV4OjUwO2JhY2tncm91bmQ6IzI0MTMxNjtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmUpO2JvcmRlci1yYWRpdXM6MTRweDtwYWRkaW5nOjZweDttaW4td2lkdGg6MTcwcHg7Ym94LXNoYWRvdzowIDhweCAyOHB4IHJnYmEoMCwwLDAsLjYpfQogI21vcmVNZW51W2hpZGRlbl17ZGlzcGxheTpub25lfQogI21vcmVNZW51IGJ1dHRvbntkaXNwbGF5OmJsb2NrO3dpZHRoOjEwMCU7dGV4dC1hbGlnbjpyaWdodDtiYWNrZ3JvdW5kOm5vbmU7Y29sb3I6I2ZmZjtib3JkZXI6MDtib3JkZXItcmFkaXVzOjEwcHg7cGFkZGluZzoxMnB4IDE0cHg7Zm9udDo3MDAgMTZweCBDYWlybyxzYW5zLXNlcmlmO2N1cnNvcjpwb2ludGVyfQogI21vcmVNZW51IGJ1dHRvbjphY3RpdmV7YmFja2dyb3VuZDojM2EyMzI3fQpAQCAtMTI5MywxMSArMTI5NSw3IEBACiAgIHJldHVybiAoKG5hdmlnYXRvci5tYXhUb3VjaFBvaW50c3x8MCk9PT0wKSYmdz5ofWNhdGNoKGUpe3JldHVybiBmYWxzZX19CiB0cnl7aWYodHZMaWtlKCkpZG9jdW1lbnQuZG9jdW1lbnRFbGVtZW50LmNsYXNzTGlzdC5hZGQoJ3R2dG9wJyl9Y2F0Y2goZSl7fQogLyog2KfZhNio2YjZg9izOiDYp9mE2LTYsdmK2Lcg2KfZhNi52YTZiNmKINmK2YHYttmEINir2KfYqNiqINmB2YjZgiDZhdmH2YXYpyDZhtiy2YQg4oCUIHN0aWNreSDYqNmK2KrZg9iz2LEg2YXYuSDYp9mE2LLZiNmF2Iwg2YHYqNmG2KvYqNmR2KrZhyDYqNil2K3Zhtin2Kkg2LnZhNmJINin2YTYs9mD2LHZiNmEICovCi0oZnVuY3Rpb24oKXtpZighdHZMaWtlKCkpcmV0dXJuO3ZhciBoZD1kb2N1bWVudC5xdWVyeVNlbGVjdG9yKCdoZWFkZXInKTtpZighaGQpcmV0dXJuO2hkLnN0eWxlLnBvc2l0aW9uPSdyZWxhdGl2ZSc7aGQuc3R5bGUudG9wPScwJztoZC5zdHlsZS56SW5kZXg9JzYwJzt2YXIgcmY9MDsKLSBmdW5jdGlvbiBwaW5IKCl7cmY9MDt2YXIgeT13aW5kb3cuc2Nyb2xsWXx8ZG9jdW1lbnQuZG9jdW1lbnRFbGVtZW50LnNjcm9sbFRvcHx8MDtoZC5zdHlsZS50cmFuc2Zvcm09J3RyYW5zbGF0ZVkoJyt5KydweCknO30KLSBhZGRFdmVudExpc3RlbmVyKCdzY3JvbGwnLGZ1bmN0aW9uKCl7aWYoIXJmKXJmPXJlcXVlc3RBbmltYXRpb25GcmFtZShwaW5IKX0se3Bhc3NpdmU6dHJ1ZX0pOwotIGFkZEV2ZW50TGlzdGVuZXIoJ3Jlc2l6ZScscGluSCk7cGluSCgpOwotIHNldEludGVydmFsKHBpbkgsMTIwMCk7fSkoKTsKKy8qINin2YTYtNix2YrYtyDYq9in2KjYqiDYqNin2YTZgENTUyAocG9zaXRpb246Zml4ZWQpIOKAlCDZhdmB2YrYtCDYpdit2YbYp9ipINiz2YPYsdmI2YTYjCDZgdmF2LQg2KjZitmG2LLZhCDZhdi5INin2YTYtdmB2K3YqSAqLwogc2V0VGltZW91dChmdW5jdGlvbigpe3RyeXtpZih0dkxpa2UoKSlkb2N1bWVudC5kb2N1bWVudEVsZW1lbnQuY2xhc3NMaXN0LmFkZCgndHZ0b3AnKX1jYXRjaChlKXt9fSwxNTAwKTsKIC8vIHYxNzE6INi32YTYqNmHOiDYp9mE2YXYs9mE2LPZhCDYqNmE2KfYt9ipINmI2KfYrdiv2Kkg2YHZiiDYqtmD2YXZhNipINin2YTZhdi02KfZh9iv2Kkg4oCUINmF2LHYqSDZiNin2K3Yr9ipINio2LMg2YbYsdis2ZHYuSDCq9mD2YQg2KfZhNit2YTZgtin2KrCuyDZhNmI2LbYuSDYp9mE2KrYrNmF2YrYuSAo2YrZgtiv2LEg2YrYutmK2ZHYsdmHINio2LnYr9mH2Kcg2YXZhiDYp9mE2KXYudiv2KfYr9in2KopCiBpZighVUkubTE3MSl7VUkuYWxsRXBzPWZhbHNlO1VJLm0xNzE9MTt0cnl7bG9jYWxTdG9yYWdlLnNldEl0ZW0oVUlLLEpTT04uc3RyaW5naWZ5KFVJKSl9Y2F0Y2goZSl7fX0gICAvLyDYp9mE2KrYsdiq2YrYqCDYp9mE2KfZgdiq2LHYp9i22Yog2KfZhNis2K/ZitivINmE2YTYqtir2KjZitiqINin2YTYrNiv2YrYryDYqNizIOKAlCDYqtix2KrZitio2Ycg2KfZhNmF2K3ZgdmI2Lgg2KjYpdmK2K/ZhyDZhdmK2KrZhdiz2LQKQEAgLTE5OTQsNSArMTk5MiwxMiBAQAogbW0uaGlkZGVuPWZhbHNlfSk7CiBkb2N1bWVudC5hZGRFdmVudExpc3RlbmVyKCdjbGljaycsY2xvc2UpO3dpbmRvdy5hZGRFdmVudExpc3RlbmVyKCdyZXNpemUnLGNsb3NlKX0pKCk7CiA8L3NjcmlwdD4KKzxzY3JpcHQ+CisvKiBTYWpvIFRWOiB0aGUgdG9wIGJhciBpcyBwaW5uZWQ7IG1lYXN1cmUgaXQgc28gdGhlIHBhZ2UgYWx3YXlzIGtlZXBzIGV4YWN0bHkgdGhhdCBtdWNoIHJvb20gKi8KKyhmdW5jdGlvbigpe2Z1bmN0aW9uIG0oKXt0cnl7dmFyIGg9ZG9jdW1lbnQucXVlcnlTZWxlY3RvcignaGVhZGVyJyk7aWYoaClkb2N1bWVudC5kb2N1bWVudEVsZW1lbnQuc3R5bGUuc2V0UHJvcGVydHkoJy0taGRySCcsaC5vZmZzZXRIZWlnaHQrJ3B4Jyk7fWNhdGNoKGUpe319CittKCk7d2luZG93LmFkZEV2ZW50TGlzdGVuZXIoJ3Jlc2l6ZScsbSk7d2luZG93LmFkZEV2ZW50TGlzdGVuZXIoJ29yaWVudGF0aW9uY2hhbmdlJyxtKTsKK2RvY3VtZW50LmFkZEV2ZW50TGlzdGVuZXIoJ0RPTUNvbnRlbnRMb2FkZWQnLG0pO3NldFRpbWVvdXQobSw0MDApO3NldFRpbWVvdXQobSwxNTAwKTtzZXRUaW1lb3V0KG0sNDAwMCk7Cit0cnl7aWYoZG9jdW1lbnQuZm9udHMmJmRvY3VtZW50LmZvbnRzLnJlYWR5KWRvY3VtZW50LmZvbnRzLnJlYWR5LnRoZW4obSk7fWNhdGNoKGUpe319KSgpOworPC9zY3JpcHQ+CiA8L2JvZHk+CiA8L2h0bWw+Cg==' | base64 -d > sticky.patch
+          patch -p1 < sticky.patch
+          echo markers:
+          grep -c "position:fixed;top:0;left:0;right:0" web/index.html
+          grep -c "hdrH" web/index.html; grep -c pinH web/index.html || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Version for the probe build
+        run: |
+          code=$(( 30000 + ${{ github.run_number }} ))
+          sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+      - name: Build the after apk
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb root || true
+            sleep 3
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb shell settings put global window_animation_scale 0 || true
+            adb install -r before.apk
+            adb shell setprop debug.shashti.tv 1
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > b-top.png
+            for i in 1 2 3 4 5 6; do adb shell input keyevent 20; sleep 1; done
+            sleep 4
+            adb exec-out screencap -p > b-scrolled.png
+            adb shell am force-stop com.shashti.tv
+            adb uninstall com.shashti.tv || true
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            adb shell setprop debug.shashti.tv 1
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > a-top.png
+            for i in 1 2 3 4 5 6; do adb shell input keyevent 20; sleep 1; done
+            sleep 4
+            adb exec-out screencap -p > a-scrolled.png
+            adb logcat -d > log.txt || true
+      - name: Compare the strip at the top (the bar must not move)
+        run: |
+          set -e
+          python3 -m pip install --quiet pillow
+          cat > cmp.py <<'PYEOF'
+          from PIL import Image
+          for tag in ('b','a'):
+              top = Image.open('%s-top.png' % tag).convert('RGB')
+              scr = Image.open('%s-scrolled.png' % tag).convert('RGB')
+              w, h = top.size
+              def avg(y0, y1):
+                  return scr.crop((0, y0, w, y1)).resize((1, 1), Image.BOX).getpixel((0, 0))
+              a0 = avg(0, 10)
+              moved = top.tobytes() != scr.tobytes()
+              pinned = a0[0] > 28 and a0[0] > 2 * a0[1]
+              print('VERDICT %s scrolled=%s header_at_top=%s toprows=%s size=%dx%d' % (tag, moved, pinned, a0, w, h))
+          PYEOF
+          python3 cmp.py | tee verdicts.txt
+      - name: Publish the shots
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sbprobe
+          name: sajo sticky bar probe shots
+          prerelease: true
+          make_latest: false
+          files: |
+            b-top.png
+            b-scrolled.png
+            a-top.png
+            a-scrolled.png
+            verdicts.txt
+            log.txt
