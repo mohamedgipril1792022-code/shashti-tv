@@ -1,4 +1,4 @@
-name: IPTV app 8 player bar
+name: IPTV app 9 tracks
 on:
   push:
     branches: [fix34]
@@ -22,7 +22,7 @@ jobs:
           gradle-version: '8.7'
       - name: Apply the patch
         run: |
-          cat .github/workflows/q1.b64 .github/workflows/q2.b64 .github/workflows/q3.b64 .github/workflows/q4.b64 .github/workflows/q5.b64 | base64 -d | gunzip > /tmp/p.diff
+          cat .github/workflows/q1.b64 .github/workflows/q2.b64 .github/workflows/q3.b64 .github/workflows/q4.b64 .github/workflows/q5.b64 .github/workflows/q6.b64 | base64 -d | gunzip > /tmp/p.diff
           wc -c /tmp/p.diff
           git apply --whitespace=nowarn /tmp/p.diff
       - name: Bundle hls.js inside the APK
@@ -42,8 +42,8 @@ jobs:
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: iptv-app8
-          name: IPTV app 8
+          tag_name: iptv-app9
+          name: IPTV app 9
           prerelease: true
           make_latest: false
           files: android/iptvapp/build/outputs/apk/release/*.apk
