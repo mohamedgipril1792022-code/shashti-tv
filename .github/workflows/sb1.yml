@@ -1,0 +1,106 @@
+name: sajo sticky bar probe 1
+
+on:
+  push:
+    branches: [emu-stickybar]
+    paths: [".github/workflows/sb1.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The apk that is on the box now (before)
+        run: |
+          curl -sL "https://github.com/${{ github.repository }}/releases/download/latest/shashti-tv.apk" -o before.apk
+          ls -l before.apk
+      - name: Apply the pinned-bar patch
+        run: |
+          set -e
+          echo 'LS0tIGEvd2ViL2luZGV4Lmh0bWwKKysrIGIvd2ViL2luZGV4Lmh0bWwKQEAgLTE1LDEwICsxNSwxMiBAQAogW2hpZGRlbl17ZGlzcGxheTpub25lIWltcG9ydGFudH0KICp7Ym94LXNpemluZzpib3JkZXItYm94Oy13ZWJraXQtdGFwLWhpZ2hsaWdodC1jb2xvcjp0cmFuc3BhcmVudH0KIGh0bWwsYm9keXttYXJnaW46MDtiYWNrZ3JvdW5kOnZhcigtLWJnKTtjb2xvcjp2YXIoLS10eHQpO2ZvbnQtZmFtaWx5OkNhaXJvLHN5c3RlbS11aSxzYW5zLXNlcmlmfQotYm9keXttaW4taGVpZ2h0OjEwMHZoO3BhZGRpbmctYm90dG9tOjQwcHh9Ci1oZWFkZXJ7cG9zaXRpb246c3RpY2t5O3RvcDowO3otaW5kZXg6NTtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxMHB4O3BhZGRpbmc6MTJweCBjbGFtcCgxMnB4LDN2dyw0MHB4KTtiYWNrZ3JvdW5kOmxpbmVhci1ncmFkaWVudCgjMjQxMzE2LCMxNjBlMTApO2JvcmRlci1ib3R0b206MXB4IHNvbGlkIHZhcigtLWxpbmUpfQorYm9keXttaW4taGVpZ2h0OjEwMHZoO3BhZGRpbmctYm90dG9tOjQwcHg7cGFkZGluZy10b3A6dmFyKC0taGRySCw5NnB4KX0KK2h0bWwudHZ0b3AgaGVhZGVye3RvcDp2YXIoLS10dnRvcCl9CitodG1se3Njcm9sbC1wYWRkaW5nLXRvcDpjYWxjKHZhcigtLWhkclRvcCwwcHgpICsgdmFyKC0taGRySCw5NnB4KSl9CitoZWFkZXJ7cG9zaXRpb246Zml4ZWQ7dG9wOnZhcigtLWhkclRvcCwwcHgpO2xlZnQ6MDtyaWdodDowO3otaW5kZXg6NTA7ZGlzcGxheTpmbGV4O2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6MTBweDtwYWRkaW5nOjEycHggY2xhbXAoMTJweCwzdncsNDBweCk7YmFja2dyb3VuZDpsaW5lYXItZ3JhZGllbnQoIzI0MTMxNiwjMTYwZTEwKTtib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5lKX0KIC8qINin2YTYqNmI2YPYszog2KfZhNiq2YTZgdiy2YrZiNmGINio2YrZgti1INij2LnZhNmJINin2YTYtNin2LTYqSAob3ZlcnNjYW4pIOKAlCDYp9mE2LTYsdmK2Lcg2KfZhNi52YTZiNmKINmK2YbYstmEINmG2LPYqNipINmF2YYg2KfYsdiq2YHYp9i5INin2YTYtNin2LTYqdiMINi52YTZiSDYp9mE2KrZhNmB2LLZitmI2YYg2KjYsyAqLwotaHRtbC50dnRvcCBib2R5e3BhZGRpbmctdG9wOnZhcigtLXR2dG9wKTtwYWRkaW5nLWJvdHRvbTp2YXIoLS10dmJvdCk7cGFkZGluZy1sZWZ0OnZhcigtLXR2c2lkZSk7cGFkZGluZy1yaWdodDp2YXIoLS10dnNpZGUpfQoraHRtbC50dnRvcCBib2R5e3BhZGRpbmctdG9wOmNhbGModmFyKC0taGRySCw5NnB4KSArIHZhcigtLXR2dG9wKSk7cGFkZGluZy1ib3R0b206dmFyKC0tdHZib3QpO3BhZGRpbmctbGVmdDp2YXIoLS10dnNpZGUpO3BhZGRpbmctcmlnaHQ6dmFyKC0tdHZzaWRlKX0KIC5sb2dve2ZvbnQtd2VpZ2h0OjkwMDtmb250LXNpemU6Y2xhbXAoMjJweCwyLjZ2dyw0MHB4KTtmbGV4OjE7d2hpdGUtc3BhY2U6bm93cmFwfQogLmxvZ28gYntjb2xvcjp2YXIoLS1yZWQpfQogLmhidG57YmFja2dyb3VuZDojMmExYTFkO2NvbG9yOiNmZmY7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1saW5lKTtib3JkZXItcmFkaXVzOjE0cHg7cGFkZGluZzo4cHggMTRweDtmb250OjcwMCBjbGFtcCgxNHB4LDEuNHZ3LDIycHgpIENhaXJvLHNhbnMtc2VyaWY7Y3Vyc29yOnBvaW50ZXI7d2hpdGUtc3BhY2U6bm93cmFwfQpAQCAtMTUxLDcgKzE1Myw3IEBACiBAbWVkaWEgKG1heC13aWR0aDo1MjBweCl7LmhidG4gLnR7ZGlzcGxheTpub25lfS5oYnRue3BhZGRpbmc6OHB4IDExcHh9fQogaHRtbCxib2R5e292ZXJmbG93LXg6aGlkZGVuO21heC13aWR0aDoxMDAlfQogI21vcmVCdG57ZGlzcGxheTpub25lfQotI21vcmVNZW51e3Bvc2l0aW9uOmZpeGVkO3RvcDo1OHB4O2xlZnQ6MTBweDt6LWluZGV4OjUwO2JhY2tncm91bmQ6IzI0MTMxNjtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmUpO2JvcmRlci1yYWRpdXM6MTRweDtwYWRkaW5nOjZweDttaW4td2lkdGg6MTcwcHg7Ym94LXNoYWRvdzowIDhweCAyOHB4IHJnYmEoMCwwLDAsLjYpfQorI21vcmVNZW51e3Bvc2l0aW9uOmZpeGVkO3RvcDpjYWxjKHZhcigtLWhkclRvcCwwcHgpICsgdmFyKC0taGRySCw5NnB4KSAtIDZweCk7bGVmdDoxMHB4O3otaW5kZXg6NTA7YmFja2dyb3VuZDojMjQxMzE2O2JvcmRlcjoxcHggc29saWQgdmFyKC0tbGluZSk7Ym9yZGVyLXJhZGl1czoxNHB4O3BhZGRpbmc6NnB4O21pbi13aWR0aDoxNzBweDtib3gtc2hhZG93OjAgOHB4IDI4cHggcmdiYSgwLDAsMCwuNil9CiAjbW9yZU1lbnVbaGlkZGVuXXtkaXNwbGF5Om5vbmV9CiAjbW9yZU1lbnUgYnV0dG9ue2Rpc3BsYXk6YmxvY2s7d2lkdGg6MTAwJTt0ZXh0LWFsaWduOnJpZ2h0O2JhY2tncm91bmQ6bm9uZTtjb2xvcjojZmZmO2JvcmRlcjowO2JvcmRlci1yYWRpdXM6MTBweDtwYWRkaW5nOjEycHggMTRweDtmb250OjcwMCAxNnB4IENhaXJvLHNhbnMtc2VyaWY7Y3Vyc29yOnBvaW50ZXJ9CiAjbW9yZU1lbnUgYnV0dG9uOmFjdGl2ZXtiYWNrZ3JvdW5kOiMzYTIzMjd9CkBAIC0xOTk0LDUgKzE5OTYsMTIgQEAKIG1tLmhpZGRlbj1mYWxzZX0pOwogZG9jdW1lbnQuYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLGNsb3NlKTt3aW5kb3cuYWRkRXZlbnRMaXN0ZW5lcigncmVzaXplJyxjbG9zZSl9KSgpOwogPC9zY3JpcHQ+Cis8c2NyaXB0PgorLyogU2FqbyBUVjogdGhlIHRvcCBiYXIgaXMgcGlubmVkOyBtZWFzdXJlIGl0IHNvIHRoZSBwYWdlIGFsd2F5cyBrZWVwcyBleGFjdGx5IHRoYXQgbXVjaCByb29tICovCisoZnVuY3Rpb24oKXtmdW5jdGlvbiBtKCl7dHJ5e3ZhciBoPWRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IoJ2hlYWRlcicpO2lmKGgpZG9jdW1lbnQuZG9jdW1lbnRFbGVtZW50LnN0eWxlLnNldFByb3BlcnR5KCctLWhkckgnLGgub2Zmc2V0SGVpZ2h0KydweCcpO31jYXRjaChlKXt9fQorbSgpO3dpbmRvdy5hZGRFdmVudExpc3RlbmVyKCdyZXNpemUnLG0pO3dpbmRvdy5hZGRFdmVudExpc3RlbmVyKCdvcmllbnRhdGlvbmNoYW5nZScsbSk7Citkb2N1bWVudC5hZGRFdmVudExpc3RlbmVyKCdET01Db250ZW50TG9hZGVkJyxtKTtzZXRUaW1lb3V0KG0sNDAwKTtzZXRUaW1lb3V0KG0sMTUwMCk7c2V0VGltZW91dChtLDQwMDApOwordHJ5e2lmKGRvY3VtZW50LmZvbnRzJiZkb2N1bWVudC5mb250cy5yZWFkeSlkb2N1bWVudC5mb250cy5yZWFkeS50aGVuKG0pO31jYXRjaChlKXt9fSkoKTsKKzwvc2NyaXB0PgogPC9ib2R5PgogPC9odG1sPgo=' | base64 -d > sticky.patch
+          patch -p1 < sticky.patch
+          echo markers:
+          grep -c "position:fixed;top:var(--hdrTop,0px)" web/index.html
+          grep -c "hdrH" web/index.html
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Version for the probe build
+        run: |
+          code=$(( 30000 + ${{ github.run_number }} ))
+          sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+      - name: Build the after apk
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb root || true
+            sleep 3
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb shell settings put global window_animation_scale 0 || true
+            adb install -r before.apk
+            adb shell setprop debug.shashti.tv 1
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > b-top.png
+            for i in 1 2 3 4 5 6; do adb shell input keyevent 20; sleep 1; done
+            sleep 4
+            adb exec-out screencap -p > b-scrolled.png
+            adb shell am force-stop com.shashti.tv
+            adb uninstall com.shashti.tv || true
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            adb shell setprop debug.shashti.tv 1
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > a-top.png
+            for i in 1 2 3 4 5 6; do adb shell input keyevent 20; sleep 1; done
+            sleep 4
+            adb exec-out screencap -p > a-scrolled.png
+            adb logcat -d > log.txt || true
+      - name: Compare the strip at the top (the bar must not move)
+        run: |
+          set -e
+          for p in b a; do
+            ffmpeg -loglevel error -y -i $p-top.png -vf "crop=iw:150:0:0" $p-top-strip.png
+            ffmpeg -loglevel error -y -i $p-scrolled.png -vf "crop=iw:150:0:0" $p-scrolled-strip.png
+          done
+          md5sum *strip.png
+          for p in b a; do
+            if cmp -s $p-top.png $p-scrolled.png; then echo "VERDICT $p scrolled=False"; 
+            elif cmp -s $p-top-strip.png $p-scrolled-strip.png; then echo "VERDICT $p scrolled=True pinned=True";
+            else echo "VERDICT $p scrolled=True pinned=False"; fi
+          done
+      - name: Save on the branch
+        run: |
+          git config user.name "ci"; git config user.email "ci@example.invalid"
+          rm -rf sb1
+          mkdir -p sb1
+          cp b-top.png b-scrolled.png a-top.png a-scrolled.png b-top-strip.png b-scrolled-strip.png a-top-strip.png a-scrolled-strip.png sb1/ || true
+          cp log.txt sb1/ || true
+          git add -f sb1
+          git commit -m "sajo sticky bar probe results" || true
+          for i in 1 2 3 4 5; do
+            git fetch origin emu-stickybar && git rebase origin/emu-stickybar && git push origin HEAD:emu-stickybar && break
+            sleep 12
+          done
