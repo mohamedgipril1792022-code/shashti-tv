@@ -1,4 +1,5 @@
 name: IPTV app 10 settings
+# build rev 2: fix View.setTextColor cast
 on:
   push:
     branches: [fix34]
