@@ -15,10 +15,12 @@
 [hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Cairo,system-ui,sans-serif}
-body{min-height:100vh;padding-bottom:40px}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px clamp(12px,3vw,40px);background:linear-gradient(#241316,#160e10);border-bottom:1px solid var(--line)}
+body{min-height:100vh;padding-bottom:40px;padding-top:var(--hdrH,96px)}
+html{scroll-padding-top:var(--hdrH,96px)}
+header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:10px;padding:12px clamp(12px,3vw,40px);background:linear-gradient(#241316,#160e10);border-bottom:1px solid var(--line)}
 /* البوكس: التلفزيون بيقص أعلى الشاشة (overscan) — الشريط العلوي ينزل نسبة من ارتفاع الشاشة، على التلفزيون بس */
-html.tvtop body{padding-top:var(--tvtop);padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}
+html.tvtop header{padding-top:calc(12px + var(--tvtop))}
+html.tvtop body{padding-top:var(--hdrH,96px);padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}
 .logo{font-weight:900;font-size:clamp(22px,2.6vw,40px);flex:1;white-space:nowrap}
 .logo b{color:var(--red)}
 .hbtn{background:#2a1a1d;color:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px;font:700 clamp(14px,1.4vw,22px) Cairo,sans-serif;cursor:pointer;white-space:nowrap}
@@ -151,7 +153,7 @@ html.light .fbtn.del{background:transparent;color:#d33}
 @media (max-width:520px){.hbtn .t{display:none}.hbtn{padding:8px 11px}}
 html,body{overflow-x:hidden;max-width:100%}
 #moreBtn{display:none}
-#moreMenu{position:fixed;top:58px;left:10px;z-index:50;background:#241316;border:1px solid var(--line);border-radius:14px;padding:6px;min-width:170px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+#moreMenu{position:fixed;top:calc(var(--hdrH,96px) - 6px);left:10px;z-index:50;background:#241316;border:1px solid var(--line);border-radius:14px;padding:6px;min-width:170px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
 #moreMenu[hidden]{display:none}
 #moreMenu button{display:block;width:100%;text-align:right;background:none;color:#fff;border:0;border-radius:10px;padding:12px 14px;font:700 16px Cairo,sans-serif;cursor:pointer}
 #moreMenu button:active{background:#3a2327}
@@ -1293,11 +1295,7 @@ const UIK='shashti-ui';let UI={theme:'dark',zoom:1};try{Object.assign(UI,JSON.pa
   return ((navigator.maxTouchPoints||0)===0)&&w>h}catch(e){return false}}
 try{if(tvLike())document.documentElement.classList.add('tvtop')}catch(e){}
 /* البوكس: الشريط العلوي يفضل ثابت فوق مهما نزل — sticky بيتكسر مع الزوم، فبنثبّته بإحناة على السكرول */
-(function(){if(!tvLike())return;var hd=document.querySelector('header');if(!hd)return;hd.style.position='relative';hd.style.top='0';hd.style.zIndex='60';var rf=0;
- function pinH(){rf=0;var y=window.scrollY||document.documentElement.scrollTop||0;hd.style.transform='translateY('+y+'px)';}
- addEventListener('scroll',function(){if(!rf)rf=requestAnimationFrame(pinH)},{passive:true});
- addEventListener('resize',pinH);pinH();
- setInterval(pinH,1200);})();
+/* الشريط ثابت بالـCSS (position:fixed) — مفيش إحناة سكرول، فمش بينزل مع الصفحة */
 setTimeout(function(){try{if(tvLike())document.documentElement.classList.add('tvtop')}catch(e){}},1500);
 // v171: طلبه: المسلسل بلاطة واحدة في تكملة المشاهدة — مرة واحدة بس نرجّع «كل الحلقات» لوضع التجميع (يقدر يغيّره بعدها من الإعدادات)
 if(!UI.m171){UI.allEps=false;UI.m171=1;try{localStorage.setItem(UIK,JSON.stringify(UI))}catch(e){}}   // الترتيب الافتراضي الجديد للتثبيت الجديد بس — ترتيبه المحفوظ بإيده ميتمسش
@@ -1993,6 +1991,13 @@ mm.innerHTML='';['addCont','addRm','editBtn','kidsBtn'].forEach(function(id){var
 var m=document.createElement('button');m.textContent=b.textContent.replace(/\s+/g,' ').trim();m.addEventListener('click',function(ev){ev.stopPropagation();close();b.click()});mm.appendChild(m)});
 mm.hidden=false});
 document.addEventListener('click',close);window.addEventListener('resize',close)})();
+</script>
+<script>
+/* Sajo TV: the top bar is pinned; measure it so the page always keeps exactly that much room */
+(function(){function m(){try{var h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hdrH',h.offsetHeight+'px');}catch(e){}}
+m();window.addEventListener('resize',m);window.addEventListener('orientationchange',m);
+document.addEventListener('DOMContentLoaded',m);setTimeout(m,400);setTimeout(m,1500);setTimeout(m,4000);
+try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(m);}catch(e){}})();
 </script>
 </body>
 </html>
