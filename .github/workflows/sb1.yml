@@ -1,4 +1,4 @@
-name: sajo sticky bar probe 2
+name: sajo sticky bar probe 3
 
 on:
   push:
@@ -95,18 +95,19 @@ jobs:
               moved = hashlib.md5(top.tobytes()).hexdigest() != hashlib.md5(scr.tobytes()).hexdigest()
               print('VERDICT %s scrolled=%s pinned=%s size=%dx%d' % (tag, moved, t == c, w, h))
           PYEOF
-          python3 cmp.py
-      - name: Save on the branch
+          python3 cmp.py | tee verdicts.txt
+      - name: Publish the shots
         if: always()
-        run: |
-          git config user.name "ci"; git config user.email "ci@example.invalid"
-          rm -rf sb1
-          mkdir -p sb1
-          cp b-top.png b-scrolled.png a-top.png a-scrolled.png b-top-strip.png b-scrolled-strip.png a-top-strip.png a-scrolled-strip.png sb1/ || true
-          cp log.txt sb1/ || true
-          git add -f sb1
-          git commit -m "sajo sticky bar probe results" || true
-          for i in 1 2 3 4 5; do
-            git fetch origin emu-stickybar && git rebase origin/emu-stickybar && git push origin HEAD:emu-stickybar && break
-            sleep 12
-          done
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sbprobe
+          name: sajo sticky bar probe shots
+          prerelease: true
+          make_latest: false
+          files: |
+            b-top.png
+            b-scrolled.png
+            a-top.png
+            a-scrolled.png
+            verdicts.txt
+            log.txt
