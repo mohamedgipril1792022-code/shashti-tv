@@ -45,6 +45,8 @@ public class AdBlock {
     private final Context ctx;
     private Map<String, String> aliases;
     private final LinkedHashSet<String> log = new LinkedHashSet<>();
+    /** عدد الطلبات اللي اتمنعت على الصفحة اللي على الشاشة (بيتصفّر مع كل صفحة) */
+    private final java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
     private volatile FilterEngine engine = new FilterEngine();
     public volatile boolean ready = false;
 
@@ -144,12 +146,14 @@ public class AdBlock {
         if (playerFile(url)) return null;
         String h = FilterEngine.hostOf(url.toLowerCase(java.util.Locale.ROOT));
         for (String b : LOCAL_BLOCK) if (FilterEngine.onDomain(h, b)) {
+            hits.incrementAndGet();
             synchronized (log) { log.remove(h); log.add(h); if (log.size() > 60) log.remove(log.iterator().next()); }
             return "";
         }
         String r = engine.match(url, pageHost, type);
         if (r == null) return null;
         if (hostAllowed(pageHost, h)) return null;
+        hits.incrementAndGet();
         synchronized (log) { log.remove(h); log.add(h); if (log.size() > 60) log.remove(log.iterator().next()); }
         return r;
     }
@@ -171,7 +175,9 @@ public class AdBlock {
 
     // ---- what was blocked on the current page, and letting one server through on one site
 
-    public void clearLog() { synchronized (log) { log.clear(); } }
+    public void clearLog() { synchronized (log) { log.clear(); } hits.set(0); }
+    /** كام طلب إعلان اتمنع على الصفحة دي */
+    public int count() { return hits.get(); }
     public List<String> blockedHosts() { synchronized (log) { List<String> l = new ArrayList<>(log); java.util.Collections.reverse(l); return l; } }
 
     private Set<String> allowedHosts() { return prefs.getStringSet("ah", new HashSet<>()); }

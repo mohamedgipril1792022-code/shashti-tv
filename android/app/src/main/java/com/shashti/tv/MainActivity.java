@@ -64,6 +64,16 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private static final int FILE_REQ = 41;
 
+    // ---- عدّاد الإعلانات: شريحة صغيرة بتقول كام إعلان اتمنع على الصفحة دي
+    private android.widget.TextView adChip;
+    private int adChipN = 0;
+    private final Runnable hideAdChip = () -> { if (adChip != null) adChip.setVisibility(View.GONE); };
+
+    // ---- إصلاح الصفحة: زوم ونص ونسخة الموقع لكل دومين، وإخفاء عناصر بيحفظها المستخدم
+    private static final String FIX_PREFS = "fixes";
+    private static final String DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+    private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36";
+
     private WebView web;
     private FrameLayout root;
     private View customView;
@@ -144,6 +154,7 @@ public class MainActivity extends Activity {
         cursor = new CursorView(this);
         cursor.setVisibility(View.GONE);
         root.addView(cursor, new FrameLayout.LayoutParams(-1, -1));
+        buildAdChip();
         if (!isTv) { buildPhoneMenuButton(); buildZoomBar(); }   // phone only: the box stays exactly as it was
         if (isTv) {
             // letterbox: كل الـroot جوه إطار بمقاس «مقاس الشاشة» في النص — أي قص من التلفزيون يقع على الحواف الفاضية
@@ -201,6 +212,9 @@ public class MainActivity extends Activity {
             // continue watching (progress + resume): every page, box and phone
             String wt = asset("watch.js");
             if (wt != null) WebViewCompat.addDocumentStartJavaScript(web, wt, Collections.singleton("*"));
+            // كمّل من مكانك: مكان السكرول في كل صفحة (تلفزيون وموبايل)
+            String sc = asset("scroll.js");
+            if (sc != null) WebViewCompat.addDocumentStartJavaScript(web, sc, Collections.singleton("*"));
             // YouTube's ad blocking alone, on youtube.com only (the box gets it without the rest)
             if (!fullMode()) {
                 String yt = asset("yt.js");
@@ -291,6 +305,7 @@ public class MainActivity extends Activity {
                         } else if (!u.equals(unwrapTarget) || System.currentTimeMillis() - unwrapAt > 6000) { unwrapTarget = null; }
                     } catch (Exception ignored) { }
                 }
+                showAdChip();   // كام إعلان اتمنع على الصفحة دي
                 if (pageHost != null) { pageUrl = u; pageTitle = v.getTitle() == null ? "" : v.getTitle(); rescueRetries = 0; pendingRescueUrl = null; }   // the remote's box map: TV only
                 updatePhoneButton();
                 if (pendingAdd != null && atHome()) {
@@ -317,6 +332,7 @@ public class MainActivity extends Activity {
                 if (!"http".equals(sc) && !"https".equals(sc)) { logLine("⛔ رابط تطبيق: " + r.getUrl()); return r.isForMainFrame() || r.hasGesture(); }
                 // box: YouTube opens in its TV interface (made for the remote, full-screen video)
                 if (r.isForMainFrame()) trackLaunch(r);
+                if (r.isForMainFrame()) applyFixUA(r.getUrl().toString());
                 if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
@@ -757,7 +773,7 @@ public class MainActivity extends Activity {
     }
 
     private void applyZoom() {
-        if (isTv) return;
+        // حجم الكلام لكل دومين — على التلفزيون كمان؛ ١٠٠٪ يعني زي ما هو (مفيش تغيير على أي موقع متظبط قبل كده)
         web.getSettings().setTextZoom(pageHost == null ? 100 : getSharedPreferences("adblock", MODE_PRIVATE).getInt(zoomKey(), 100));
     }
 
@@ -1723,6 +1739,399 @@ public class MainActivity extends Activity {
             }).show();
     }
 
+    // ---------------------------------------------------------------- إصلاح الصفحة (لكل دومين)
+
+    /** إصلاحات المواقع: {"host":{"ua":"desk"|"mob","hide":["selector",...]}} — الزوم محفوظ في tz_<host> زي الأول */
+    private org.json.JSONObject fixesAll() {
+        try { return new org.json.JSONObject(getSharedPreferences(FIX_PREFS, MODE_PRIVATE).getString("m", "{}")); }
+        catch (Exception e) { return new org.json.JSONObject(); }
+    }
+
+    private org.json.JSONObject fixFor(String host) {
+        if (host == null) return new org.json.JSONObject();
+        org.json.JSONObject f = fixesAll().optJSONObject(FilterEngine.base(host));
+        return f == null ? new org.json.JSONObject() : f;
+    }
+
+    private void saveFixFor(String host, org.json.JSONObject f) {
+        if (host == null) return;
+        try {
+            org.json.JSONObject all = fixesAll();
+            String b = FilterEngine.base(host);
+            if (f == null || f.length() == 0) all.remove(b); else all.put(b, f);
+            getSharedPreferences(FIX_PREFS, MODE_PRIVATE).edit().putString("m", all.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private void clearFixes(String host) {
+        if (host == null) return;
+        try {
+            org.json.JSONObject all = fixesAll();
+            all.remove(FilterEngine.base(host));
+            getSharedPreferences(FIX_PREFS, MODE_PRIVATE).edit().putString("m", all.toString()).apply();
+        } catch (Exception ignored) { }
+        getSharedPreferences("adblock", MODE_PRIVATE).edit().remove(zoomKey()).apply();
+    }
+
+    /** قواعد الإخفاء اللي المستخدم عملها بنفسه على الدومين ده — بتتضاف لقواعد القوايم */
+    private String fixCss(String host) {
+        if (host == null) return "";
+        org.json.JSONArray h = fixFor(host).optJSONArray("hide");
+        if (h == null || h.length() == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < h.length(); i++) {
+            String sel = h.optString(i, "");
+            if (sel == null || sel.isEmpty()) continue;
+            sb.append(sel).append("{display:none!important}");
+        }
+        return sb.toString();
+    }
+
+    private int hideCount(String host) {
+        org.json.JSONArray h = fixFor(host).optJSONArray("hide");
+        return h == null ? 0 : h.length();
+    }
+
+    private void addHideRule(String host, String sel) {
+        if (host == null || sel == null || sel.isEmpty()) return;
+        try {
+            org.json.JSONObject f = fixFor(host);
+            org.json.JSONArray h = f.optJSONArray("hide");
+            if (h == null) h = new org.json.JSONArray();
+            for (int i = 0; i < h.length(); i++) if (sel.equals(h.optString(i))) return;
+            h.put(sel);
+            f.put("hide", h);
+            saveFixFor(host, f);
+        } catch (Exception ignored) { }
+    }
+
+    private void delHideRule(String host, String sel) {
+        if (host == null || sel == null) return;
+        try {
+            org.json.JSONObject f = fixFor(host);
+            org.json.JSONArray h = f.optJSONArray("hide");
+            if (h == null) return;
+            org.json.JSONArray out = new org.json.JSONArray();
+            for (int i = 0; i < h.length(); i++) if (!sel.equals(h.optString(i))) out.put(h.optString(i));
+            if (out.length() == 0) f.remove("hide"); else f.put("hide", out);
+            saveFixFor(host, f);
+        } catch (Exception ignored) { }
+    }
+
+    /** الإخفاء الجديد بيشتغل على الصفحة المفتوحة على طول، من غير إعادة تحميل */
+    private void applyHideNow(String sel) {
+        if (sel == null || sel.isEmpty()) return;
+        web.evaluateJavascript("(function(){try{var s=document.getElementById('sajoFix');if(!s){s=document.createElement('style');s.id='sajoFix';(document.head||document.documentElement).appendChild(s)}s.textContent+="
+            + org.json.JSONObject.quote(sel + "{display:none!important}") + "}catch(e){}})()", null);
+    }
+
+    /** نسخة الموقع (كمبيوتر / موبايل / العادية) اللي المستخدم اختارها للدومين ده */
+    private void applyFixUA(String url) {
+        try {
+            String host = url == null ? null : Uri.parse(url).getHost();
+            String ua = baseUA;
+            String mode = fixFor(host).optString("ua", "");
+            if ("desk".equals(mode)) ua = DESKTOP_UA;
+            else if ("mob".equals(mode)) ua = MOBILE_UA;
+            WebSettings st = web.getSettings();
+            if (ua != null && !ua.equals(st.getUserAgentString())) st.setUserAgentString(ua);
+        } catch (Exception ignored) { }
+    }
+
+    /** بيطلّع محدد CSS للعنصر اللي تحت الماوس: تاج، #id، كلاسين، و:nth-of-type لما يلزم */
+    private static final String PICK_JS =
+        "(function(){function selOf(e){if(!e||e.nodeType!==1||e===document.body||e===document.documentElement)return '';" +
+        "var p=[],n=e,d=0;while(n&&n.nodeType===1&&n!==document.body&&n!==document.documentElement&&d<6){" +
+        "var t=n.tagName.toLowerCase(),k=t;" +
+        "if(n.id&&/^[A-Za-z][\\w-]*$/.test(n.id)){p.unshift('#'+n.id);break}" +
+        "var cl='';try{cl=(n.className&&n.className.toString?n.className.toString():'').trim().split(/\\s+/).filter(function(c){return c&&!/^(active|hover|on|show|visible|open|selected|focus)$/i.test(c)}).slice(0,2).join('.')}catch(x){}" +
+        "if(cl)k+='.'+cl;" +
+        "var par=n.parentElement;if(par){var same=0,idx=0,ch=par.children;for(var i=0;i<ch.length;i++){if(ch[i].tagName===n.tagName){same++;if(ch[i]===n)idx=same}}if(same>1)k+=':nth-of-type('+idx+')'}" +
+        "p.unshift(k);n=par;d++}return p.join(' > ')}" +
+        "var x=arguments[0],y=arguments[1];var el=document.elementFromPoint(x,y);if(!el)return '{}';" +
+        "var s=selOf(el),r=el.getBoundingClientRect();" +
+        "return JSON.stringify({sel:s,tag:el.tagName.toLowerCase(),w:Math.round(r.width),h:Math.round(r.height),txt:(el.innerText||el.getAttribute('alt')||el.getAttribute('src')||'').toString().trim().slice(0,60)})})";
+
+    private void pickAtCursor(boolean adReport) {
+        if (pageHost == null) { Toast.makeText(this, "افتح موقع الأول", Toast.LENGTH_SHORT).show(); return; }
+        if (cursor == null || cursor.x < 0) { Toast.makeText(this, "حرّك الماوس على العنصر الأول وبعدين اختار تاني", Toast.LENGTH_LONG).show(); return; }
+        float d = getResources().getDisplayMetrics().density;
+        int x = Math.round(Math.max(0, cursor.x) / d), y = Math.round(Math.max(0, cursor.y) / d);
+        web.evaluateJavascript(PICK_JS + "(" + x + "," + y + ")", v -> {
+            String sel = "", tag = "", txt = "";
+            try {
+                if (v != null && !v.equals("null")) {
+                    Object o = new org.json.JSONTokener(v).nextValue();
+                    if (o instanceof String) o = new org.json.JSONTokener((String) o).nextValue();
+                    org.json.JSONObject j = (org.json.JSONObject) o;
+                    sel = j.optString("sel", ""); tag = j.optString("tag", ""); txt = j.optString("txt", "");
+                }
+            } catch (Exception ignored) { }
+            if (sel.isEmpty()) { Toast.makeText(this, "مفيش عنصر تحت الماوس", Toast.LENGTH_SHORT).show(); return; }
+            if (adReport) { learnedAd(sel, tag, txt); return; }
+            addHideRule(pageHost, sel);
+            applyHideNow(sel);
+            Toast.makeText(this, "🙈 اتخبّى واتحفظ للموقع ده: " + sel, Toast.LENGTH_LONG).show();
+        });
+    }
+
+    /** «إعلان عدّى»: العنصر اللي عدّى بيتحفظ كقاعدة إخفاء للموقع ده + بيتسجل في عدّاد البلاغات */
+    private void learnedAd(String sel, String tag, String txt) {
+        addHideRule(pageHost, sel);
+        applyHideNow(sel);
+        try {
+            org.json.JSONObject all = new org.json.JSONObject(getSharedPreferences("adrep", MODE_PRIVATE).getString("m", "{}"));
+            String b = FilterEngine.base(pageHost);
+            org.json.JSONArray arr = all.optJSONArray(b);
+            if (arr == null) arr = new org.json.JSONArray();
+            arr.put(new org.json.JSONObject().put("sel", sel).put("tag", tag).put("txt", txt).put("at", System.currentTimeMillis()));
+            all.put(b, arr);
+            getSharedPreferences("adrep", MODE_PRIVATE).edit().putString("m", all.toString()).apply();
+        } catch (Exception ignored) { }
+        Toast.makeText(this, "🚩 اتبلّغ — الإعلان ده مش هيظهر تاني على الموقع ده", Toast.LENGTH_LONG).show();
+    }
+
+    // ---------------------------------------------------------------- عدّاد الإعلانات و«إعلان عدّى»
+
+    private void buildAdChip() {
+        float d = getResources().getDisplayMetrics().density;
+        adChip = new android.widget.TextView(this);
+        adChip.setTextColor(0xFFFFFFFF);
+        adChip.setTextSize(isTv ? 16 : 13);
+        adChip.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xB3123A2E); bg.setCornerRadius(14 * d); bg.setStroke((int) (1.5f * d), 0x8055D6A0);
+        adChip.setBackground(bg);
+        adChip.setPadding((int) (12 * d), (int) (5 * d), (int) (12 * d), (int) (5 * d));
+        adChip.setFocusable(false);
+        adChip.setClickable(false);
+        adChip.setAlpha(0.92f);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.END);
+        lp.setMargins(0, (int) (18 * d), (int) (18 * d), 0);
+        adChip.setVisibility(View.GONE);
+        root.addView(adChip, lp);
+    }
+
+    /** بيتحدّث بعد كل صفحة: «اتمنع N» وبيختفي لوحده بعد شوية (مش بياخد فوكس، الريموت مش بيتلخبط) */
+    private void showAdChip() {
+        if (adChip == null || adblock == null) return;
+        final int n = adblock.count();
+        adChipN = n;
+        runOnUiThread(() -> {
+            if (n <= 0) { adChip.setVisibility(View.GONE); return; }
+            adChip.setText("🛡 اتمنع " + n);
+            adChip.setVisibility(View.VISIBLE);
+            adChip.bringToFront();
+            adChip.removeCallbacks(hideAdChip);
+            adChip.postDelayed(hideAdChip, 8000);
+        });
+    }
+
+    private int reportCount(String host) {
+        try {
+            org.json.JSONArray a = new org.json.JSONObject(getSharedPreferences("adrep", MODE_PRIVATE).getString("m", "{}")).optJSONArray(FilterEngine.base(host));
+            return a == null ? 0 : a.length();
+        } catch (Exception e) { return 0; }
+    }
+
+    private void showAdMenu() {
+        if (pageHost == null) { Toast.makeText(this, "افتح موقع الأول", Toast.LENGTH_SHORT).show(); return; }
+        final int n = adblock.count(), rep = reportCount(pageHost);
+        String[] items = {
+            "🚩 إعلان عدّى — علّمني عليه (بيتحفظ للموقع ده)",
+            "👀 شوف السيرفرات اللي اتمنعت (" + adblock.blockedHosts().size() + ")",
+            "🧾 بلاغاتي على الموقع ده (" + rep + ")",
+            "↩️ ارجع لبلاغ سابق وامسحه"
+        };
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("🛡 الإعلانات: اتمنع " + n + " على الصفحة دي")
+            .setItems(items, (dlg, w) -> {
+                switch (w) {
+                    case 0:
+                        Toast.makeText(this, "حرّك الماوس على الإعلان اللي عدّى وبعدين اختار البلاغ", Toast.LENGTH_LONG).show();
+                        pickAtCursor(true);
+                        break;
+                    case 1: {
+                        StringBuilder b = new StringBuilder();
+                        for (String h : adblock.blockedHosts()) b.append("• ").append(h).append("\n");
+                        if (b.length() == 0) b.append("مفيش حاجة اتمنعت على الصفحة دي");
+                        new android.app.AlertDialog.Builder(this).setTitle("👀 اللي اتمنع").setMessage(b.toString()).setPositiveButton("تمام", null).show();
+                        break;
+                    }
+                    case 2: showReports(pageHost); break;
+                    case 3: showReports(pageHost); break;
+                }
+            })
+            .show();
+    }
+
+    private void showReports(final String host) {
+        final org.json.JSONArray arr;
+        try {
+            arr = new org.json.JSONObject(getSharedPreferences("adrep", MODE_PRIVATE).getString("m", "{}")).optJSONArray(FilterEngine.base(host));
+        } catch (Exception e) { return; }
+        if (arr == null || arr.length() == 0) {
+            Toast.makeText(this, "مفيش بلاغات على الموقع ده", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String[] items = new String[arr.length()];
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            String t = o == null ? "" : o.optString("txt", "");
+            if (t.length() > 40) t = t.substring(0, 40);
+            items[i] = "🚩 " + (t.isEmpty() ? (o == null ? "بلاغ" : o.optString("tag", "بلاغ")) : t);
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("🧾 بلاغاتي على " + FilterEngine.base(host))
+            .setItems(items, (dlg, w) -> {
+                org.json.JSONObject o = arr.optJSONObject(w);
+                if (o == null) return;
+                String sel = o.optString("sel", "");
+                delHideRule(host, sel);
+                try {
+                    org.json.JSONArray out = new org.json.JSONArray();
+                    for (int i = 0; i < arr.length(); i++) if (i != w) out.put(arr.optJSONObject(i));
+                    org.json.JSONObject all = new org.json.JSONObject(getSharedPreferences("adrep", MODE_PRIVATE).getString("m", "{}"));
+                    if (out.length() == 0) all.remove(FilterEngine.base(host)); else all.put(FilterEngine.base(host), out);
+                    getSharedPreferences("adrep", MODE_PRIVATE).edit().putString("m", all.toString()).apply();
+                } catch (Exception ignored) { }
+                Toast.makeText(this, "البلاغ اتشال وقاعدة الإخفاء بتاعته اتمسحت", Toast.LENGTH_LONG).show();
+                web.reload();
+            })
+            .show();
+    }
+
+    // ---------------------------------------------------------------- كمّل من مكانك (سكرول)
+
+    private org.json.JSONObject resumeAll() {
+        try { return new org.json.JSONObject(getSharedPreferences("resume", MODE_PRIVATE).getString("m", "{}")); }
+        catch (Exception e) { return new org.json.JSONObject(); }
+    }
+
+    /** مكان السكرول المحفوظ للصفحة دي (0 = مفيش) */
+    private int scrollAtFor(String url) {
+        if (url == null) return 0;
+        org.json.JSONObject o = resumeAll().optJSONObject(url);
+        return o == null ? 0 : o.optInt("y", 0);
+    }
+
+    private void saveScrollFor(String url, int y) {
+        if (url == null) return;
+        try {
+            org.json.JSONObject all = resumeAll();
+            org.json.JSONObject o = all.optJSONObject(url);
+            if (o == null) o = new org.json.JSONObject();
+            o.put("y", y);
+            o.put("at", System.currentTimeMillis());
+            all.put(url, o);
+            // آخر ٢٠٠ صفحة بس
+            while (all.length() > 200) {
+                String oldest = null; long oa = Long.MAX_VALUE;
+                java.util.Iterator<String> it = all.keys();
+                while (it.hasNext()) { String k = it.next(); org.json.JSONObject w = all.optJSONObject(k); long t = w == null ? 0 : w.optLong("at"); if (t < oa) { oa = t; oldest = k; } }
+                if (oldest == null) break;
+                all.remove(oldest);
+            }
+            getSharedPreferences("resume", MODE_PRIVATE).edit().putString("m", all.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private void forgetScroll(String url) {
+        if (url == null) return;
+        try {
+            org.json.JSONObject all = resumeAll();
+            all.remove(url);
+            getSharedPreferences("resume", MODE_PRIVATE).edit().putString("m", all.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** «ابدأ من الأول»: بيمسح آخر موضع للصفحة دي (سكرول وفيديو) ويرجّع الفيديو للصفر */
+    private void startOver() {
+        final String url = web.getUrl();
+        if (url == null) return;
+        forgetScroll(url);
+        try {
+            org.json.JSONObject all = watchAll();
+            all.remove(url);
+            getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+        } catch (Exception ignored) { }
+        web.evaluateJavascript("(function(){try{window.scrollTo(0,0);var vs=document.querySelectorAll('video');" +
+            "for(var i=0;i<vs.length;i++){try{vs[i].currentTime=0}catch(e){}}return 'ok'}catch(e){return 'no'}})()", null);
+        Toast.makeText(this, "⏮ الصفحة رجعت من الأول — آخر موضع اتمسح", Toast.LENGTH_LONG).show();
+    }
+
+    private void showFixMenu() {
+        if (pageHost == null) { Toast.makeText(this, "افتح موقع الأول", Toast.LENGTH_SHORT).show(); return; }
+        final String host = pageHost;
+        org.json.JSONObject f = fixFor(host);
+        String ua = f.optString("ua", "");
+        final int z = getSharedPreferences("adblock", MODE_PRIVATE).getInt(zoomKey(), 100);
+        final int n = hideCount(host);
+        final String[] items = {
+            "🔠 كبّر الكلام (دلوقتي " + z + "٪)",
+            "🔡 صغّر الكلام",
+            "↩️ رجّع حجم الكلام ١٠٠٪",
+            "desk".equals(ua) ? "🖥 نسخة الكمبيوتر شغالة (رجّعها عادية)" : "🖥 افتح الموقع بنسخة الكمبيوتر",
+            "🙈 اخفي العنصر اللي تحت الماوس (وافتكره للموقع ده)",
+            "🧾 إصلاحاتي على الموقع ده (" + n + " عنصر مخفي)"
+        };
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("🛠 إصلاح " + FilterEngine.base(host))
+            .setItems(items, (dlg, w) -> {
+                switch (w) {
+                    case 0: zoomText(10); break;
+                    case 1: zoomText(-10); break;
+                    case 2: {
+                        getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt(zoomKey(), 100).apply();
+                        web.getSettings().setTextZoom(100);
+                        Toast.makeText(this, "حجم الكلام رجع ١٠٠٪", Toast.LENGTH_SHORT).show();
+                        break;
+                    }
+                    case 3: {
+                        try {
+                            org.json.JSONObject nf = fixFor(host);
+                            if ("desk".equals(ua)) nf.remove("ua"); else nf.put("ua", "desk");
+                            saveFixFor(host, nf);
+                        } catch (Exception ignored) { }
+                        Toast.makeText(this, "desk".equals(ua) ? "رجعت النسخة العادية — بعيد التحميل" : "الموقع هيفتح بنسخة الكمبيوتر", Toast.LENGTH_LONG).show();
+                        applyFixUA(web.getUrl());
+                        web.reload();
+                        break;
+                    }
+                    case 4: pickAtCursor(false); break;
+                    case 5: showFixesList(host); break;
+                }
+            })
+            .show();
+    }
+
+    private void showFixesList(final String host) {
+        org.json.JSONObject f = fixFor(host);
+        final org.json.JSONArray h = f.optJSONArray("hide");
+        final String ua = f.optString("ua", "");
+        final int z = getSharedPreferences("adblock", MODE_PRIVATE).getInt(zoomKey(), 100);
+        int cnt = h == null ? 0 : h.length();
+        String[] items = new String[cnt + 2];
+        for (int i = 0; i < cnt; i++) items[i] = "❌ " + h.optString(i);
+        items[cnt] = "↩️ رجّع كل حاجة زي الأول على " + FilterEngine.base(host);
+        items[cnt + 1] = "ℹ النسخة: " + ("desk".equals(ua) ? "كمبيوتر" : "عادية") + " · حجم الكلام " + z + "٪";
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("🧾 إصلاحاتي على " + FilterEngine.base(host))
+            .setItems(items, (dlg, w) -> {
+                if (w < cnt) {
+                    delHideRule(host, h.optString(w));
+                    Toast.makeText(this, "اتشال — هيتطبق مع إعادة التحميل", Toast.LENGTH_SHORT).show();
+                    web.reload();
+                } else if (w == cnt) {
+                    clearFixes(host);
+                    applyFixUA(web.getUrl());
+                    Toast.makeText(this, "كل إصلاحات الموقع اتشالت", Toast.LENGTH_LONG).show();
+                    web.reload();
+                }
+            })
+            .show();
+    }
+
     private void showSiteMenu() {
         final String url = web.getUrl();
         final String title = web.getTitle() == null ? "" : web.getTitle();
@@ -1746,7 +2155,10 @@ public class MainActivity extends Activity {
             autoFs() ? "⛶ ملء الشاشة أول ما أدوس على المشغّل: شغال (اقفله)" : "⛶ ملء الشاشة أول ما أدوس على المشغّل: مقفول (شغّله)",
             !isTv ? "ℹ أدوات المواقع شغالة على الموبايل" : fullMode() ? "🧪 أدوات المواقع الجديدة على البوكس: شغالة (اقفلها)" : "🧪 أدوات المواقع الجديدة على البوكس: مقفولة (شغّلها)",
             !isTv ? "ℹ يوتيوب على الموبايل بشكله العادي" : ytTv() ? "📺 يوتيوب بواجهة التليفزيون: شغالة (رجّع الشكل العادي)" : "📺 يوتيوب بواجهة التليفزيون: مقفولة (شغّلها)",
-            (castSession != null && castSession.isConnected()) ? "📺 الكاست شغال على شاشة تانية…" : "📺 كاست: ابعت الفيديو ده على شاشة تانية"
+            (castSession != null && castSession.isConnected()) ? "📺 الكاست شغال على شاشة تانية…" : "📺 كاست: ابعت الفيديو ده على شاشة تانية",
+            "🛠 إصلاح الصفحة (زوم، نسخة الكمبيوتر، اخفي عنصر)",
+            "🛡 الإعلانات على الصفحة دي (اتمنع " + adblock.count() + ")",
+            "⏮ ابدأ الصفحة دي من الأول (امسح آخر موضع)"
         };
         new android.app.AlertDialog.Builder(this)
             .setTitle(Uri.parse(url).getHost())
@@ -1841,6 +2253,9 @@ public class MainActivity extends Activity {
                         Toast.makeText(this, on ? "⛶ هيملا الشاشة أول ما تدوس على المشغّل" : "ملء الشاشة التلقائي اتقفل", Toast.LENGTH_SHORT).show();
                         break;
                     }
+                    case 19: showFixMenu(); break;
+                    case 20: showAdMenu(); break;
+                    case 21: startOver(); break;
                     case 18: {
                         if (castSession != null && castSession.isConnected()) {
                             new android.app.AlertDialog.Builder(this).setTitle("📺 الكاست")
@@ -2920,6 +3335,16 @@ public class MainActivity extends Activity {
                 try { String n = v == null || v.equals("null") ? "" : (String) new org.json.JSONTokener(v).nextValue(); if (!n.isEmpty()) { saveWatch(url, t, d, title, n); if (t / d >= 0.985 && autoNextOn()) scheduleAutoNext(url, n); } } catch (Exception ignored) { }
             }));
         }
+        /** مكان السكرول في الصفحة دي (بيتسجّل من scroll.js) */
+        @JavascriptInterface
+        public void scrollSave(int y) { if (y >= 100) saveScrollFor(pageUrl, y); }
+        @JavascriptInterface
+        public int scrollAt() { return scrollAtFor(pageUrl); }
+        @JavascriptInterface
+        public void scrollDone(int y) {
+            runOnUiThread(() -> showMediaBar("📍 كمّلت من مكانك · «ابدأ من الأول» في المنيو"));
+        }
+
         /** where to resume this page's video (0 = from the start) */
         @JavascriptInterface
         public double resumeAt() {
@@ -2989,7 +3414,7 @@ public class MainActivity extends Activity {
             return adblock.stealthConfig(ph, host);
         }
         @JavascriptInterface
-        public String css(String host) { return pageHost == null ? "" : adblock.css(host, pageHost); }
+        public String css(String host) { return (pageHost == null ? "" : adblock.css(host, pageHost)) + fixCss(host); }
 
         @JavascriptInterface
         public void saveBackup(String json) {
