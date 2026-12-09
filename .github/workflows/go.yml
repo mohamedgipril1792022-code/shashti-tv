@@ -1,4 +1,4 @@
-name: IPTV app 9 tracks
+name: IPTV app 10 settings
 on:
   push:
     branches: [fix34]
@@ -42,8 +42,8 @@ jobs:
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: iptv-app9
-          name: IPTV app 9
+          tag_name: iptv-app10
+          name: IPTV app 10
           prerelease: true
           make_latest: false
           files: android/iptvapp/build/outputs/apk/release/*.apk
