@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk out/sajo-tv.apk
-          cp android/iptvapp/build/outputs/apk/release/app-release.apk out/iptv-app.apk
+          cp android/iptvapp/build/outputs/apk/release/*.apk out/iptv-app.apk
           ls -l out
       - name: Publish the preview APKs
         uses: softprops/action-gh-release@v2
