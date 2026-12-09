@@ -1,4 +1,4 @@
-name: sajo sticky bar probe 1
+name: sajo sticky bar probe 2
 
 on:
   push:
@@ -81,17 +81,23 @@ jobs:
       - name: Compare the strip at the top (the bar must not move)
         run: |
           set -e
-          for p in b a; do
-            ffmpeg -loglevel error -y -i $p-top.png -vf "crop=iw:150:0:0" $p-top-strip.png
-            ffmpeg -loglevel error -y -i $p-scrolled.png -vf "crop=iw:150:0:0" $p-scrolled-strip.png
-          done
-          md5sum *strip.png
-          for p in b a; do
-            if cmp -s $p-top.png $p-scrolled.png; then echo "VERDICT $p scrolled=False"; 
-            elif cmp -s $p-top-strip.png $p-scrolled-strip.png; then echo "VERDICT $p scrolled=True pinned=True";
-            else echo "VERDICT $p scrolled=True pinned=False"; fi
-          done
+          python3 -m pip install --quiet pillow
+          cat > cmp.py <<'PYEOF'
+          import hashlib
+          from PIL import Image
+          for tag in ('b', 'a'):
+              top = Image.open('%s-top.png' % tag).convert('RGB')
+              scr = Image.open('%s-scrolled.png' % tag).convert('RGB')
+              w, h = top.size
+              band = min(150, h)
+              t = hashlib.md5(top.crop((0, 0, w, band)).tobytes()).hexdigest()
+              c = hashlib.md5(scr.crop((0, 0, w, band)).tobytes()).hexdigest()
+              moved = hashlib.md5(top.tobytes()).hexdigest() != hashlib.md5(scr.tobytes()).hexdigest()
+              print('VERDICT %s scrolled=%s pinned=%s size=%dx%d' % (tag, moved, t == c, w, h))
+          PYEOF
+          python3 cmp.py
       - name: Save on the branch
+        if: always()
         run: |
           git config user.name "ci"; git config user.email "ci@example.invalid"
           rm -rf sb1
