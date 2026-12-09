@@ -1,0 +1,45 @@
+name: Sajo clean (no IPTV)
+
+on:
+  push:
+    branches: [fix27]
+    paths: [".github/workflows/fix27.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Version just above the published one
+        run: |
+          cur=$(curl -s https://mohamedgipril1792022-code.github.io/shashti-tv/version.json | jq -r '.code // empty')
+          if [ -z "$cur" ]; then code=$(( 1000 + ${{ github.run_number }} )); else code=$(( cur + 1 )); fi
+          sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sajo-clean1
+          name: Sajo clean (no IPTV)
+          prerelease: true
+          make_latest: false
+          files: android/app/build/outputs/apk/release/app-release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
