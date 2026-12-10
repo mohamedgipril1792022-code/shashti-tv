@@ -160,7 +160,7 @@ jobs:
           for _i, _l in enumerate(_lines):
               if "runOnUiThread(() -> showMediaBar(" in _l and "\U0001F4CD" in _l:
                   _ind = _l[:len(_l) - len(_l.lstrip())]
-                  _lines[_i] = _ind + 'diag("scroll resumed " + y);'
+                  _lines[_i] = _ind + 'MainActivity.this.diag("scroll resumed " + y);'
                   _hit += 1
           if _hit != 1:
               raise SystemExit("PATCH ANCHOR MISSING: scrollDone bar")
