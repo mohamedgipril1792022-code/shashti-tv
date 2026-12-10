@@ -471,6 +471,123 @@ jobs:
           print("v1334 ok: FIT_JS", s.count("FIT_JS"), "| fitPage", s.count("fitPage"), "| old tvfit left", s.count('contains("youtube.com/tv")) web.evaluateJavascript'))
           PYEOF
 
+      - name: "Posters for the old continue-watching records, fetched in the background"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+
+          def rep(old, new, tag):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit("PATCH ANCHOR MISSING: %s (%d)" % (tag, s.count(old)))
+              s = s.replace(old, new, 1)
+
+          BODY = '''    // ------------------------------------------------ v1336: a poster for the old records too
+              /** old continue-watching records have no picture: fetch their page in the background (10 per launch, once every 3 days each) */
+              private void fetchMissingPosters() {
+                  try {
+                      org.json.JSONObject all = watchAll();
+                      java.util.ArrayList<String> todo = new java.util.ArrayList<>();
+                      long now = System.currentTimeMillis();
+                      java.util.Iterator<String> it = all.keys();
+                      while (it.hasNext()) {
+                          String k = it.next();
+                          org.json.JSONObject o = all.optJSONObject(k);
+                          if (o == null || !o.optString("img", "").isEmpty()) continue;
+                          if (now - o.optLong("imgTry", 0) < 3L * 86400000L) continue;      // tried lately: leave it alone
+                          String h = Uri.parse(k).getHost();
+                          if (h == null || isYt(h)) continue;                                // YouTube cards get their picture from the video id
+                          todo.add(k);
+                          if (todo.size() >= 10) break;
+                      }
+                      if (todo.isEmpty()) return;
+                      diag("poster sweep " + todo.size());
+                      final java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(todo.size());
+                      for (final String u : todo) {
+                          Thread t = new Thread(() -> {
+                              String got = null;
+                              try { got = ogImage(u); } catch (Exception ignored) { }
+                              final String img = got;
+                              runOnUiThread(() -> {
+                                  markImgTry(u);
+                                  if (img != null) saveWatchImg(u, img);
+                                  if (left.decrementAndGet() == 0) { diag("poster sweep done"); refreshLauncher(); }
+                              });
+                          });
+                          t.setDaemon(true);
+                          t.start();
+                      }
+                  } catch (Exception ignored) { }
+              }
+
+              /** the page's own og:image / twitter:image, read from the plain HTML (no WebView, no video opened) */
+              private String ogImage(String url) {
+                  java.net.HttpURLConnection c = null;
+                  try {
+                      c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                      c.setConnectTimeout(6000);
+                      c.setReadTimeout(8000);
+                      c.setInstanceFollowRedirects(true);
+                      try { c.setRequestProperty("User-Agent", web.getSettings().getUserAgentString()); } catch (Exception ignored) { }
+                      int code = c.getResponseCode();
+                      if (code < 200 || code >= 400) return null;
+                      java.io.InputStream in = c.getInputStream();
+                      java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                      byte[] buf = new byte[8192];
+                      int n, total = 0;
+                      while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); total += n; if (total > 220000) break; }
+                      in.close();
+                      String h = new String(bo.toByteArray(), "UTF-8");
+                      java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                          "<meta[^>]+(?:property|name)=[\\"'](?:og:image|twitter:image)[\\"'][^>]*>",
+                          java.util.regex.Pattern.CASE_INSENSITIVE).matcher(h);
+                      while (m.find()) {
+                          java.util.regex.Matcher cm = java.util.regex.Pattern.compile("content=[\\"']([^\\"']+)[\\"']").matcher(m.group());
+                          if (!cm.find()) continue;
+                          String u = cm.group(1).trim();
+                          if (u.startsWith("//")) u = "https:" + u;
+                          if (u.startsWith("http")) return u;
+                      }
+                  } catch (Exception ignored) {
+                  } finally { try { if (c != null) c.disconnect(); } catch (Exception ignored) { } }
+                  return null;
+              }
+
+              private synchronized void markImgTry(String url) {
+                  try {
+                      org.json.JSONObject all = watchAll();
+                      org.json.JSONObject o = all.optJSONObject(url);
+                      if (o == null) return;
+                      o.put("imgTry", System.currentTimeMillis());
+                      all.put(url, o);
+                      getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+                  } catch (Exception ignored) { }
+              }
+
+              /** the launcher is showing: redraw it so the new pictures land on the cards */
+              private void refreshLauncher() {
+                  try {
+                      if (atHome()) web.evaluateJavascript("try{if(typeof syncWatch==='function')syncWatch();if(typeof render==='function')render()}catch(e){}", null);
+                  } catch (Exception ignored) { }
+              }
+
+          '''
+
+          rep("    // ---- continue watching: where each episode page was left, and its next episode",
+              BODY + "    // ---- continue watching: where each episode page was left, and its next episode",
+              "poster sweep body")
+
+          rep('        getSharedPreferences("upd", MODE_PRIVATE).edit().putLong("last", 0).apply();',
+              '        getSharedPreferences("upd", MODE_PRIVATE).edit().putLong("last", 0).apply();\n'
+              '        try { web.postDelayed(MainActivity.this::fetchMissingPosters, 3500); } catch (Exception ignored) { }',
+              "sweep on start")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1336 ok: sweep", s.count("fetchMissingPosters"), "| ogImage", s.count("ogImage("), "| markImgTry", s.count("markImgTry"))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
