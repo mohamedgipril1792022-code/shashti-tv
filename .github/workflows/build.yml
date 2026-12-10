@@ -33,7 +33,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
-      - name: Fix the YouTube tile crash (v1322: no UA change without the YouTube app)
+      - name: Fix the YouTube tile crash - v1322 no UA change without the YouTube app
         run: |
           python3 - <<'PYEOF'
           import io
