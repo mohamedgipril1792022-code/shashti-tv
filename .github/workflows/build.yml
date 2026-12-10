@@ -33,7 +33,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
-      - name: YouTube tile hotfix, TV fit and stale pending guard
+      - name: YouTube tile hotfix, TV fit, stale pending guard and silent scroll resume
         run: |
           python3 - <<'PYEOF'
           import io
@@ -152,8 +152,22 @@ jobs:
           s = s.replace(o2, o2 + ' else yp.edit().putInt("pending", 0).apply();', 1)
           io.open(p, "w", encoding="utf-8").write(s)
           print("v1329 guard ok, wasTv:", s.count("wasTv"))
+
+          # v1330: restore the scroll silently, no bottom bar
+          s = io.open(p, encoding="utf-8").read()
+          _lines = s.split("\n")
+          _hit = 0
+          for _i, _l in enumerate(_lines):
+              if "runOnUiThread(() -> showMediaBar(" in _l and "\U0001F4CD" in _l:
+                  _ind = _l[:len(_l) - len(_l.lstrip())]
+                  _lines[_i] = _ind + 'diag("scroll resumed " + y);'
+                  _hit += 1
+          if _hit != 1:
+              raise SystemExit("PATCH ANCHOR MISSING: scrollDone bar")
+          io.open(p, "w", encoding="utf-8").write("\n".join(_lines))
+          print("v1330 silent scroll ok")
           PYEOF
-          grep -c "wasTv" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -c "scroll resumed " android/app/src/main/java/com/shashti/tv/MainActivity.java
 
       - name: Build APK
         working-directory: android
