@@ -415,6 +415,62 @@ jobs:
           print("idx2 ok, bytes", len(s.encode()))
           PYEOF
 
+      - name: "YouTube fits the screen by itself, no key press"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+
+          def rep(old, new, tag):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit("PATCH ANCHOR MISSING: %s (%d)" % (tag, s.count(old)))
+              s = s.replace(old, new, 1)
+
+          FIT = ('    /** v1334: fit the page to the screen by itself — no key press. '
+                 'Shrinks only when the page is wider than the screen (the box cuts the edges),\n'
+                 '     *  and on YouTube stretches a video that is playing smaller than the screen. Runs again on every resize. */\n'
+                 '    private static final String FIT_JS = "(function(){try{"\n'
+                 '        + "if(!window.__sajoFit){window.__sajoFit=function(){try{"\n'
+                 '        + "var de=document.documentElement,w=window.innerWidth||0,s=de.scrollWidth||0,z=1,ov=0;"\n'
+                 '        + "if(w>0&&s>w+2){z=w/s;ov=1;de.style.zoom=z.toFixed(4)}else if(de.style.zoom)de.style.zoom=\'\';"\n'
+                 '        + "var YT=/(^|\\\\.)youtube\\\\.com$/.test(location.hostname),vs=0;"\n'
+                 '        + "if(YT){var v=document.querySelector(\'video\');"\n'
+                 '        + "if(v&&v.videoWidth){var vw=v.clientWidth||0;"\n'
+                 '        + "if(vw>0&&vw<w*0.95){v.style.setProperty(\'width\',\'100vw\',\'important\');"\n'
+                 '        + "v.style.setProperty(\'height\',\'100vh\',\'important\');"\n'
+                 '        + "v.style.setProperty(\'object-fit\',\'contain\',\'important\');"\n'
+                 '        + "v.style.setProperty(\'max-width\',\'none\',\'important\');vs=1}}}"\n'
+                 '        + "return JSON.stringify({w:w,s:s,z:z,ov:ov,vs:vs})}catch(e){return \'{}\'}};"\n'
+                 '        + "window.addEventListener(\'resize\',window.__sajoFit);"\n'
+                 '        + "window.addEventListener(\'orientationchange\',window.__sajoFit)}"\n'
+                 '        + "return window.__sajoFit()}catch(e){return \'{}\'}})()";\n\n'
+                 '    private void fitPage() {\n'
+                 '        try { web.evaluateJavascript(FIT_JS, v -> diag("tvfit " + v)); } catch (Exception ignored) { }\n'
+                 '    }\n\n')
+
+          # 1) the fit code itself, right before the old one-shot snippet's home
+          rep("    // ---- continue watching: where each episode page was left, and its next episode",
+              FIT + "    // ---- continue watching: where each episode page was left, and its next episode",
+              "fit js")
+
+          # 2) run it on every page that finishes, and keep running it while the page settles
+          rep('''                try {
+                              if (u != null && u.contains("youtube.com/tv")) web.evaluateJavascript(
+                                  "(function(){var w=window.innerWidth||0,s=document.documentElement.scrollWidth||0,d=window.devicePixelRatio||1;var z=(s>0&&w>0&&s>w+2)?(w/s):1;if(z<0.999){document.documentElement.style.zoom=z;}return JSON.stringify({w:w,s:s,d:d,z:z})})()",
+                                  vv -> diag("tvfit " + vv));
+                          } catch (Exception ignored) { }''',
+              '''                try {
+                              // v1334: the page fits itself, without any key press, and keeps fitting while it settles
+                              for (int ft : new int[]{250, 800, 1600, 3000, 5500}) web.postDelayed(this::fitPage, ft);
+                          } catch (Exception ignored) { }''',
+              "onPageFinished fit")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1334 ok: FIT_JS", s.count("FIT_JS"), "| fitPage", s.count("fitPage"), "| old tvfit left", s.count('contains("youtube.com/tv")) web.evaluateJavascript'))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -484,6 +540,131 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: "Launcher - the same fixes the APK gets"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+
+          if "repairYtTiles" in s:   # already applied (the launcher may already carry the fix)
+              print("launcher patch already applied, nothing to do")
+              raise SystemExit(0)
+
+          # 1) never let a "site moved" record point a tile at YouTube
+          o1 = "Object.keys(m).forEach(from=>{const r=m[from];if(!r||!(r.n>=2)||!r.to)return;"
+          n1 = ("Object.keys(m).forEach(from=>{const r=m[from];if(!r||!(r.n>=2)||!r.to)return;"
+                "if(/^(m\\.|www\\.)?youtube\\.com$|^youtu\\.be$/i.test(hostOf(r.to)))return;")
+          if s.count(o1) != 1:
+              raise SystemExit("IDX ANCHOR MISSING: applyRedirects (%d)" % s.count(o1))
+          s = s.replace(o1, n1, 1)
+
+          # 2) one-time repair: a site tile whose address became YouTube goes back to its own site
+          repair = ("/* v1332: a YouTube jump used to be recorded as «the site moved», which rewrote a site tile to m.youtube.com.\n"
+                    "   Once: put those tiles back on their own site. Video tiles (kind cont) are left alone — YouTube is right for them. */\n"
+                    "function repairYtTiles(){try{\n"
+                    "  if(localStorage.getItem('sajo-ytfix1')==='1')return;localStorage.setItem('sajo-ytfix1','1');\n"
+                    "  const YT=/^(m\\.|www\\.)?youtube\\.com$|^youtu\\.be$/i;\n"
+                    "  const DEF={'s-akwam':'https://akwam.ss/','s-brsteej':'https://brsteej.cfd/home03'};\n"
+                    "  const BYNAME=[['أكوام','https://akwam.ss/'],['اكوام','https://akwam.ss/'],['برستيج','https://brsteej.cfd/home03']];\n"
+                    "  let n=0,names=[];\n"
+                    "  items.forEach(o=>{\n"
+                    "    if(!o||o.kind!=='site')return;\n"
+                    "    if(!YT.test(hostOf(o.url)||''))return;\n"
+                    "    const nm=(o.name||'');\n"
+                    "    if(/youtube|يوتيوب/i.test(nm))return;                 // the real YouTube tile keeps its address\n"
+                    "    let fix=DEF[o.id]||'';\n"
+                    "    if(!fix){const b=BYNAME.find(x=>nm.indexOf(x[0])>=0);if(b)fix=b[1]}\n"
+                    "    if(!fix)return;                                       // unknown site: leave it for the user, do not guess\n"
+                    "    put(Object.assign({},o,{url:fix}));delete LC[o.id];n++;names.push(nm)\n"
+                    "  });\n"
+                    "  if(n){lcSave();render();toast('🛠 رجّعت '+n+' بلاطة لموقعها: '+names.join('، '))}\n"
+                    "}catch(e){}}\n")
+          o2 = "function ensureTiles(){"
+          if s.count(o2) != 1:
+              raise SystemExit("IDX ANCHOR MISSING: ensureTiles (%d)" % s.count(o2))
+          s = s.replace(o2, repair + o2, 1)
+
+          # 3) run it on boot, right after the redirect pass
+          o3 = "loadLocal();applyRedirects();render();"
+          if s.count(o3) != 1:
+              raise SystemExit("IDX ANCHOR MISSING: boot (%d)" % s.count(o3))
+          s = s.replace(o3, "loadLocal();applyRedirects();repairYtTiles();render();", 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("idx ok:", s.count("repairYtTiles"), "refs, size", len(s))
+          PYEOF
+
+      - name: "Launcher - posters, letters, tap bar"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+
+          if "ytThumb" in s:   # already applied (the launcher may already carry the fix)
+              print("launcher patch already applied, nothing to do")
+              raise SystemExit(0)
+
+          def rep(old, new, tag):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit("IDX2 ANCHOR MISSING: %s (%d)" % (tag, s.count(old)))
+              s = s.replace(old, new, 1)
+
+          # 1) CSS: the letter on a poster-less card, and the thin bar that shows the tap landed
+          rep("</style>",
+              "/* v1333: a card with no poster shows the first letter of its name instead of a bare gradient */\n"
+              ".ph-l{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;"
+              "font-size:2.6em;line-height:1;color:rgba(255,255,255,.9);text-shadow:0 2px 12px rgba(0,0,0,.5);pointer-events:none}\n"
+              "/* v1333: instant feedback — a thin bar at the top the moment a tile is pressed */\n"
+              "html.sajoLoad::before{content:'';position:fixed;top:0;left:0;height:4px;width:35%;z-index:99999;"
+              "background:linear-gradient(90deg,#e11d48,#f59e0b);border-radius:0 4px 4px 0;animation:sajoBar .9s ease-in-out infinite}\n"
+              "@keyframes sajoBar{0%{left:-35%}100%{left:100%}}\n</style>",
+              "style")
+
+          # 2) the letter itself, drawn inside .bg when there is no image at all
+          rep("  else bg.style.backgroundImage=grad(name);",
+              "  else {bg.style.backgroundImage=grad(name);const L=document.createElement('span');L.className='ph-l';"
+              "L.textContent=(String(name||hostOf(url)||'?').trim().charAt(0)||'?');bg.appendChild(L)}",
+              "tileEl letter")
+
+          # 3) YouTube poster straight from the video id — always there, no request to the page
+          rep("function ensureTiles(){",
+              "/* v1333: the picture for a continue-watching card. YouTube: from the video id (i.ytimg.com always has it).\n"
+              "   Anything else: the og:image the app saved with the progress record. */\n"
+              "function ytThumb(u){try{const k=vkey(u);if(k.indexOf('yt:')!==0)return '';const id=k.slice(3);"
+              "return id?'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg':''}catch(e){return ''}}\n"
+              "function contIcon(u,w){return ytThumb(u)||((w&&w.img)||'')}\n"
+              "function loadOn(){try{document.documentElement.classList.add('sajoLoad')}catch(e){}}\n"
+              "function loadOff(){try{document.documentElement.classList.remove('sajoLoad')}catch(e){}}\n"
+              "window.addEventListener('pageshow',loadOff);\n"
+              "document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOff()});\n"
+              "function ensureTiles(){",
+              "helpers")
+
+          # 4) a new card is born with its picture
+          rep("note:'',siteId:site?site.id:'',icon:'',auto:true,isNew:nu!==w.url",
+              "note:'',siteId:site?site.id:'',icon:contIcon(nu,w),auto:true,isNew:nu!==w.url",
+              "syncWatch new card")
+
+          # 5) a card that has no picture yet gets one the next time its record comes in
+          rep("    if(n&&n.url!==c.url){ups.push(n);ups.push(histOf(c,w.at));return}",
+              "    if(!c.icon){const ic=contIcon(c.url,w);if(ic)n=Object.assign({},n||c,{icon:ic})}\n"
+              "    if(n&&n.url!==c.url){ups.push(n);ups.push(histOf(c,w.at));return}",
+              "syncWatch fill icon")
+
+          # 6) the bar goes up the moment a tile (or any link on the launcher) is pressed
+          rep("window.addEventListener('pageshow',loadOff);",
+              "window.addEventListener('pageshow',loadOff);\n"
+              "document.addEventListener('click',e=>{try{const a=e.target.closest&&e.target.closest('a[href]');"
+              "if(a&&a.getAttribute('data-nav')!==null&&!editMode&&!moveId)loadOn()}catch(x){}},true);\n",
+              "global tap bar")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("idx2 ok, bytes", len(s.encode()))
+          PYEOF
+
       - name: Publish version number for in-app updates
         run: |
           code=$(( 1000 + ${{ github.run_number }} ))
