@@ -169,6 +169,112 @@ jobs:
           PYEOF
           grep -c "scroll resumed " android/app/src/main/java/com/shashti/tv/MainActivity.java
 
+      - name: "Akwam - a page may not drag the box to YouTube, and a YouTube jump is not a site move"
+        run: |
+          python3 - <<'PYEOF'
+          import io, sys
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+
+          # 1) a page must never drag the box to YouTube: only YouTube itself (or the launcher) may open YouTube
+          o1 = '                if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;'
+          n1 = ('                if (r.isForMainFrame() && pageHost != null && !isYt(pageHost)\n'
+                '                        && isYt(Uri.parse(r.getUrl().toString()).getHost())) {\n'
+                '                    diag("BLOCK yt hijack <- " + pageHost + " " + r.getUrl());\n'
+                '                    return true;\n'
+                '                }\n'
+                + o1)
+          if s.count(o1) != 1:
+              raise SystemExit("PATCH ANCHOR MISSING: ytRoute guard (%d)" % s.count(o1))
+          s = s.replace(o1, n1, 1)
+
+          # 2) a jump to YouTube is never "the site moved to a new domain"
+          o2 = '            if (FilterEngine.base(a.getHost()).equals(FilterEngine.base(b.getHost()))) return;   // www / subdomain: same site'
+          n2 = (o2 + '\n'
+                '            if (isYt(b.getHost())) return;   // a YouTube jump is a hijack, not a move: never rewrite a tile to YouTube')
+          if s.count(o2) != 1:
+              raise SystemExit("PATCH ANCHOR MISSING: noteRedirect (%d)" % s.count(o2))
+          s = s.replace(o2, n2, 1)
+
+          # 3) one-time purge of redirect records that already point at YouTube (they rewrote the akwam tile)
+          o3 = '        getSharedPreferences("upd", MODE_PRIVATE).edit().putLong("last", 0).apply();'
+          n3 = ('        try {   // v1332: a redirect record pointing at YouTube poisoned the «أكوام» tile — drop them once\n'
+                '            android.content.SharedPreferences rp = getSharedPreferences("redirects", MODE_PRIVATE);\n'
+                '            if (!rp.getBoolean("ytclean1", false)) {\n'
+                '                org.json.JSONObject all = new org.json.JSONObject(rp.getString("m", "{}"));\n'
+                '                java.util.ArrayList<String> kill = new java.util.ArrayList<>();\n'
+                '                java.util.Iterator<String> it = all.keys();\n'
+                '                while (it.hasNext()) {\n'
+                '                    String k = it.next();\n'
+                '                    org.json.JSONObject e = all.optJSONObject(k);\n'
+                '                    String th = e == null ? null : Uri.parse(e.optString("to", "")).getHost();\n'
+                '                    if (th != null && isYt(th)) kill.add(k);\n'
+                '                }\n'
+                '                for (String k : kill) all.remove(k);\n'
+                '                rp.edit().putString("m", all.toString()).putBoolean("ytclean1", true).apply();\n'
+                '                if (!kill.isEmpty()) diag("yt redirects purged " + kill.size());\n'
+                '            }\n'
+                '        } catch (Exception ignored) { }\n'
+                + o3)
+          if s.count(o3) != 1:
+              raise SystemExit("PATCH ANCHOR MISSING: onCreate purge (%d)" % s.count(o3))
+          s = s.replace(o3, n3, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1332 akwam ok: yt-guard", s.count("BLOCK yt hijack"), "| redirect guard", s.count("a YouTube jump is a hijack"), "| purge", s.count("yt redirects purged"))
+          PYEOF
+
+      - name: "Launcher - put back any site tile whose address became YouTube"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+
+          # 1) never let a "site moved" record point a tile at YouTube
+          o1 = "Object.keys(m).forEach(from=>{const r=m[from];if(!r||!(r.n>=2)||!r.to)return;"
+          n1 = ("Object.keys(m).forEach(from=>{const r=m[from];if(!r||!(r.n>=2)||!r.to)return;"
+                "if(/^(m\\.|www\\.)?youtube\\.com$|^youtu\\.be$/i.test(hostOf(r.to)))return;")
+          if s.count(o1) != 1:
+              raise SystemExit("IDX ANCHOR MISSING: applyRedirects (%d)" % s.count(o1))
+          s = s.replace(o1, n1, 1)
+
+          # 2) one-time repair: a site tile whose address became YouTube goes back to its own site
+          repair = ("/* v1332: a YouTube jump used to be recorded as «the site moved», which rewrote a site tile to m.youtube.com.\n"
+                    "   Once: put those tiles back on their own site. Video tiles (kind cont) are left alone — YouTube is right for them. */\n"
+                    "function repairYtTiles(){try{\n"
+                    "  if(localStorage.getItem('sajo-ytfix1')==='1')return;localStorage.setItem('sajo-ytfix1','1');\n"
+                    "  const YT=/^(m\\.|www\\.)?youtube\\.com$|^youtu\\.be$/i;\n"
+                    "  const DEF={'s-akwam':'https://akwam.ss/','s-brsteej':'https://brsteej.cfd/home03'};\n"
+                    "  const BYNAME=[['أكوام','https://akwam.ss/'],['اكوام','https://akwam.ss/'],['برستيج','https://brsteej.cfd/home03']];\n"
+                    "  let n=0,names=[];\n"
+                    "  items.forEach(o=>{\n"
+                    "    if(!o||o.kind!=='site')return;\n"
+                    "    if(!YT.test(hostOf(o.url)||''))return;\n"
+                    "    const nm=(o.name||'');\n"
+                    "    if(/youtube|يوتيوب/i.test(nm))return;                 // the real YouTube tile keeps its address\n"
+                    "    let fix=DEF[o.id]||'';\n"
+                    "    if(!fix){const b=BYNAME.find(x=>nm.indexOf(x[0])>=0);if(b)fix=b[1]}\n"
+                    "    if(!fix)return;                                       // unknown site: leave it for the user, do not guess\n"
+                    "    put(Object.assign({},o,{url:fix}));delete LC[o.id];n++;names.push(nm)\n"
+                    "  });\n"
+                    "  if(n){lcSave();render();toast('🛠 رجّعت '+n+' بلاطة لموقعها: '+names.join('، '))}\n"
+                    "}catch(e){}}\n")
+          o2 = "function ensureTiles(){"
+          if s.count(o2) != 1:
+              raise SystemExit("IDX ANCHOR MISSING: ensureTiles (%d)" % s.count(o2))
+          s = s.replace(o2, repair + o2, 1)
+
+          # 3) run it on boot, right after the redirect pass
+          o3 = "loadLocal();applyRedirects();render();"
+          if s.count(o3) != 1:
+              raise SystemExit("IDX ANCHOR MISSING: boot (%d)" % s.count(o3))
+          s = s.replace(o3, "loadLocal();applyRedirects();repairYtTiles();render();", 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("idx ok:", s.count("repairYtTiles"), "refs, size", len(s))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
