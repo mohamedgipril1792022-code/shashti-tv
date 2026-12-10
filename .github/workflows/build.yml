@@ -33,7 +33,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
-      - name: Fix the YouTube tile crash - v1322 no UA change without the YouTube app
+      - name: YouTube tile hotfix - only youtube hosts, restore guard
         run: |
           python3 - <<'PYEOF'
           import io
@@ -54,8 +54,9 @@ jobs:
                           web.loadUrl("https://m.youtube.com/");
                       } else {
                           String last = yp.getString("lasturl", "");
-                          if (last != null && last.startsWith("http")) { diag("restore last " + last); web.loadUrl(last); }
-                          else web.loadUrl(HOME);
+                          boolean lastOk = last != null && last.startsWith("http") && !isYt(Uri.parse(last).getHost());
+                          if (lastOk) { diag("restore last " + last); web.loadUrl(last); }
+                          else { diag("restore skipped -> home"); web.loadUrl(HOME); }
                       }
                   }'''
 
@@ -82,7 +83,7 @@ jobs:
                   if (!isTv && !tvPath) return false;
                   boolean ytApp = ytAppInstalled();
                   diag("ytRoute app=" + (ytApp ? 1 : 0) + " tv=" + (tvPath ? 1 : 0) + " " + url);
-                  if (!ytApp) {
+                  if (isYt(host) && !ytApp) {
                       String vid = Uri.parse(url).getQueryParameter("v");
                       if (vid == null && p0 != null && p0.startsWith("/shorts/")) vid = p0.substring(8);
                       String target = vid != null ? "https://m.youtube.com/watch?v=" + vid : "https://m.youtube.com/";
@@ -128,7 +129,7 @@ jobs:
           io.open(p, "w", encoding="utf-8").write(s)
           print("patched ok, ytsafe refs:", s.count("ytsafe"))
           PYEOF
-          grep -c "ytRoute app=" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -c "isYt(host) && !ytApp" android/app/src/main/java/com/shashti/tv/MainActivity.java
 
       - name: Build APK
         working-directory: android
