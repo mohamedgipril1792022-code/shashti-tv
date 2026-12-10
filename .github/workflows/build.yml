@@ -588,6 +588,48 @@ jobs:
           print("v1336 ok: sweep", s.count("fetchMissingPosters"), "| ogImage", s.count("ogImage("), "| markImgTry", s.count("markImgTry"))
           PYEOF
 
+      - name: "YouTube fit - zoom and video stretch never fight each other, with a decision log"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+
+          JS = ("(function(){try{"
+                "if(!window.__sajoFit){window.__sajoFit=function(){try{"
+                "var de=document.documentElement,w=window.innerWidth||0,h=window.innerHeight||0,s=de.scrollWidth||0,z=1,ov=0;"
+                "if(w>0&&s>w+2){z=w/s;ov=1;de.style.zoom=z.toFixed(4)}else if(de.style.zoom)de.style.zoom='';"
+                "function vid(d){try{var v=d.querySelector('video');if(v)return v;var f=d.querySelectorAll('iframe');"
+                "for(var i=0;i<f.length;i++){try{var d2=f[i].contentDocument;if(d2){var v2=d2.querySelector('video');if(v2)return v2}}catch(e){}}}catch(e){}return null}"
+                "var v=vid(document),vw=0,vh=0,act='none';"
+                "if(v&&v.videoWidth){var r=v.getBoundingClientRect();vw=Math.round(r.width);vh=Math.round(r.height);"
+                "if(ov){if(window.__sajoVS){try{v.setAttribute('style',window.__sajoVS)}catch(e){}window.__sajoVS=null}}"
+                "else if(vw>0&&(vw<w*0.9||vh<h*0.75)){if(window.__sajoVS==null)window.__sajoVS=v.getAttribute('style')||'';"
+                "v.style.setProperty('position','fixed','important');v.style.setProperty('left','0','important');"
+                "v.style.setProperty('top','0','important');v.style.setProperty('width','100vw','important');"
+                "v.style.setProperty('height','100vh','important');v.style.setProperty('object-fit','contain','important');"
+                "v.style.setProperty('z-index','2147483000','important');act='stretch';"
+                "var r2=v.getBoundingClientRect();vw=Math.round(r2.width);vh=Math.round(r2.height)}}"
+                "return JSON.stringify({w:w,h:h,s:s,z:z,ov:ov,v:v?1:0,vw:vw,vh:vh,act:act})}catch(e){return '{}'}};"
+                "window.addEventListener('resize',window.__sajoFit);"
+                "window.addEventListener('orientationchange',window.__sajoFit)}"
+                "return window.__sajoFit()}catch(e){return '{}'}})()")
+
+          assert '"' not in JS and "\n" not in JS
+
+          DOC = ('    /** v1337: fit the page to the screen by itself - no key press.\n'
+                 '     *  Two rules that must never fight each other: if the page is wider than the screen we only zoom the page\n'
+                 '     *  out (a stretched video inside a zoomed page is exactly what cut the picture); if it fits, a video that\n'
+                 '     *  plays smaller than the screen is lifted out to full screen with contain, and can always be put back. */\n')
+          JAVA = DOC + '    private static final String FIT_JS = "' + JS + '";\n\n'
+
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          start = s.index("    /** v1334: fit the page to the screen by itself")
+          end = s.index("    private void fitPage() {")
+          s = s[:start] + JAVA + s[end:]
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1337 ok, FIT_JS chars", len(JS), "| occurrences", s.count("FIT_JS"))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
