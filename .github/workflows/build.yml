@@ -33,7 +33,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
-      - name: Fix the YouTube tile crash - v1322 no UA change without the YouTube app
+      - name: YouTube tile hotfix plus TV page fit
         run: |
           python3 - <<'PYEOF'
           import io
@@ -54,8 +54,9 @@ jobs:
                           web.loadUrl("https://m.youtube.com/");
                       } else {
                           String last = yp.getString("lasturl", "");
-                          if (last != null && last.startsWith("http")) { diag("restore last " + last); web.loadUrl(last); }
-                          else web.loadUrl(HOME);
+                          boolean lastOk = last != null && last.startsWith("http") && !isYt(Uri.parse(last).getHost());
+                          if (lastOk) { diag("restore last " + last); web.loadUrl(last); }
+                          else { diag("restore skipped -> home"); web.loadUrl(HOME); }
                       }
                   }'''
 
@@ -82,7 +83,7 @@ jobs:
                   if (!isTv && !tvPath) return false;
                   boolean ytApp = ytAppInstalled();
                   diag("ytRoute app=" + (ytApp ? 1 : 0) + " tv=" + (tvPath ? 1 : 0) + " " + url);
-                  if (!ytApp) {
+                  if (isYt(host) && !ytApp) {
                       String vid = Uri.parse(url).getQueryParameter("v");
                       if (vid == null && p0 != null && p0.startsWith("/shorts/")) vid = p0.substring(8);
                       String target = vid != null ? "https://m.youtube.com/watch?v=" + vid : "https://m.youtube.com/";
@@ -121,14 +122,22 @@ jobs:
           f_old = '''            if (mv != null && ytTv()) {'''
           f_new = '''            if (mv != null && ytTv() && ytAppInstalled()) {'''
 
-          for name, old, new in [("onCreate", a_old, a_new), ("onPageStarted", b_old, b_new), ("onPageFinished", c_old, c_new), ("ytRoute", d_old, d_new), ("helpers", e_old, e_new), ("mvguard", f_old, f_new)]:
+          g_old = '''                try { if (u != null && u.contains("youtube.com/tv")) getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 0).apply(); } catch (Exception ignored) { }'''
+          g_new = '''                try { if (u != null && u.contains("youtube.com/tv")) getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 0).apply(); } catch (Exception ignored) { }
+                          try {
+                              if (u != null && u.contains("youtube.com/tv")) web.evaluateJavascript(
+                                  "(function(){var w=window.innerWidth||0,s=document.documentElement.scrollWidth||0,d=window.devicePixelRatio||1;var z=(s>0&&w>0&&s>w+2)?(w/s):1;if(z<0.999){document.documentElement.style.zoom=z;}return JSON.stringify({w:w,s:s,d:d,z:z})})()",
+                                  v -> diag("tvfit " + v));
+                          } catch (Exception ignored) { }'''
+
+          for name, old, new in [("onCreate", a_old, a_new), ("onPageStarted", b_old, b_new), ("onPageFinished", c_old, c_new), ("ytRoute", d_old, d_new), ("helpers", e_old, e_new), ("mvguard", f_old, f_new), ("tvfit", g_old, g_new)]:
               if old not in s:
                   raise SystemExit("PATCH ANCHOR MISSING: " + name)
               s = s.replace(old, new, 1)
           io.open(p, "w", encoding="utf-8").write(s)
           print("patched ok, ytsafe refs:", s.count("ytsafe"))
           PYEOF
-          grep -c "ytRoute app=" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -c "tvfit " android/app/src/main/java/com/shashti/tv/MainActivity.java
 
       - name: Build APK
         working-directory: android
@@ -142,8 +151,8 @@ jobs:
       - name: Publish to the "latest" release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: sajo-yt2
-          name: Sajo yt2 preview
+          tag_name: sajo-yt4
+          name: Sajo yt4 preview
           body: "حمّل shashti-tv.apk وثبّته على الـTV box."
           files: shashti-tv.apk
           make_latest: false
