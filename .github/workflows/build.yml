@@ -630,6 +630,59 @@ jobs:
           print("v1337 ok, FIT_JS chars", len(JS), "| occurrences", s.count("FIT_JS"))
           PYEOF
 
+      - name: "YouTube fit - find the late video in shadow roots and keep it fitted"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+
+          CORE = ("function(){try{"
+           "var de=document.documentElement,w=window.innerWidth||0,h=window.innerHeight||0,s=de.scrollWidth||0,z=1,ov=0;"
+           "if(w>0&&s>w+2){z=w/s;ov=1;de.style.zoom=z.toFixed(4)}else if(de.style.zoom)de.style.zoom='';"
+           "function deep(d,depth){try{var v=d.querySelector('video');if(v)return v;"
+           "if(depth>4)return null;var all=d.querySelectorAll('*');"
+           "for(var i=0;i<all.length;i++){var sr=all[i].shadowRoot;if(sr){v=deep(sr,depth+1);if(v)return v}}}catch(e){}return null}"
+           "function vid(){var v=deep(document,0);if(v)return v;"
+           "try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{var d2=f[i].contentDocument;"
+           "if(d2){var v2=deep(d2,0);if(v2)return v2}}catch(e){}}}catch(e){}return null}"
+           "var v=vid(),vw=0,vh=0,act='none',tag='';"
+           "if(v&&v.videoWidth){tag=v.tagName;var r=v.getBoundingClientRect();vw=Math.round(r.width);vh=Math.round(r.height);"
+           "if(ov){if(window.__sajoVS){try{v.setAttribute('style',window.__sajoVS)}catch(e){}window.__sajoVS=null}}"
+           "else if(vw>0&&(vw<w*0.9||vh<h*0.75)){if(window.__sajoVS==null)window.__sajoVS=v.getAttribute('style')||'';"
+           "v.style.setProperty('position','fixed','important');v.style.setProperty('left','0','important');"
+           "v.style.setProperty('top','0','important');v.style.setProperty('width','100vw','important');"
+           "v.style.setProperty('height','100vh','important');v.style.setProperty('object-fit','contain','important');"
+           "v.style.setProperty('z-index','2147483000','important');act='stretch';"
+           "var r2=v.getBoundingClientRect();vw=Math.round(r2.width);vh=Math.round(r2.height)}}"
+           "return JSON.stringify({w:w,h:h,s:s,z:z,ov:ov,v:v?1:0,vw:vw,vh:vh,act:act})}catch(e){return '{}'}}")
+
+          HOOK = ("(function(){try{"
+           "if(!window.__sajoFit){window.__sajoFit=" + CORE + ";"
+           "document.addEventListener('loadedmetadata',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);"
+           "document.addEventListener('playing',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);"
+           "try{var mo=new MutationObserver(function(){var t=Date.now();"
+           "if(window.__sajoFitT&&t-window.__sajoFitT<400)return;window.__sajoFitT=t;window.__sajoFit()});"
+           "mo.observe(document.documentElement,{childList:true,subtree:true})}catch(x){}"
+           "window.addEventListener('resize',window.__sajoFit);"
+           "window.addEventListener('orientationchange',window.__sajoFit);"
+           "var n=0,iv=setInterval(function(){n++;try{window.__sajoFit()}catch(x){}if(n>45)clearInterval(iv)},2000)}"
+           "return window.__sajoFit()}catch(e){return '{}'}})()")
+
+          assert '"' not in HOOK and "\n" not in HOOK
+
+          DOC = ('    /** v1338: the TV player builds its <video> after the page is "finished", often inside a shadow root, so a few\n'
+                 '     *  fixed timers never saw it. Now: search light DOM + shadow roots + same-origin frames, and re-run on\n'
+                 '     *  loadedmetadata / playing / any DOM change (throttled) / resize, plus a light 2s retry for 90s. */\n')
+          JAVA = DOC + '    private static final String FIT_JS = "' + HOOK + '";\n\n'
+
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          start = s.index("    /** v1337: fit the page to the screen by itself")
+          end = s.index("    private void fitPage() {")
+          s = s[:start] + JAVA + s[end:]
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1338 prepared, FIT_JS chars", len(HOOK))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
