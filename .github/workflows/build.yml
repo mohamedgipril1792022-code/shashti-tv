@@ -683,6 +683,126 @@ jobs:
           print("v1338 prepared, FIT_JS chars", len(HOOK))
           PYEOF
 
+      - name: "YouTube app visibility (queries) plus a clear log line"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+
+          # 1) the manifest: without <queries> Android 11+ hides the YouTube packages from us entirely
+          p = "android/app/src/main/AndroidManifest.xml"
+          m = io.open(p, encoding="utf-8").read()
+          if "<queries>" in m:
+              print("manifest already has <queries>")
+          else:
+              QUERIES = (
+                  '    <!-- v1339: Android 11+ hides other apps unless we ask: without this the YouTube app is invisible\n'
+                  '         and every ACTION_VIEW for it fails with ActivityNotFound, even when it is installed -->\n'
+                  '    <queries>\n'
+                  '        <package android:name="com.google.android.youtube.tv" />\n'
+                  '        <package android:name="com.google.android.youtube" />\n'
+                  '        <package android:name="org.smarttube.stable" />\n'
+                  '        <package android:name="com.liskovsoft.smarttubetv.beta" />\n'
+                  '        <intent>\n'
+                  '            <action android:name="android.intent.action.VIEW" />\n'
+                  '            <data android:scheme="https" android:host="youtube.com" />\n'
+                  '        </intent>\n'
+                  '        <intent>\n'
+                  '            <action android:name="android.intent.action.VIEW" />\n'
+                  '            <data android:scheme="vnd.youtube" />\n'
+                  '        </intent>\n'
+                  '    </queries>\n\n')
+              anchor = "    <application"
+              if m.count(anchor) != 1:
+                  raise SystemExit("MANIFEST ANCHOR MISSING")
+              m = m.replace(anchor, QUERIES + anchor, 1)
+              io.open(p, "w", encoding="utf-8").write(m)
+              print("manifest queries added")
+
+          # 2) the code: say out loud what it can see, and why it did or did not open the app
+          p2 = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p2, encoding="utf-8").read()
+
+          old = "            if (isYt(h) && ytm == 1) return false;   // user chose Sajo's own player (ad-blocked)"
+          new = ('            if (isYt(h)) {   // v1339: one line that settles "is the app even visible to us"\n'
+                 '                try {\n'
+                 '                    StringBuilder sb = new StringBuilder("YTMODE " + ytm);\n'
+                 '                    for (String pn : new String[]{"com.google.android.youtube.tv", "com.google.android.youtube",\n'
+                 '                            "org.smarttube.stable", "com.liskovsoft.smarttubetv.beta"}) {\n'
+                 '                        String st = "no";\n'
+                 '                        try { getPackageManager().getPackageInfo(pn, 0); st = "yes"; } catch (Exception ignored) { }\n'
+                 '                        sb.append(" ").append(pn).append("=").append(st);\n'
+                 '                    }\n'
+                 '                    diag(sb.toString());\n'
+                 '                } catch (Exception ignored) { }\n'
+                 '            }\n'
+                 + old)
+          if s.count(old) != 1:
+              raise SystemExit("PATCH ANCHOR MISSING: ytMode early return (%d)" % s.count(old))
+          s = s.replace(old, new, 1)
+
+          old2 = "            if (pk == null) return false;"
+          new2 = ('            if (pk == null) { diag("APP no handler for " + h); return false; }\n'
+                  '            if (isYt(h) && ytm == 1) { diag("APP skipped: mode=1 Sajo player"); return false; }')
+          if s.count(old2) != 1:
+              raise SystemExit("PATCH ANCHOR MISSING: pk null (%d)" % s.count(old2))
+          s = s.replace(old2, new2, 1)
+          io.open(p2, "w", encoding="utf-8").write(s)
+          print("v1339 java ok")
+          PYEOF
+
+      - name: "Package dump: what the app can see, and what answers a YouTube link"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "dumpYtPackages" in s:
+              print("package dump already present")
+              raise SystemExit(0)
+
+          DUMP = (
+           '    /** v1339: what can this app see at all - the package list, the total count, and what answers a YouTube link */\n'
+           '    private void dumpYtPackages() {\n'
+           '        try {\n'
+           '            android.content.pm.PackageManager pm = getPackageManager();\n'
+           '            java.util.List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(0);\n'
+           '            StringBuilder sb = new StringBuilder("PKGS total=" + apps.size() + " yt:");\n'
+           '            int n = 0;\n'
+           '            for (android.content.pm.ApplicationInfo ai : apps) {\n'
+           '                String pn = ai.packageName == null ? "" : ai.packageName.toLowerCase();\n'
+           '                if (pn.contains("youtube") || pn.contains("smarttube") || pn.contains("vanced") || pn.contains("tube")) {\n'
+           '                    sb.append(" ").append(ai.packageName);\n'
+           '                    n++;\n'
+           '                }\n'
+           '            }\n'
+           '            if (n == 0) sb.append(" none");\n'
+           '            diag(sb.toString());\n'
+           '            Intent iv = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/"));\n'
+           '            android.content.pm.ResolveInfo ri = pm.resolveActivity(iv, 0);\n'
+           '            diag("RESOLVE https " + (ri == null || ri.activityInfo == null ? "none" : ri.activityInfo.packageName));\n'
+           '            java.util.List<android.content.pm.ResolveInfo> q = pm.queryIntentActivities(iv, 0);\n'
+           '            StringBuilder qb = new StringBuilder("QUERY n=" + q.size());\n'
+           '            for (int i = 0; i < q.size() && i < 6; i++) qb.append(" ").append(q.get(i).activityInfo.packageName);\n'
+           '            diag(qb.toString());\n'
+           '            Intent tv = new Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube://dQw4w9WgXcQ"));\n'
+           '            android.content.pm.ResolveInfo r2 = pm.resolveActivity(tv, 0);\n'
+           '            diag("RESOLVE vnd " + (r2 == null || r2.activityInfo == null ? "none" : r2.activityInfo.packageName));\n'
+           '        } catch (Exception e) { diag("PKGS err " + e.getClass().getSimpleName()); }\n'
+           '    }\n\n')
+
+          a = "    // ---- continue watching: where each episode page was left, and its next episode"
+          if s.count(a) != 1:
+              raise SystemExit("ANCHOR MISSING: dump insertion")
+          s = s.replace(a, DUMP + a, 1)
+
+          b = 'try { web.postDelayed(MainActivity.this::fetchMissingPosters, 3500); } catch (Exception ignored) { }'
+          if s.count(b) != 1:
+              raise SystemExit("ANCHOR MISSING: dump call")
+          s = s.replace(b, b + '\n        try { web.postDelayed(MainActivity.this::dumpYtPackages, 1500); } catch (Exception ignored) { }', 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1339 package dump added")
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
