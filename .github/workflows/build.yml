@@ -33,6 +33,86 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
+      - name: Fix the YouTube tile crash (activity recreation + lost page state)
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          TOAST = "\"\\u0635\\u0641\\u062d\\u0629 \\u064a\\u0648\\u062a\\u064a\\u0648\\u0628 TV \\u0628\\u062a\\u0646\\u0647\\u0651\\u062c \\u0627\\u0644\\u062c\\u0647\\u0627\\u0632 \\u062f\\u0647 \\u2014 \\u0641\\u062a\\u062d\\u062a \\u0627\\u0644\\u0646\\u0633\\u062e\\u0629 \\u0627\\u0644\\u0623\\u062e\\u0641\""
+
+          a_old = '''        diag("onCreate restored=" + (b != null));
+                  if (b != null) web.restoreState(b); else web.loadUrl(HOME);'''
+          a_new = '''        diag("onCreate restored=" + (b != null));
+                  if (b != null) { web.restoreState(b); }
+                  else {
+                      android.content.SharedPreferences yp = getSharedPreferences("ytsafe", MODE_PRIVATE);
+                      if (yp.getInt("pending", 0) == 1) {
+                          yp.edit().putInt("pending", 0).putInt("tvcrash", 1).apply();
+                          diag("YT tv page killed the app -> lighter site");
+                          Toast.makeText(this, ''' + TOAST + ''', Toast.LENGTH_LONG).show();
+                          web.loadUrl("https://m.youtube.com/");
+                      } else {
+                          String last = yp.getString("lasturl", "");
+                          if (last != null && last.startsWith("http")) { diag("restore last " + last); web.loadUrl(last); }
+                          else web.loadUrl(HOME);
+                      }
+                  }'''
+
+          b_old = '''            public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
+                          diag("START " + u);'''
+          b_new = '''            public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
+                          diag("START " + u);
+                          try {
+                              android.content.SharedPreferences yp = getSharedPreferences("ytsafe", MODE_PRIVATE);
+                              if (u == null || u.startsWith("https://appassets.androidplatform.net/")) yp.edit().remove("lasturl").apply();
+                              else yp.edit().putString("lasturl", u).apply();
+                              if (u != null && u.contains("youtube.com/tv")) yp.edit().putInt("pending", 1).apply();
+                          } catch (Exception ignored) { }'''
+
+          c_old = '''            public void onPageFinished(WebView v, String u) {
+                          diag("DONE " + u);'''
+          c_new = '''            public void onPageFinished(WebView v, String u) {
+                          diag("DONE " + u);
+                          try { if (u != null && u.contains("youtube.com/tv")) getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 0).apply(); } catch (Exception ignored) { }'''
+
+          d_old = '''        boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
+                  if (!isTv && !tvPath) return false;'''
+          d_new = '''        boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
+                  if (!isTv && !tvPath) return false;
+                  if (tvPath && ytTvCrash() && !ytAppInstalled()) {
+                      if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+                      diag("yt light site (tv page killed us before)");
+                      v.loadUrl("https://m.youtube.com/");
+                      return true;
+                  }'''
+
+          e_old = '''    private boolean ytRoute(WebView v, String url) {'''
+          e_new = '''    private boolean ytTvCrash() {
+                  try { return getSharedPreferences("ytsafe", MODE_PRIVATE).getInt("tvcrash", 0) == 1; } catch (Exception e) { return false; }
+              }
+
+              private boolean ytAppInstalled() {
+                  try {
+                      android.content.pm.PackageManager pm = getPackageManager();
+                      for (String pk : new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"}) {
+                          try { pm.getPackageInfo(pk, 0); return true; } catch (Exception ignored) { }
+                      }
+                  } catch (Exception ignored) { }
+                  return false;
+              }
+
+              private boolean ytRoute(WebView v, String url) {'''
+
+          for name, old, new in [("onCreate", a_old, a_new), ("onPageStarted", b_old, b_new), ("onPageFinished", c_old, c_new), ("ytRoute", d_old, d_new), ("helpers", e_old, e_new)]:
+              if old not in s:
+                  raise SystemExit("PATCH ANCHOR MISSING: " + name)
+              s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched ok, ytsafe refs:", s.count("ytsafe"))
+          PYEOF
+          grep -c ytsafe android/app/src/main/java/com/shashti/tv/MainActivity.java
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -45,11 +125,11 @@ jobs:
       - name: Publish to the "latest" release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Sajo TV
+          tag_name: sajo-noiptv
+          name: Sajo no-IPTV preview
           body: "حمّل shashti-tv.apk وثبّته على الـTV box."
           files: shashti-tv.apk
-          make_latest: true
+          make_latest: false
 
   beta:
     # Sajo Beta (GeckoView + uBlock Origin): paused — the experiment is closed (the code stays)
@@ -91,6 +171,7 @@ jobs:
           make_latest: false
 
   pages:
+    if: false
     # version.json goes out only AFTER this run's APK is on the release, or the app keeps
     # prompting for a number whose APK is not there yet and the update loops
     needs: apk
