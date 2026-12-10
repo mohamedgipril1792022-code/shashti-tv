@@ -33,7 +33,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
-      - name: Fix the YouTube tile crash (activity recreation + lost page state)
+      - name: Fix the YouTube tile crash - v1322 no UA change without the YouTube app
         run: |
           python3 - <<'PYEOF'
           import io
@@ -80,11 +80,25 @@ jobs:
                   if (!isTv && !tvPath) return false;'''
           d_new = '''        boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
                   if (!isTv && !tvPath) return false;
-                  if (tvPath && ytTvCrash() && !ytAppInstalled()) {
+                  boolean ytApp = ytAppInstalled();
+                  diag("ytRoute app=" + (ytApp ? 1 : 0) + " tv=" + (tvPath ? 1 : 0) + " " + url);
+                  if (!ytApp) {
+                      String vid = Uri.parse(url).getQueryParameter("v");
+                      if (vid == null && p0 != null && p0.startsWith("/shorts/")) vid = p0.substring(8);
+                      String target = vid != null ? "https://m.youtube.com/watch?v=" + vid : "https://m.youtube.com/";
+                      if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+                      diag("yt light (no app) -> " + target);
+                      v.loadUrl(target);
+                      return true;
+                  }
+                  if (tvPath && ytTvCrash()) {
                       if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
                       diag("yt light site (tv page killed us before)");
                       v.loadUrl("https://m.youtube.com/");
                       return true;
+                  }
+                  if ((ytTv() || tvPath) && isYt(host)) {
+                      getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 1).apply();
                   }'''
 
           e_old = '''    private boolean ytRoute(WebView v, String url) {'''
@@ -104,14 +118,17 @@ jobs:
 
               private boolean ytRoute(WebView v, String url) {'''
 
-          for name, old, new in [("onCreate", a_old, a_new), ("onPageStarted", b_old, b_new), ("onPageFinished", c_old, c_new), ("ytRoute", d_old, d_new), ("helpers", e_old, e_new)]:
+          f_old = '''            if (mv != null && ytTv()) {'''
+          f_new = '''            if (mv != null && ytTv() && ytAppInstalled()) {'''
+
+          for name, old, new in [("onCreate", a_old, a_new), ("onPageStarted", b_old, b_new), ("onPageFinished", c_old, c_new), ("ytRoute", d_old, d_new), ("helpers", e_old, e_new), ("mvguard", f_old, f_new)]:
               if old not in s:
                   raise SystemExit("PATCH ANCHOR MISSING: " + name)
               s = s.replace(old, new, 1)
           io.open(p, "w", encoding="utf-8").write(s)
           print("patched ok, ytsafe refs:", s.count("ytsafe"))
           PYEOF
-          grep -c ytsafe android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -c "ytRoute app=" android/app/src/main/java/com/shashti/tv/MainActivity.java
 
       - name: Build APK
         working-directory: android
