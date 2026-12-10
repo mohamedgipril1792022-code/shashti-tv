@@ -275,6 +275,146 @@ jobs:
           print("idx ok:", s.count("repairYtTiles"), "refs, size", len(s))
           PYEOF
 
+      - name: "Continue watching - a poster for every card, and how long a page takes"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+
+          def rep(old, new, tag):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit("PATCH ANCHOR MISSING: %s (%d)" % (tag, s.count(old)))
+              s = s.replace(old, new, 1)
+
+          # 0) a field for the load timing
+          rep("    private String pendingAdd = null;",
+              "    private String pendingAdd = null;\n    private long pageStartAt = 0;   // v1333: how long a page takes from start to finish (shows up in the log)",
+              "field")
+
+          # 1) the poster a continue-watching card needs, read off the page that is playing
+          rep("    private static final String NEXT_JS =",
+              '    /** v1333: the picture for a continue-watching card: the page og:image, else the video own poster */\n'
+              '    private static final String POSTER_JS = "(function(){try{var ms=document.getElementsByTagName(\'meta\'),u=\'\',i,p;"\n'
+              '        + "for(i=0;i<ms.length;i++){p=(ms[i].getAttribute(\'property\')||ms[i].getAttribute(\'name\')||\'\');"\n'
+              '        + "if(p===\'og:image\'||p===\'twitter:image\'){u=ms[i].content||ms[i].getAttribute(\'content\')||\'\';break}}"\n'
+              '        + "if(!u){var v=document.querySelector(\'video[poster]\');u=(v&&v.poster)||\'\'}"\n'
+              '        + "if(u.indexOf(\'//\')===0)u=location.protocol+u;"\n'
+              '        + "return /^https?:/i.test(u)?u:\'\'}catch(e){return \'\'}})()";\n'
+              '    private static final String NEXT_JS =',
+              "poster js")
+
+          # 2) capture it once per page, from the progress the player already reports
+          rep("            saveWatch(url, t, d, title, null);",
+              "            saveWatch(url, t, d, title, null);\n"
+              "            try {\n"
+              "                org.json.JSONObject wo = MainActivity.this.watchAll().optJSONObject(url);\n"
+              "                if (wo == null || wo.optString(\"img\", \"\").isEmpty()) runOnUiThread(() -> web.evaluateJavascript(POSTER_JS, pv -> {\n"
+              "                    try {\n"
+              "                        String p = pv == null || pv.equals(\"null\") ? \"\" : (String) new org.json.JSONTokener(pv).nextValue();\n"
+              "                        if (p != null && p.startsWith(\"http\")) MainActivity.this.saveWatchImg(url, p);\n"
+              "                    } catch (Exception ignored) { }\n"
+              "                }));\n"
+              "            } catch (Exception ignored) { }",
+              "progress poster")
+
+          # 3) store the picture with the record
+          rep("    // keep the latest 80 pages",
+              "    /** v1333: the poster that goes with a continue-watching record (kept once, it rarely changes) */\n"
+              "    private synchronized void saveWatchImg(String url, String img) {\n"
+              "        try {\n"
+              "            org.json.JSONObject all = watchAll();\n"
+              "            org.json.JSONObject o = all.optJSONObject(url);\n"
+              "            if (o == null || img == null || !img.startsWith(\"http\")) return;\n"
+              "            if (img.equals(o.optString(\"img\", \"\"))) return;\n"
+              "            o.put(\"img\", img);\n"
+              "            all.put(url, o);\n"
+              "            getSharedPreferences(\"adblock\", MODE_PRIVATE).edit().putString(\"watch\", all.toString()).apply();\n"
+              "            diag(\"poster \" + img);\n"
+              "        } catch (Exception ignored) { }\n"
+              "    }\n\n"
+              "    // keep the latest 80 pages",
+              "saveWatchImg")
+
+          # 4) timing in the log: from the moment the page starts to the moment it finishes
+          rep('                diag("START " + u);',
+              '                pageStartAt = System.currentTimeMillis();\n                diag("START " + u);',
+              "start time")
+          rep('                diag("DONE " + u);',
+              '                diag("DONE " + u + " in " + (pageStartAt == 0 ? 0 : (System.currentTimeMillis() - pageStartAt)) + "ms");',
+              "done time")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1333 ok: poster js", s.count("POSTER_JS"), "| saveWatchImg", s.count("saveWatchImg"), "| timing", s.count("in \" + (pageStartAt"))
+          PYEOF
+
+      - name: "Launcher - poster for every card, first letter instead of an empty gradient, tap bar"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+
+          def rep(old, new, tag):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit("IDX2 ANCHOR MISSING: %s (%d)" % (tag, s.count(old)))
+              s = s.replace(old, new, 1)
+
+          # 1) CSS: the letter on a poster-less card, and the thin bar that shows the tap landed
+          rep("</style>",
+              "/* v1333: a card with no poster shows the first letter of its name instead of a bare gradient */\n"
+              ".ph-l{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;"
+              "font-size:2.6em;line-height:1;color:rgba(255,255,255,.9);text-shadow:0 2px 12px rgba(0,0,0,.5);pointer-events:none}\n"
+              "/* v1333: instant feedback — a thin bar at the top the moment a tile is pressed */\n"
+              "html.sajoLoad::before{content:'';position:fixed;top:0;left:0;height:4px;width:35%;z-index:99999;"
+              "background:linear-gradient(90deg,#e11d48,#f59e0b);border-radius:0 4px 4px 0;animation:sajoBar .9s ease-in-out infinite}\n"
+              "@keyframes sajoBar{0%{left:-35%}100%{left:100%}}\n</style>",
+              "style")
+
+          # 2) the letter itself, drawn inside .bg when there is no image at all
+          rep("  else bg.style.backgroundImage=grad(name);",
+              "  else {bg.style.backgroundImage=grad(name);const L=document.createElement('span');L.className='ph-l';"
+              "L.textContent=(String(name||hostOf(url)||'?').trim().charAt(0)||'?');bg.appendChild(L)}",
+              "tileEl letter")
+
+          # 3) YouTube poster straight from the video id — always there, no request to the page
+          rep("function ensureTiles(){",
+              "/* v1333: the picture for a continue-watching card. YouTube: from the video id (i.ytimg.com always has it).\n"
+              "   Anything else: the og:image the app saved with the progress record. */\n"
+              "function ytThumb(u){try{const k=vkey(u);if(k.indexOf('yt:')!==0)return '';const id=k.slice(3);"
+              "return id?'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg':''}catch(e){return ''}}\n"
+              "function contIcon(u,w){return ytThumb(u)||((w&&w.img)||'')}\n"
+              "function loadOn(){try{document.documentElement.classList.add('sajoLoad')}catch(e){}}\n"
+              "function loadOff(){try{document.documentElement.classList.remove('sajoLoad')}catch(e){}}\n"
+              "window.addEventListener('pageshow',loadOff);\n"
+              "document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOff()});\n"
+              "function ensureTiles(){",
+              "helpers")
+
+          # 4) a new card is born with its picture
+          rep("note:'',siteId:site?site.id:'',icon:'',auto:true,isNew:nu!==w.url",
+              "note:'',siteId:site?site.id:'',icon:contIcon(nu,w),auto:true,isNew:nu!==w.url",
+              "syncWatch new card")
+
+          # 5) a card that has no picture yet gets one the next time its record comes in
+          rep("    if(n&&n.url!==c.url){ups.push(n);ups.push(histOf(c,w.at));return}",
+              "    if(!c.icon){const ic=contIcon(c.url,w);if(ic)n=Object.assign({},n||c,{icon:ic})}\n"
+              "    if(n&&n.url!==c.url){ups.push(n);ups.push(histOf(c,w.at));return}",
+              "syncWatch fill icon")
+
+          # 6) the bar goes up the moment a tile (or any link on the launcher) is pressed
+          rep("window.addEventListener('pageshow',loadOff);",
+              "window.addEventListener('pageshow',loadOff);\n"
+              "document.addEventListener('click',e=>{try{const a=e.target.closest&&e.target.closest('a[href]');"
+              "if(a&&a.getAttribute('data-nav')!==null&&!editMode&&!moveId)loadOn()}catch(x){}},true);\n",
+              "global tap bar")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("idx2 ok, bytes", len(s.encode()))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
