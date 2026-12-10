@@ -924,6 +924,23 @@ jobs:
           print("v1340 prepared, FIT_JS chars", len(HOOK), "replaced", len(old), "chars")
           PYEOF
 
+      - name: "YouTube - the picture takes 97% of the screen instead of 92%"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+
+          OLD = "var ix=Math.round(w*0.04),iy=Math.round(h*0.04);"
+          NEW = "var ix=Math.round(w*0.015),iy=Math.round(h*0.015);"
+          if s.count(OLD) != 1:
+              raise SystemExit("ANCHOR MISSING: safety margin")
+          s = s.replace(OLD, NEW, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1341: margin 4% -> 1.5% per side (97% box)")
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
