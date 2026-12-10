@@ -463,7 +463,7 @@ jobs:
                           } catch (Exception ignored) { }''',
               '''                try {
                               // v1334: the page fits itself, without any key press, and keeps fitting while it settles
-                              for (int ft : new int[]{250, 800, 1600, 3000, 5500}) web.postDelayed(this::fitPage, ft);
+                              for (int ft : new int[]{250, 800, 1600, 3000, 5500}) web.postDelayed(MainActivity.this::fitPage, ft);
                           } catch (Exception ignored) { }''',
               "onPageFinished fit")
 
