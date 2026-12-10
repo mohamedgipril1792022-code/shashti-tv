@@ -33,7 +33,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
-      - name: YouTube tile hotfix plus TV page fit
+      - name: YouTube tile hotfix, TV fit and stale pending guard
         run: |
           python3 - <<'PYEOF'
           import io
@@ -136,8 +136,24 @@ jobs:
               s = s.replace(old, new, 1)
           io.open(p, "w", encoding="utf-8").write(s)
           print("patched ok, ytsafe refs:", s.count("ytsafe"))
+
+          # v1329: a stale "pending" flag must never hijack the next start
+          s = io.open(p, encoding="utf-8").read()
+          o1 = 'if (yp.getInt("pending", 0) == 1) {'
+          n1 = ('String lastNow = yp.getString("lasturl", ""); '
+                'boolean wasTv = lastNow != null && lastNow.contains("youtube.com/tv"); '
+                'if (yp.getInt("pending", 0) == 1 && wasTv) {')
+          if o1 not in s:
+              raise SystemExit("PATCH ANCHOR MISSING: pending")
+          s = s.replace(o1, n1, 1)
+          o2 = 'if (u != null && u.contains("youtube.com/tv")) yp.edit().putInt("pending", 1).apply();'
+          if o2 not in s:
+              raise SystemExit("PATCH ANCHOR MISSING: pending clear")
+          s = s.replace(o2, o2 + ' else yp.edit().putInt("pending", 0).apply();', 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1329 guard ok, wasTv:", s.count("wasTv"))
           PYEOF
-          grep -c "tvfit " android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -c "wasTv" android/app/src/main/java/com/shashti/tv/MainActivity.java
 
       - name: Build APK
         working-directory: android
