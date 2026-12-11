@@ -316,6 +316,74 @@ STEPS['cw1368'] = [
     "$('#bk').onclick=exportData;"),
 ]
 
+STEPS['cw1369'] = [
+    ("player",
+    "function playStream(url,title){",
+    "/* sajo-cw1369: مكان الوقوف + تحكم الريموت في المشغل */\n"
+    "let POS={};try{POS=JSON.parse(localStorage.getItem('sajo-pos')||'{}')||{}}catch(e){POS={}}\n"
+    "function posSave(u,t){try{if(!u||!(t>10))return;POS[u]=Math.floor(t);const k=Object.keys(POS);if(k.length>120)k.slice(0,k.length-120).forEach(x=>delete POS[x]);localStorage.setItem('sajo-pos',JSON.stringify(POS))}catch(e){}}\n"
+    "function akDiag(m){try{if(window.Android&&Android.diag)Android.diag(m)}catch(e){}}\n"
+    "function playerKeys(e){\n"
+    "  if(!plOpen)return;\n"
+    "  const v=$('#plyV');if(!v)return;\n"
+    "  const k=e.key;\n"
+    "  if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();try{v.currentTime=Math.max(0,Math.min((v.duration||0)-1,v.currentTime+(k==='ArrowRight'?10:-10)))}catch(x){}return}\n"
+    "  if(k==='Enter'||k===' '||k==='Select'){e.preventDefault();e.stopImmediatePropagation();try{if(v.paused)v.play();else v.pause()}catch(x){}return}\n"
+    "  if(k==='s'||k==='S'){e.preventDefault();e.stopImmediatePropagation();try{const ts=v.textTracks;let on=null;for(let i=0;i<ts.length;i++){if(ts[i].mode==='showing')on=ts[i]}if(on)on.mode='disabled';else if(ts.length)ts[0].mode='showing';toast(on?'الترجمة اتقفلت':'الترجمة اتفتحت')}catch(x){}return}\n"
+    "  if(k==='f'||k==='F'){e.preventDefault();e.stopImmediatePropagation();const sp=[1,1.25,1.5,2,0.75];const cur=v.playbackRate||1;let i=0;for(let j=0;j<sp.length;j++){if(Math.abs(sp[j]-cur)<0.01)i=j}v.playbackRate=sp[(i+1)%sp.length];toast('سرعة '+v.playbackRate+'×');return}\n"
+    "}\n"
+    "try{document.addEventListener('keydown',playerKeys,true)}catch(e){}\n"
+    "function playStream(url,title){"),
+    ("resume",
+    "  v.src=url;const p=v.play();if(p&&p.catch)p.catch(()=>{});",
+    "  try{v.onloadedmetadata=()=>{const t=POS[url]||0;if(t>10&&t<(v.duration||0)*0.97){v.currentTime=t;toast('▶ كمّلنا من '+fmtT(t))}}}catch(e){}\n"
+    "  try{v.ontimeupdate=()=>{if(!v.__ps||Date.now()-v.__ps>5000){v.__ps=Date.now();posSave(url,v.currentTime)}}}catch(e){}   /* sajo-cw1369 */\n"
+    "  v.src=url;const p=v.play();if(p&&p.catch)p.catch(()=>{});"),
+    ("ak",
+    "/* sajo-cw1369: مكان الوقوف",
+    "/* sajo-cw1369: مشغل أكوام — بنجيب صفحة المشاهدة ونسحب منها mp4، وبعدها نشغّله في مشغلنا */\n"
+    "async function akPlay(pageUrl,title){\n"
+    "  try{\n"
+    "    const host=hostOf(pageUrl);if(!/akwam/i.test(String(host))){akDiag('AK PLAY skip not-akwam '+host);return false}\n"
+    "    const r1=await fetchPage(pageUrl);\n"
+    "    if(!r1.body||r1.body.length<400){akDiag('AK PLAY fail empty-page code='+r1.code);return false}\n"
+    "    const links=[];const re=/href=\"([^\"]+)\"/g;let m;\n"
+    "    while((m=re.exec(r1.body))&&links.length<14){const u=m[1];if(/watch|play|embed|server/i.test(u)){try{const au=new URL(u,pageUrl).href;if(hostOf(au)===host||/akwam/i.test(String(hostOf(au))))links.push(au)}catch(e){}}}\n"
+    "    const seen=new Set();const cand=[pageUrl].concat(links).filter(u=>{if(seen.has(u))return false;seen.add(u);return true}).slice(0,6);\n"
+    "    for(const u of cand){\n"
+    "      const r=await fetchPage(u);const b=String(r.body||'');if(b.length<200)continue;\n"
+    "      let mp4=null,mm=b.match(/\"(https?:\\/\\/[^\"'\\s]+\\.(?:mp4|m3u8)[^\"'\\s]*)\"/i);\n"
+    "      if(!mm)mm=b.match(/file\\s*:\\s*[\"']([^\"']+)[\"']/i);\n"
+    "      if(!mm)mm=b.match(/src\\s*:\\s*[\"']([^\"']+\\.(?:mp4|m3u8)[^\"']*)[\"']/i);\n"
+    "      if(mm)mp4=String(mm[1]).replace(/\\\\\\//g,'/');\n"
+    "      if(!mp4)continue;\n"
+    "      try{mp4=new URL(mp4,u).href}catch(e){}\n"
+    "      playStream(mp4,title||document.title);\n"
+    "      akDiag('AK PLAY ok '+String(mp4).slice(0,90));\n"
+    "      return true;\n"
+    "    }\n"
+    "    akDiag('AK PLAY fail no-mp4 in '+cand.length+' pages');\n"
+    "    toast('مقدرتش أجيب رابط الفيديو — فتحت الصفحة زي ما هي');\n"
+    "    return false;\n"
+    "  }catch(e){akDiag('AK PLAY fail '+e.message);return false}\n"
+    "}\n"
+    "/* sajo-cw1369: مكان الوقوف"),
+    ("menu",
+    "    items.push(['👀 شبه ده',()=>{   /* sajo-cw1367 */",
+    "    if(/akwam/i.test(String(s.url||'')))items.push(['▶ شغّل في مشغل ساجو',()=>{akPlay(s.url,s.title||s.name)}]);   /* sajo-cw1369 */\n"
+    "    items.push(['👀 شبه ده',()=>{   /* sajo-cw1367 */"),
+]
+
+STEPS['cw1370'] = [
+    ("dedupe",
+    "var rm=document.getElementById('addRm');if(rm){rm.hidden=false;rm.onclick=openRemoteTab;}",
+    "var rm=document.getElementById('addRm');if(rm){rm.remove()}   /* sajo-cw1370: زرار ريموت واحد بس */"),
+    ("boot",
+    "try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}",
+    "try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}\n"
+    "try{var _ar=document.getElementById('addRm');if(_ar)_ar.remove()}catch(e){}   /* sajo-cw1370 */"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -669,9 +737,9 @@ STEPS['yt1368'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB)],
 }
 
 def apply(step, path):
