@@ -1,4 +1,4 @@
-# Sajo TV build patches (v1357): launcher + YouTube. Committed once so the workflow file stays small.
+# Sajo TV build patches: launcher + YouTube. Committed once so the workflow file stays small.
 # usage: python3 ci/patch1357.py apk | pages
 import io, sys
 
@@ -287,11 +287,26 @@ STEPS['yt1357'] = [
     '            recH.postDelayed(recTick, 5000);   /* sajo-yt1357 */'),
 ]
 
+STEPS['yt1359'] = [
+    ("no-id",
+    '                } else tries.add(Uri.parse(url));',
+    '                } else { diag("YT try=app skip no-id " + url); return false; }   /* sajo-yt1359: من غير videoId منفتحش التطبيق — الرئيسية فيها إعلانات */'),
+    ("home-none",
+    '                    if (mi == null) { diag("YT try=app none " + p + " main"); continue; }',
+    '                    if (mi == null) { diag("YT try=app home none " + p); continue; }   /* sajo-yt1359 */'),
+    ("home-ok",
+    '                    diag("YT try=app ok " + p + " main");',
+    '                    diag("YT try=app home ok " + p);   /* sajo-yt1359: آخر حل — شاشة التطبيق الرئيسية */'),
+    ("home-fail",
+    '                } catch (Exception ex) { diag("YT try=app fail " + p + " main " + ex.getClass().getSimpleName()); }',
+    '                } catch (Exception ex) { diag("YT try=app home fail " + p + " " + ex.getClass().getSimpleName()); }   /* sajo-yt1359 */'),
+]
+
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
     "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA)],
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA)],
     "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB)],
 }
 
