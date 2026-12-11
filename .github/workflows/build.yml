@@ -1880,6 +1880,10 @@ jobs:
           print("v1354 yt applied: " + (", ".join(done) if done else "nothing"))
           PYEOF
 
+      - name: "Launcher + YouTube: continue watching, the top bar, and the YouTube app"
+        run: |
+          python3 ci/patch1357.py apk
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -2706,6 +2710,10 @@ jobs:
           io.open(p, "w", encoding="utf-8").write(s)
           print("v1352 cw applied")
           PYEOF
+
+      - name: "Launcher: the same fixes for the site"
+        run: |
+          python3 ci/patch1357.py pages
 
       - name: Publish version number for in-app updates
         run: |
