@@ -219,6 +219,67 @@ STEPS['cw1366'] = [
     "function openAllSearch(){try{runUnifiedSearch(($('#q').value||'').trim())}catch(e){}   /* sajo-cw1366 */"),
 ]
 
+STEPS['cw1367'] = [
+    ("css",
+    ".search .hbtn{white-space:nowrap}",
+    ".search .hbtn{white-space:nowrap}\n"
+    ".tile .cap .dsc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.82em;opacity:.85;margin-top:2px;text-align:center}   /* sajo-cw1367 */"),
+    ("imdb",
+    "/* sajo-cw1366: بحث موحّد",
+    "/* sajo-cw1367: تقييم IMDb + وصف سطرين — من جالب التطبيق، ومحفوظ محليًا */\n"
+    "let IMDBC={};try{IMDBC=JSON.parse(localStorage.getItem('sajo-imdb')||'{}')||{}}catch(e){IMDBC={}}\n"
+    "function imdbKey(t){try{return (myKey(t)||String(t||'')).toLowerCase()}catch(e){return String(t||'').toLowerCase()}}\n"
+    "async function imdbInfo(title){\n"
+    "  const k=imdbKey(title);if(!k||IMDBC[k])return IMDBC[k]||null;\n"
+    "  try{\n"
+    "    const r1=await fetchPage('https://v2.sg.media-imdb.com/suggestion/x/'+encodeURIComponent(k)+'.json');\n"
+    "    let id=null;try{const j=JSON.parse(r1.body||'{}');const d=(j.d||[]).filter(x=>x&&x.id&&/^tt\\d+$/.test(x.id));if(d.length)id=d[0].id}catch(e){}\n"
+    "    if(!id){IMDBC[k]={};return null}\n"
+    "    const r2=await fetchPage('https://www.imdb.com/title/'+id+'/');\n"
+    "    const b=String(r2.body||'');\n"
+    "    let rt=null,ds='';\n"
+    "    const m1=b.match(/\"ratingValue\"\\s*:\\s*\"?([0-9.]+)/);if(m1)rt=parseFloat(m1[1]);\n"
+    "    const m2=b.match(/\"description\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.){20,400})\"/);if(m2){try{ds=JSON.parse('\"'+m2[1]+'\"')}catch(e){ds=m2[1]}}\n"
+    "    IMDBC[k]={r:rt,d:String(ds).slice(0,220)};\n"
+    "    try{localStorage.setItem('sajo-imdb',JSON.stringify(IMDBC))}catch(e){}\n"
+    "    return IMDBC[k];\n"
+    "  }catch(e){return null}\n"
+    "}\n"
+    "let imdbBusy=false;\n"
+    "async function imdbWarm(){\n"
+    "  if(imdbBusy)return;imdbBusy=true;\n"
+    "  try{\n"
+    "    const list=[...items.values()].filter(o=>o.kind==='cont').slice(0,8).map(o=>o.title).filter(t=>t&&!IMDBC[imdbKey(t)]);\n"
+    "    let got=0;for(const t of list){const x=await imdbInfo(t);if(x&&(x.r||x.d))got++}\n"
+    "    if(got){try{if(window.Android&&Android.diag)Android.diag('IMDB got='+got)}catch(e){}softRender()}\n"
+    "  }catch(e){}finally{imdbBusy=false}\n"
+    "}\n"
+    "/* sajo-cw1366: بحث موحّد"),
+    ("tile",
+    "    if(c.rate>0)sub='★'+c.rate+' '+sub;",
+    "    if(c.rate>0)sub='★'+c.rate+' '+sub;\n"
+    "    const im=IMDBC[imdbKey(c.title)];if(im&&im.r)sub='⭐'+im.r+' '+sub;   /* sajo-cw1367 */"),
+    ("desc",
+    "    if(pct>0&&pct<0.97){const b=document.createElement('div');b.className='pbar';b.innerHTML='<i style=\"width:'+Math.round(pct*100)+'%\"></i>';t.querySelector('.thumb').appendChild(b)}",
+    "    if(pct>0&&pct<0.97){const b=document.createElement('div');b.className='pbar';b.innerHTML='<i style=\"width:'+Math.round(pct*100)+'%\"></i>';t.querySelector('.thumb').appendChild(b)}\n"
+    "    try{const im2=IMDBC[imdbKey(c.title)];const cap=t.querySelector('.cap');if(cap&&im2&&im2.d){const dd=document.createElement('div');dd.className='dsc';dd.textContent=im2.d;cap.appendChild(dd)}}catch(e){}   /* sajo-cw1367 */"),
+    ("warm",
+    "function render(){const f=focusKey();try{renderNow();smartRows()}catch(e){",
+    "function render(){const f=focusKey();try{renderNow();smartRows();setTimeout(imdbWarm,1200)}catch(e){"),
+    ("similar",
+    "    items.push(['➕ أضف للتكملة',()=>addToCont(s.url,s.title,s.siteId,s.icon)]);   /* sajo-cw1355 */",
+    "    items.push(['👀 شبه ده',()=>{   /* sajo-cw1367 */\n"
+    "      try{\n"
+    "        const words=new Set(String(s.title||'').toLowerCase().replace(/[^\\p{L}\\p{N} ]/gu,' ').split(/\\s+/).filter(w=>w.length>3));\n"
+    "        const sim=(typeof TR!=='undefined'&&TR&&TR.list?TR.list:[]).filter(x=>x&&x.u&&x.u!==s.url).map(x=>{const t=String(x.t||'').toLowerCase();let sc=0;words.forEach(w=>{if(t.indexOf(w)>=0)sc++});return {x:x,sc:sc}}).filter(o=>o.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,8);\n"
+    "        if(!sim.length){toast('مفيش حاجة شبهه لسه');return}\n"
+    "        openModal('<h3>👀 شبه «'+esc(s.title)+'»</h3><div class=\"row tr\">'+sim.map(o=>'<a class=\"tile\" href=\"'+esc(o.x.u)+'\" data-nav><div class=\"thumb\">'+(o.x.img?'<img src=\"'+esc(o.x.img)+'\" alt=\"\">':'')+'</div><div class=\"cap\"><b>'+esc(o.x.t||'')+'</b><small>'+esc(o.x.sn||'')+'</small></div></a>').join('')+'</div><div class=\"acts\"><button class=\"fbtn\" id=\"cc\" data-nav>إغلاق</button></div>');\n"
+    "        $('#cc').onclick=closeModal;\n"
+    "      }catch(e){toast('مقدرتش أجيب')}\n"
+    "    }]);\n"
+    "    items.push(['➕ أضف للتكملة',()=>addToCont(s.url,s.title,s.siteId,s.icon)]);   /* sajo-cw1355 */"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -519,9 +580,9 @@ STEPS['yt1366'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB)],
 }
 
 def apply(step, path):
