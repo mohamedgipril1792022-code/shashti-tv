@@ -941,6 +941,90 @@ jobs:
           print("v1341: margin 4% -> 1.5% per side (97% box)")
           PYEOF
 
+      - name: "Launcher - my list: followed series, new episodes only"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p="web/index.html"
+          s=io.open(p,encoding="utf-8").read()
+          if 'data-rk="follow"' in s:
+              print("follow row already present"); raise SystemExit(0)
+
+          a1='  <section class="rb" data-rk="cont">'
+          assert s.count(a1)==1, "anchor cont section"
+          s=s.replace(a1,'  <section class="rb" data-rk="follow"><h2 id="followH" hidden>متابعتي</h2>\n'
+                           '  <div class="row wide" id="followRow" hidden></div></section>\n'+a1,1)
+
+          a2='</style>\n</head>'
+          assert s.count(a2)==1, "anchor style end"
+          CSS=('/* v1342: my list - quiet header, big rounded cards, thin progress, focus that shows itself */\n'
+           '#followH{margin:10px 6px 6px;font-size:clamp(13px,1.1vw,19px);font-weight:800;opacity:.75;letter-spacing:.3px}\n'
+           '#followRow{gap:18px;padding:2px 4px 6px}\n'
+           '#followRow .tile{flex:0 0 clamp(160px,20vw,300px);width:clamp(160px,20vw,300px);transition:transform .18s ease,box-shadow .18s ease}\n'
+           '#followRow .tile .thumb{border-radius:18px;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:transform .18s ease,box-shadow .18s ease}\n'
+           '#followRow .tile:focus-visible .thumb,#followRow .tile:hover .thumb{transform:scale(1.05);box-shadow:0 0 0 3px var(--red),0 12px 26px rgba(0,0,0,.6)}\n'
+           '#followRow .tile .pbar{height:4px;background:rgba(255,255,255,.22)}\n'
+           '#followRow .tile .pbar i{background:linear-gradient(90deg,#ff3b30,#ff8a00);transition:width .35s ease}\n'
+           '#followRow .tile .newb{position:absolute;top:8px;left:8px;background:linear-gradient(90deg,#ff3b30,#ff8a00);border-radius:10px;padding:2px 9px;font-size:clamp(11px,1vw,17px);font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.5)}\n')
+          s=s.replace(a2,CSS+a2,1)
+
+          a3='function groupOf(c){'
+          assert s.count(a3)==1, "anchor groupOf"
+          HELP=('function followOf(o){const k=seriesKey(o);return [...items.values()].find(x=>x.kind==="follow"&&x.k===k)||null}\n'
+           'function followEnsure(){let n=0;const have=new Set([...items.values()].filter(x=>x.kind==="follow").map(x=>x.k));\n'
+           '  [...items.values()].filter(o=>o.kind==="cont"&&epNum(o.title)).forEach(o=>{const k=seriesKey(o);if(!k||have.has(k))return;have.add(k);\n'
+           '    const id="f-"+uid();items.set(id,{id:id,kind:"follow",k:k,t:seriesName(o.title),url:o.url,siteId:o.siteId||"",icon:o.icon||"",at:Date.now(),seen:epNum(o.title)||""});n++});\n'
+           '  if(n)saveLocal();return n}\n'
+           'function followAdd(o){if(followOf(o))return false;const k=seriesKey(o);if(!k)return false;\n'
+           '  put({id:"f-"+uid(),kind:"follow",k:k,t:seriesName(o.title),url:o.url,siteId:o.siteId||"",icon:o.icon||"",at:Date.now(),seen:epNum(o.title)||""});return true}\n'
+           'function followDel(o){const r=followOf(o);if(!r)return false;del(r.id);return true}\n')
+          s=s.replace(a3,HELP+a3,1)
+
+          a4="  const cr=$('#contRow');cr.innerHTML='';"
+          assert s.count(a4)==1, "anchor cont fill"
+          FILL=('  followEnsure();\n'
+           '  const fr=$("#followRow"),fh=$("#followH");\n'
+           '  if(fr){fr.innerHTML="";\n'
+           '    const fs=[...items.values()].filter(o=>o.kind==="follow"&&siteOk(o.siteId)&&qMatch(o.t));\n'
+           '    const rows=fs.map(f=>{\n'
+           '      const eps=[...items.values()].filter(o=>(o.kind==="cont"||o.kind==="hist")&&seriesKey(o)===f.k);\n'
+           '      eps.sort((a,b)=>{const ea=parseInt(epNum(a.title)||"0",10)||0,eb=parseInt(epNum(b.title)||"0",10)||0;return (eb-ea)||((b.lastAt||b.at||0)-(a.lastAt||a.at||0))});\n'
+           '      const best=eps[0];if(!best)return null;\n'
+           '      const be=parseInt(epNum(best.title)||"0",10)||0,se=parseInt(f.seen||"0",10)||0;\n'
+           '      return {f:f,best:best,isNew:be>se,ep:be};\n'
+           '    }).filter(Boolean);\n'
+           '    rows.sort((a,b)=>((b.isNew?1:0)-(a.isNew?1:0))||((b.best.lastAt||b.best.at||0)-(a.best.lastAt||a.best.at||0)));\n'
+           '    if(fh)fh.hidden=fr.hidden=!rows.length;\n'
+           '    const ff=document.createDocumentFragment();\n'
+           '    rows.slice(0,20).forEach(r=>{\n'
+           '      const f=r.f,b=r.best,st=siteById(f.siteId)||siteById(b.siteId);\n'
+           '      const w=W[vkey(b.url)];let pct=0,sub=st?st.name:hostOf(b.url);\n'
+           '      if(w&&w.d>0){pct=Math.min(1,w.t/w.d);sub=(pct>=0.97?"✓ خلصتها":"⏱ "+fmtT(w.t)+" من "+fmtT(w.d))}\n'
+           '      const nm=seriesName(b.title)+(r.ep?" · حلقة "+r.ep:"");\n'
+           '      const t=tileEl({name:nm,url:b.url,icon:b.icon||f.icon||(st&&st.icon)||"",sub:sub,cap:true,badge:r.isNew,menu:()=>tileMenu("cont",b)});\n'
+           '      if(r.isNew){const nb=document.createElement("div");nb.className="newb";nb.textContent="جديد";t.querySelector(".thumb").appendChild(nb)}\n'
+           '      if(pct>0&&pct<0.97){const pb=document.createElement("div");pb.className="pbar";pb.innerHTML=\'<i style="width:\'+Math.round(pct*100)+\'%"></i>\';t.querySelector(".thumb").appendChild(pb)}\n'
+           '      t.onclick=()=>{try{const rec=Object.assign({},f,{seen:String(r.ep||f.seen),at:Date.now()});items.set(rec.id,rec);saveLocal()}catch(e){}};\n'
+           '      ff.appendChild(t);\n'
+           '    });\n'
+           '    fr.appendChild(ff);\n'
+           '    if(UI.kidsOn){fr.innerHTML="";fr.hidden=true;if(fh)fh.hidden=true}\n'
+           '  }\n')
+          s=s.replace(a4,FILL+a4,1)
+
+          a5="    items.push(['⏳ شيله لبعدين',()=>{del(s.id);put({id:'l-'+uid(),kind:'later'"
+          assert s.count(a5)==1, "anchor cont menu"
+          s=s.replace(a5,"    items.push([followOf(s)?'✓ شيله من متابعتك':'＋ متابعة',()=>{if(followOf(s)){followDel(s);toast('اتشال من متابعتك')}else{followAdd(s);toast('＋ اتضاف لمتابعتك')}}]);\n"+a5,1)
+
+          s=s.replace("later:'⏳ هتفرج عليه بعدين'","follow:'متابعتي',later:'⏳ هتفرج عليه بعدين'",1)
+          s=s.replace("const ROW_DEF=['cont',","const ROW_DEF=['follow','cont',",1)
+          s=s.replace("const gs=['#contRow .tile[data-nav]'","const gs=['#followRow .tile[data-nav]','#contRow .tile[data-nav]'",1)
+          s=s.replace("['#contRow','#laterRow','#visitRow']","['#followRow','#contRow','#laterRow','#visitRow']",1)
+          s=s.replace("['#contH','#visitH','#laterH']","['#followH','#contH','#visitH','#laterH']",1)
+          io.open(p,"w",encoding="utf-8").write(s)
+          print("v1342 my-list added; followRow refs:", s.count("followRow"), "followOf refs:", s.count("followOf("))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -1133,6 +1217,90 @@ jobs:
 
           io.open(p, "w", encoding="utf-8").write(s)
           print("idx2 ok, bytes", len(s.encode()))
+          PYEOF
+
+      - name: "Launcher - my list: followed series, new episodes only (site)"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p="web/index.html"
+          s=io.open(p,encoding="utf-8").read()
+          if 'data-rk="follow"' in s:
+              print("follow row already present"); raise SystemExit(0)
+
+          a1='  <section class="rb" data-rk="cont">'
+          assert s.count(a1)==1, "anchor cont section"
+          s=s.replace(a1,'  <section class="rb" data-rk="follow"><h2 id="followH" hidden>متابعتي</h2>\n'
+                           '  <div class="row wide" id="followRow" hidden></div></section>\n'+a1,1)
+
+          a2='</style>\n</head>'
+          assert s.count(a2)==1, "anchor style end"
+          CSS=('/* v1342: my list - quiet header, big rounded cards, thin progress, focus that shows itself */\n'
+           '#followH{margin:10px 6px 6px;font-size:clamp(13px,1.1vw,19px);font-weight:800;opacity:.75;letter-spacing:.3px}\n'
+           '#followRow{gap:18px;padding:2px 4px 6px}\n'
+           '#followRow .tile{flex:0 0 clamp(160px,20vw,300px);width:clamp(160px,20vw,300px);transition:transform .18s ease,box-shadow .18s ease}\n'
+           '#followRow .tile .thumb{border-radius:18px;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:transform .18s ease,box-shadow .18s ease}\n'
+           '#followRow .tile:focus-visible .thumb,#followRow .tile:hover .thumb{transform:scale(1.05);box-shadow:0 0 0 3px var(--red),0 12px 26px rgba(0,0,0,.6)}\n'
+           '#followRow .tile .pbar{height:4px;background:rgba(255,255,255,.22)}\n'
+           '#followRow .tile .pbar i{background:linear-gradient(90deg,#ff3b30,#ff8a00);transition:width .35s ease}\n'
+           '#followRow .tile .newb{position:absolute;top:8px;left:8px;background:linear-gradient(90deg,#ff3b30,#ff8a00);border-radius:10px;padding:2px 9px;font-size:clamp(11px,1vw,17px);font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.5)}\n')
+          s=s.replace(a2,CSS+a2,1)
+
+          a3='function groupOf(c){'
+          assert s.count(a3)==1, "anchor groupOf"
+          HELP=('function followOf(o){const k=seriesKey(o);return [...items.values()].find(x=>x.kind==="follow"&&x.k===k)||null}\n'
+           'function followEnsure(){let n=0;const have=new Set([...items.values()].filter(x=>x.kind==="follow").map(x=>x.k));\n'
+           '  [...items.values()].filter(o=>o.kind==="cont"&&epNum(o.title)).forEach(o=>{const k=seriesKey(o);if(!k||have.has(k))return;have.add(k);\n'
+           '    const id="f-"+uid();items.set(id,{id:id,kind:"follow",k:k,t:seriesName(o.title),url:o.url,siteId:o.siteId||"",icon:o.icon||"",at:Date.now(),seen:epNum(o.title)||""});n++});\n'
+           '  if(n)saveLocal();return n}\n'
+           'function followAdd(o){if(followOf(o))return false;const k=seriesKey(o);if(!k)return false;\n'
+           '  put({id:"f-"+uid(),kind:"follow",k:k,t:seriesName(o.title),url:o.url,siteId:o.siteId||"",icon:o.icon||"",at:Date.now(),seen:epNum(o.title)||""});return true}\n'
+           'function followDel(o){const r=followOf(o);if(!r)return false;del(r.id);return true}\n')
+          s=s.replace(a3,HELP+a3,1)
+
+          a4="  const cr=$('#contRow');cr.innerHTML='';"
+          assert s.count(a4)==1, "anchor cont fill"
+          FILL=('  followEnsure();\n'
+           '  const fr=$("#followRow"),fh=$("#followH");\n'
+           '  if(fr){fr.innerHTML="";\n'
+           '    const fs=[...items.values()].filter(o=>o.kind==="follow"&&siteOk(o.siteId)&&qMatch(o.t));\n'
+           '    const rows=fs.map(f=>{\n'
+           '      const eps=[...items.values()].filter(o=>(o.kind==="cont"||o.kind==="hist")&&seriesKey(o)===f.k);\n'
+           '      eps.sort((a,b)=>{const ea=parseInt(epNum(a.title)||"0",10)||0,eb=parseInt(epNum(b.title)||"0",10)||0;return (eb-ea)||((b.lastAt||b.at||0)-(a.lastAt||a.at||0))});\n'
+           '      const best=eps[0];if(!best)return null;\n'
+           '      const be=parseInt(epNum(best.title)||"0",10)||0,se=parseInt(f.seen||"0",10)||0;\n'
+           '      return {f:f,best:best,isNew:be>se,ep:be};\n'
+           '    }).filter(Boolean);\n'
+           '    rows.sort((a,b)=>((b.isNew?1:0)-(a.isNew?1:0))||((b.best.lastAt||b.best.at||0)-(a.best.lastAt||a.best.at||0)));\n'
+           '    if(fh)fh.hidden=fr.hidden=!rows.length;\n'
+           '    const ff=document.createDocumentFragment();\n'
+           '    rows.slice(0,20).forEach(r=>{\n'
+           '      const f=r.f,b=r.best,st=siteById(f.siteId)||siteById(b.siteId);\n'
+           '      const w=W[vkey(b.url)];let pct=0,sub=st?st.name:hostOf(b.url);\n'
+           '      if(w&&w.d>0){pct=Math.min(1,w.t/w.d);sub=(pct>=0.97?"✓ خلصتها":"⏱ "+fmtT(w.t)+" من "+fmtT(w.d))}\n'
+           '      const nm=seriesName(b.title)+(r.ep?" · حلقة "+r.ep:"");\n'
+           '      const t=tileEl({name:nm,url:b.url,icon:b.icon||f.icon||(st&&st.icon)||"",sub:sub,cap:true,badge:r.isNew,menu:()=>tileMenu("cont",b)});\n'
+           '      if(r.isNew){const nb=document.createElement("div");nb.className="newb";nb.textContent="جديد";t.querySelector(".thumb").appendChild(nb)}\n'
+           '      if(pct>0&&pct<0.97){const pb=document.createElement("div");pb.className="pbar";pb.innerHTML=\'<i style="width:\'+Math.round(pct*100)+\'%"></i>\';t.querySelector(".thumb").appendChild(pb)}\n'
+           '      t.onclick=()=>{try{const rec=Object.assign({},f,{seen:String(r.ep||f.seen),at:Date.now()});items.set(rec.id,rec);saveLocal()}catch(e){}};\n'
+           '      ff.appendChild(t);\n'
+           '    });\n'
+           '    fr.appendChild(ff);\n'
+           '    if(UI.kidsOn){fr.innerHTML="";fr.hidden=true;if(fh)fh.hidden=true}\n'
+           '  }\n')
+          s=s.replace(a4,FILL+a4,1)
+
+          a5="    items.push(['⏳ شيله لبعدين',()=>{del(s.id);put({id:'l-'+uid(),kind:'later'"
+          assert s.count(a5)==1, "anchor cont menu"
+          s=s.replace(a5,"    items.push([followOf(s)?'✓ شيله من متابعتك':'＋ متابعة',()=>{if(followOf(s)){followDel(s);toast('اتشال من متابعتك')}else{followAdd(s);toast('＋ اتضاف لمتابعتك')}}]);\n"+a5,1)
+
+          s=s.replace("later:'⏳ هتفرج عليه بعدين'","follow:'متابعتي',later:'⏳ هتفرج عليه بعدين'",1)
+          s=s.replace("const ROW_DEF=['cont',","const ROW_DEF=['follow','cont',",1)
+          s=s.replace("const gs=['#contRow .tile[data-nav]'","const gs=['#followRow .tile[data-nav]','#contRow .tile[data-nav]'",1)
+          s=s.replace("['#contRow','#laterRow','#visitRow']","['#followRow','#contRow','#laterRow','#visitRow']",1)
+          s=s.replace("['#contH','#visitH','#laterH']","['#followH','#contH','#visitH','#laterH']",1)
+          io.open(p,"w",encoding="utf-8").write(s)
+          print("v1342 my-list added; followRow refs:", s.count("followRow"), "followOf refs:", s.count("followOf("))
           PYEOF
 
       - name: Publish version number for in-app updates
