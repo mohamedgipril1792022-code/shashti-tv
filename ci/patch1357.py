@@ -427,6 +427,18 @@ STEPS['cw1371'] = [
     "    if(SEARCHRES&&SEARCHRES.length)rows.push({id:'search',t:'🔎 نتائج «'+SEARCHQ+'»',items:akPrioritize(SEARCHRES)});   /* sajo-cw1371 */"),
 ]
 
+STEPS['cw1372'] = [
+    ("tip",
+    "<style>/* sajo-btrend */#trH,#trRow{display:none!important}</style>",
+    "<style>/* sajo-cw1372: \u0627\u0633\u0645 \u0627\u0644\u0632\u0631\u0627\u0631 \u0628\u064a\u0628\u0627\u0646 \u0644\u0645\u0627 \u0627\u0644\u062a\u0631\u0643\u064a\u0632 \u064a\u0642\u0641 \u0639\u0644\u064a\u0647 \u2014 \u0644\u064a\u0641\u0644 \u0639\u0627\u064a\u0645 \u0641\u0648\u0642 \u0627\u0644\u0645\u062d\u062a\u0648\u0649\u060c \u0645\u0634 \u0628\u064a\u0632\u0642 \u062d\u0627\u062c\u0629 */\n#sajoTip{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;display:none;font:800 clamp(18px,1.7vw,26px)/1.3 Cairo,sans-serif;color:#fff;background:#12100f;border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:7px 15px;box-shadow:0 8px 22px rgba(0,0,0,.65);white-space:nowrap;direction:rtl;text-align:center;opacity:0;transform:translateY(-2px);transition:opacity .12s ease}\n#sajoTip.on{display:block;opacity:1;transform:none}\n</style>\n<script>/* sajo-cw1372: \u0644\u064a\u0641\u0644 \u0627\u0633\u0645 \u0627\u0644\u0632\u0631\u0627\u0631 \u0639\u0646\u062f \u0627\u0644\u062a\u0631\u0643\u064a\u0632 (\u0631\u064a\u0645\u0648\u062a) \u0623\u0648 \u0627\u0644\u0645\u0627\u0648\u0633 */\n(function(){\n  if(window.__sajoTip)return; window.__sajoTip=1;\n  var tip=null;\n  function ensure(){\n    if(tip&&tip.parentNode)return tip;\n    if(!document.body)return null;\n    tip=document.createElement('div'); tip.id='sajoTip'; tip.setAttribute('aria-hidden','true');\n    document.body.appendChild(tip); return tip;\n  }\n  function txt(el){\n    try{\n      var t=el.querySelector('.t');\n      var s=t?String(t.textContent||''):'';\n      s=s.replace(/^\\s+|\\s+$/g,'');\n      if(!s)s=String(el.getAttribute('aria-label')||'').replace(/^\\s+|\\s+$/g,'');\n      if(!s){\n        var raw=String(el.textContent||''), out='';\n        for(var i=0;i<raw.length;i++){var c=raw.charCodeAt(i); if(c>=0x2000)continue; out+=raw.charAt(i);}\n        s=out.replace(/^\\s+|\\s+$/g,'');\n      }\n      return s;\n    }catch(e){return ''}\n  }\n  function hide(){ if(tip)tip.className=''; }\n  function place(el,t){\n    var r=el.getBoundingClientRect(), w=t.offsetWidth, h=t.offsetHeight;\n    var vw=document.documentElement.clientWidth||window.innerWidth||960;\n    var vh=window.innerHeight||540; if(vh<200)vh=540;\n    var left=r.left+(r.width/2)-(w/2);\n    left=Math.max(6,Math.min(left,vw-w-6));\n    var top=r.bottom+12;\n    if(top+h>vh-6){ top=r.top-12-h; if(top<6)top=r.bottom+12; }\n    t.style.left=Math.round(left)+'px'; t.style.top=Math.round(top)+'px';\n  }\n  function show(el){\n    var s=txt(el); if(!s){hide();return}\n    var t=ensure(); if(!t)return;\n    t.textContent=s; t.className='on';\n    place(el,t);\n    var raf=window.requestAnimationFrame||function(f){return setTimeout(f,16)};\n    var again=function(){ if(tip&&tip.className==='on'&&tip.textContent===s) place(el,tip); };\n    raf(again); setTimeout(again,220);\n  }\n  var SEL='header .hbtn,.search .hbtn';\n  function hit(e){\n    var el=e.target; if(!el||el.nodeType!==1)return null;\n    try{return el.closest(SEL)}catch(x){return null}\n  }\n  document.addEventListener('focusin',function(e){var el=hit(e); if(el)show(el); else hide();},true);\n  document.addEventListener('focusout',function(e){var el=hit(e); if(!el||!e.relatedTarget||!el.contains(e.relatedTarget))hide();},true);\n  document.addEventListener('mouseover',function(e){var el=hit(e); if(el)show(el);},true);\n  document.addEventListener('mouseout',function(e){var el=hit(e); if(!el||!e.relatedTarget||!el.contains(e.relatedTarget))hide();},true);\n  document.addEventListener('click',function(){hide()},true);\n  window.addEventListener('scroll',hide,true);\n  window.addEventListener('resize',hide,true);\n  document.addEventListener('keydown',function(e){var k=e.key; if(k==='Escape'||k==='Enter'||k===' '||k==='GoBack')hide();},true);\n})();\n</script>"),
+]
+
+STEPS['cw1373'] = [
+    ("menu",
+    "    if(/akwam/i.test(String(s.url||'')))items.push(['\u25b6 \u0634\u063a\u0651\u0644 \u0641\u064a \u0645\u0634\u063a\u0644 \u0633\u0627\u062c\u0648',()=>{akPlay(s.url,s.title||s.name)}]);   /* sajo-cw1369 */\n",
+    "    /* sajo-cw1373: مشغّل أكوام اتشال من المنيو — الكود لسه موجود بس مفيش مدخل للمستخدم */\n"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -780,9 +792,9 @@ STEPS['yt1368'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1371", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1371", WEB), ("cw1372", WEB), ("cw1373", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1371", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1371", WEB), ("cw1372", WEB), ("cw1373", WEB)],
 }
 
 def apply(step, path):
