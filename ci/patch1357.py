@@ -94,6 +94,21 @@ STEPS['hdr1357'] = [
     "m();window.addEventListener('resize',m);"),
 ]
 
+STEPS['cw1361'] = [
+    ("canon",
+    "    const nu=w.t/w.d>=0.97?w.next:w.url,nk=vkey(nu);if(have.has(nk)||gone.indexOf(nk)>=0)return;have.add(nk);",
+    "    let nu=w.t/w.d>=0.97?w.next:w.url;   /* sajo-cw1361 */\n"
+    "    const _vk=vkey(nu);\n"
+    "    if(/youtube|youtu\\.be/i.test(String(nu))&&_vk.indexOf('yt:')!==0)return;   // سجل يوتيوب من غير id مش بلاطة\n"
+    "    if(_vk.indexOf('yt:')===0)nu='https://www.youtube.com/watch?v='+_vk.slice(3);\n"
+    "    const nk=vkey(nu);if(have.has(nk)||gone.indexOf(nk)>=0)return;have.add(nk);"),
+    ("drop-old",
+    "  conts.forEach(c=>{const k=vkey(c.url),w=W[k];if(!w)return;let n=null;",
+    "  conts.forEach(c=>{const k=vkey(c.url),w=W[k];\n"
+    "    if(/youtube|youtu\\.be/i.test(String(c.url))&&k.indexOf('yt:')!==0&&!c.manual){dels.push(c.id);return}   /* sajo-cw1361: بلاطة يوتيوب قديمة من غير id */\n"
+    "    if(!w)return;let n=null;"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -345,12 +360,53 @@ STEPS['yt1360'] = [
     '                try { if (pageHost != null && isYt(pageHost)) MainActivity.this.ytWebPlayStart(); } catch (Exception ignored) { }   /* sajo-yt1360 */'),
 ]
 
+STEPS['yt1361'] = [
+    ("helper",
+    '    /* sajo-yt1360: يوتيوب جوه الويب',
+    '    /* sajo-yt1361: سجل التكملة ليوتيوب = watch?v=<id> بالظبط، مش صفحة /tv ولا الرئيسية */\n'
+    '    private String ytNormUrl(String u) {\n'
+    '        try {\n'
+    '            if (u == null) return null;\n'
+    '            Uri uu = Uri.parse(u);\n'
+    '            String h = uu.getHost();\n'
+    '            if (h == null || !isYt(h)) return u;\n'
+    '            String vid = uu.getQueryParameter("v");\n'
+    '            if (vid == null && uu.getFragment() != null) {\n'
+    '                String f = uu.getFragment();\n'
+    '                Uri uf = Uri.parse("x://x/" + (f.startsWith("/") ? f.substring(1) : f));\n'
+    '                vid = uf.getQueryParameter("v");\n'
+    '            }\n'
+    '            if (vid == null && h.equals("youtu.be") && uu.getPathSegments().size() > 0) vid = uu.getPathSegments().get(0);\n'
+    '            if (vid == null) return null;\n'
+    '            return "https://www.youtube.com/watch?v=" + vid;\n'
+    '        } catch (Exception e) { return null; }\n'
+    '    }\n'
+    '    private String lastCwLog = null;\n'
+    '    /* sajo-yt1360: يوتيوب جوه الويب'),
+    ("progress-url",
+    '            final String url = pageUrl, title = pageTitle;\n'
+    '            if (url == null || !(d > 60)) return;',
+    '            String u0 = pageUrl; final String title = pageTitle;\n'
+    '            String u1 = ytNormUrl(u0);   /* sajo-yt1361 */\n'
+    '            if (u1 == null) { diag("YT CW skip no-id " + u0); return; }\n'
+    '            final String url = u1;\n'
+    '            if (!url.equals(u0 == null ? "" : u0) && !url.equals(lastCwLog)) { lastCwLog = url; diag("YT CW url=" + url); }\n'
+    '            if (url == null || !(d > 60)) return;'),
+    ("recorder-url",
+    '                            if (dd > 60 && tt > 5) saveWatch(pageUrl, tt, dd, pageTitle, null);',
+    '                            String nu = ytNormUrl(pageUrl);   /* sajo-yt1361 */\n'
+    '                            if (nu != null && dd > 60 && tt > 5) {\n'
+    '                                saveWatch(nu, tt, dd, pageTitle, null);\n'
+    '                                if (!nu.equals(pageUrl) && !nu.equals(lastCwLog)) { lastCwLog = nu; diag("YT CW url=" + nu); }\n'
+    '                            }'),
+]
+
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB)],
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB),
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1361", JAVA)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB)],
 }
 
 def apply(step, path):
