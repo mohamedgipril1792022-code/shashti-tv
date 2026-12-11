@@ -417,6 +417,27 @@ STEPS['cw1374'] = [
     "loadLocal();applyRedirects();repairYtTiles();render();focusBoot();followBoot();   /* sajo-cw1374 */"),
 ]
 
+STEPS['cw1375'] = [
+    ("helper",
+    "function openRemoteTab(){",
+    "/* sajo-cw1375: \u0627\u0644\u062a\u0644\u0641\u0632\u064a\u0648\u0646 \u064a\u0634\u0648\u0641 \u0643\u0648\u062f \u0627\u0644\u0631\u0628\u0637\u060c \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u0628\u0633 \u0647\u0648 \u0627\u0644\u0644\u064a \u064a\u0634\u0648\u0641 \u062e\u0627\u0646\u0629 \u0627\u0644\u0625\u062f\u062e\u0627\u0644 */\nfunction rmIsPhone(){try{return !!(window.Android&&Android.isPhone&&Android.isPhone())}catch(e){return false}}\nfunction rmtOpen(){ if(rmIsPhone()){ try{openRemoteTab()}catch(e){} } else { try{openPair()}catch(e){} } }\nfunction openRemoteTab(){"),
+    ("button",
+    "if(rb)rb.onclick=openRemoteTab;",
+    "if(rb)rb.onclick=rmtOpen;   /* sajo-cw1375 */"),
+    ("state",
+    "  const r=rmState();\n  let qr='';try{qr=Android.pairQr()||''}catch(e){}",
+    "  let qr='';try{qr=Android.pairQr()||''}catch(e){}\n  const r=rmState();   /* sajo-cw1375: \u0628\u0639\u062f \u0645\u0627 \u0627\u0644\u0631\u064a\u0645\u0648\u062a \u064a\u0642\u0648\u0645\u060c \u0639\u0634\u0627\u0646 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0648\u0627\u0644\u0628\u0648\u0631\u062a \u064a\u0637\u0644\u0639\u0648\u0627 \u0635\u062d */"),
+    ("pairinfo",
+    "    +'<div style=\"font-size:2.6vh;font-weight:800\">\u0635\u0648\u0651\u0631 \u0627\u0644\u0643\u0648\u062f \u062f\u0647 \u0628\u0643\u0627\u0645\u064a\u0631\u0627 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644</div>'\n    +'<div dir=\"ltr\" style=\"font-size:3.6vh;font-weight:900;letter-spacing:.3em\">'+esc(r.pin||'')+'</div>'\n    +'<div style=\"font-size:1.9vh;opacity:.75\">\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0644\u0631\u0642\u0645 \u062f\u0647 \u0641\u064a \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u2014 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0644\u0644\u0627\u062d\u062a\u064a\u0627\u0637 <b dir=\"ltr\">'+esc(r.ip||'')+':'+r.port+'</b></div>",
+    "    +'<div style=\"font-size:2.4vh;font-weight:800\">\u0635\u0648\u0651\u0631 \u0627\u0644\u0643\u0648\u062f \u062f\u0647 \u0628\u0643\u0627\u0645\u064a\u0631\u0627 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644</div>'\n    +'<div dir=\"ltr\" style=\"font-size:4.6vh;font-weight:900;letter-spacing:.35em\">'+esc(r.pin||'')+'</div>'\n    +'<div style=\"font-size:2vh;opacity:.8\">\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0644\u0631\u0642\u0645 \u062f\u0647 \u0641\u064a \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644</div>'\n    +'<div style=\"font-size:1.9vh;opacity:.85\">\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0639\u0644\u0649 \u0627\u0644\u0634\u0628\u0643\u0629: <b dir=\"ltr\">'+esc(r.ip||'\u2014')+':'+esc(String(r.port||8765))+'</b></div>'\n    +'<div style=\"font-size:1.8vh;opacity:.7\">\u23f3 \u0645\u0633\u062a\u0646\u064a \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u064a\u062a\u0635\u0644\u2026</div>"),
+]
+
+STEPS['cw1375j'] = [
+    ("localIp",
+    "    private String localIp() {\n        try {\n            java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();\n            while (en != null && en.hasMoreElements()) {\n                java.net.NetworkInterface ni = en.nextElement();\n                if (!ni.isUp() || ni.isLoopback()) continue;\n                java.util.Enumeration<java.net.InetAddress> ad = ni.getInetAddresses();\n                while (ad.hasMoreElements()) {\n                    java.net.InetAddress a = ad.nextElement();\n                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress()) return a.getHostAddress();\n                }\n            }\n        } catch (Exception ignored) { }\n        return \"\";\n    }",
+    "    private String localIp() {\n        // sajo-cw1375: \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0634\u0628\u0643\u0629 \u0627\u0644\u0645\u062d\u0644\u064a\u0629 \u0627\u0644\u0644\u064a \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u0634\u0627\u064a\u0641\u0647 \u2014 \u0628\u0646\u0633\u064a\u0628 \u0627\u0644\u0648\u0627\u064a \u0641\u0627\u064a/\u0627\u0644\u0625\u064a\u062b\u0631\u0646\u062a \u0648\u0628\u0646\u0637\u0646\u0651\u0634 \u0639\u0644\u0649 VPN \u0648\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\n        try {\n            String fallback = \"\";\n            java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();\n            while (en != null && en.hasMoreElements()) {\n                java.net.NetworkInterface ni = en.nextElement();\n                if (!ni.isUp() || ni.isLoopback()) continue;\n                String nm = ni.getName() == null ? \"\" : ni.getName().toLowerCase();\n                if (nm.startsWith(\"tun\") || nm.startsWith(\"ppp\") || nm.startsWith(\"rmnet\") || nm.startsWith(\"dummy\") || nm.startsWith(\"clat\") || nm.startsWith(\"p2p\")) continue;\n                java.util.Enumeration<java.net.InetAddress> ad = ni.getInetAddresses();\n                while (ad.hasMoreElements()) {\n                    java.net.InetAddress a = ad.nextElement();\n                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress()) {\n                        String ip = a.getHostAddress();\n                        if (nm.startsWith(\"wlan\") || nm.startsWith(\"eth\")) return ip;\n                        if (fallback.isEmpty()) fallback = ip;\n                    }\n                }\n            }\n            if (!fallback.isEmpty()) return fallback;\n        } catch (Exception ignored) { }\n        return \"\";\n    }"),
+]
+
 STEPS['cw1373'] = [
     ("menu",
     "    if(/akwam/i.test(String(s.url||'')))items.push(['\u25b6 \u0634\u063a\u0651\u0644 \u0641\u064a \u0645\u0634\u063a\u0644 \u0633\u0627\u062c\u0648',()=>{akPlay(s.url,s.title||s.name)}]);   /* sajo-cw1369 */\n",
@@ -776,9 +797,9 @@ STEPS['yt1368'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB)],
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB), ("cw1375", WEB),
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA), ("cw1375j", JAVA)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB), ("cw1375", WEB)],
 }
 
 def apply(step, path):
