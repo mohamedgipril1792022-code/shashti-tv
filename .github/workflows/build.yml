@@ -1669,11 +1669,6 @@ jobs:
               '    private void fitPage() {',
               '    /* sajo-diag1352: سطر tvfit بيتكتب بس لما الأرقام تتغيّر، عشان باقي السطور متتمسحش من اللوج */\n'
               '    private String lastFit = null;\n'
-              '    private boolean ytAppInstalled() {\n'
-              '        try { getPackageManager().getPackageInfo("com.google.android.youtube.tv", 0); return true; } catch (Exception e) { }\n'
-              '        try { getPackageManager().getPackageInfo("com.google.android.youtube", 0); return true; } catch (Exception e) { }\n'
-              '        return false;\n'
-              '    }\n'
               '    private void fitPage() {')
 
           one("diag-throttle",
