@@ -302,11 +302,54 @@ STEPS['yt1359'] = [
     '                } catch (Exception ex) { diag("YT try=app home fail " + p + " " + ex.getClass().getSimpleName()); }   /* sajo-yt1359 */'),
 ]
 
+STEPS['yt1360'] = [
+    ("no-app",
+    '            h = h.toLowerCase();\n',
+    '            h = h.toLowerCase();\n'
+    '            if (isYt(h)) { diag("YTWEB app off " + url); return false; }   /* sajo-yt1360: يوتيوب جوه ساجو بس — مفيش intent للتطبيق */\n'),
+    ("mode-web",
+    '                yp0.edit().putInt("ytmode", 0).putBoolean("ytdef2", true).apply();\n'
+    '                diag("YT ytmode=auto (كان " + oldm + ")");',
+    '                yp0.edit().putInt("ytmode", 1).putBoolean("ytdef2", true).apply();\n'
+    '                diag("YT ytmode=web (كان " + oldm + ")");   /* sajo-yt1360 */'),
+    ("player",
+    '    private int ytMode() {',
+    '    /* sajo-yt1360: يوتيوب جوه الويب — بنشغّل الفيديو بنفسنا لو الصفحة وقفت على البوستر */\n'
+    '    private static final String YT_PLAY_JS =\n'
+    '        "(function(){try{"\n'
+    '        + "function deep(d,dep){try{var v=d.querySelector(\'video\');if(v)return v;if(dep>5)return null;var a=d.querySelectorAll(\'*\');for(var i=0;i<a.length;i++){var sr=a[i].shadowRoot;if(sr){v=deep(sr,dep+1);if(v)return v}}}catch(e){}return null}"\n'
+    '        + "var v=deep(document,0);if(!v)return \'novideo\';"\n'
+    '        + "if(!v.paused&&v.currentTime>0.2)return \'playing\';"\n'
+    '        + "try{var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}"\n'
+    '        + "if(v.paused){var b=document.querySelector(\'.ytp-large-play-button,.ytp-play-button\');if(b){try{b.click()}catch(e){}}}"\n'
+    '        + "return v.paused?(\'paused:\'+(v.readyState||0)):\'ok\'"\n'
+    '        + "}catch(e){return \'err\'}})()";\n'
+    '    private int ytPlayTries = 0;\n'
+    '    private void ytWebPlayStart() { ytPlayTries = 0; ytWebPlayTick(); }\n'
+    '    private void ytWebPlayTick() {\n'
+    '        final int n = ytPlayTries;\n'
+    '        try {\n'
+    '            web.evaluateJavascript(YT_PLAY_JS, r -> {\n'
+    '                String v = r == null ? "" : r.replace("\\"", "");\n'
+    '                if (v.startsWith("ok") || v.startsWith("playing")) { diag("YTWEB play ok t=" + n); return; }\n'
+    '                if (n >= 4) { diag("YTWEB play no " + v); return; }\n'
+    '                ytPlayTries = n + 1;\n'
+    '                try { web.postDelayed(MainActivity.this::ytWebPlayTick, 2000); } catch (Exception ignored) { }\n'
+    '            });\n'
+    '        } catch (Exception ignored) { }\n'
+    '    }\n'
+    '    private int ytMode() {'),
+    ("hook",
+    '                diag("DONE " + u + " in " + (pageStartAt == 0 ? 0 : (System.currentTimeMillis() - pageStartAt)) + "ms");',
+    '                diag("DONE " + u + " in " + (pageStartAt == 0 ? 0 : (System.currentTimeMillis() - pageStartAt)) + "ms");\n'
+    '                try { if (pageHost != null && isYt(pageHost)) MainActivity.this.ytWebPlayStart(); } catch (Exception ignored) { }   /* sajo-yt1360 */'),
+]
+
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
     "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA)],
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA)],
     "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB)],
 }
 
