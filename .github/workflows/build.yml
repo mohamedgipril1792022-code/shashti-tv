@@ -1308,6 +1308,96 @@ jobs:
           print("v1347 applied: " + (", ".join(done) if done else "nothing"))
           PYEOF
 
+      - name: "Player group: next episode + intro skip on by default, the continue row starts the episode, download the playing video"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1348 player group: 3 (autoplay next + skip intro ON by default), 12 (continue row starts the episode),
+          # 11 (download the playing video). Each block is independent: a miss prints SKIP and the rest still go in.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-p1348" in s:
+              print("player1348 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          # ---- 3: the two switches exist but ship off. The feature is them working, so they start on
+          #        (anyone who switched them off keeps their choice, it is stored per device)
+          one("3-autonext-default-on",
+              'private boolean autoNextOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("autonext", false); }',
+              'private boolean autoNextOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("autonext", true); }   /* sajo-p1348: شغّالة من الأول */')
+          one("3-intro-default-on",
+              'public boolean introAuto() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", false); }',
+              'public boolean introAuto() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", true); }   /* sajo-p1348 */')
+
+          # ---- 3b: one log line that says both switches are on (so it can be checked on the box)
+          one("3-log",
+              'diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms");',
+              'diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms next=" + (autoNextOn() ? 1 : 0) + " intro=" + (getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", true) ? 1 : 0));')
+
+          # ---- 12: a tap on a continue-watching tile marks the next page, which then tries to start the episode once
+          one("12-field",
+              '    private static final String SK_JS =',
+              '    /* sajo-p1348: the continue row asked for the episode to start by itself */\n'
+              '    private volatile long playOnceAt = 0;\n'
+              '    private static final String PO_JS =\n'
+              '        "(function(){if(window.__sajoPo)return;window.__sajoPo=1;var n=0;" +\n'
+              '        "function big(){var s=document.querySelectorAll(\'video\'),b=null,bd=0;for(var i=0;i<s.length;i++){var d=s[i].duration||0;if(d>bd){bd=d;b=s[i]}}return b}" +\n'
+              '        "function go(){n++;var x=big();if(x){if(!x.paused){return}try{x.play().then(function(){try{Android.diag(\'PLAYONCE ok\')}catch(e){}}).catch(function(){try{Android.diag(\'PLAYONCE refused\')}catch(e){}})}catch(e){}}" +\n'
+              '        "if(n<3)setTimeout(go,1500)}" +\n'
+              '        "setTimeout(go,900)})()";\n'
+              '    private static final String SK_JS =')
+          one("12-mark-on-continue",
+              'public void seedWatch(String url, double t, double d) { if (url != null && d > 60 && t >= 0) saveWatch(url, t, d, null, null); }',
+              'public void seedWatch(String url, double t, double d) { if (url != null && d > 60 && t >= 0) saveWatch(url, t, d, null, null); playOnceAt = System.currentTimeMillis(); }')
+          one("12-inject-on-page",
+              'public void onPageFinished(WebView v, String u) {',
+              'public void onPageFinished(WebView v, String u) {\n'
+              '            /* sajo-p1348: came from the continue row - try to start the episode by itself, once, without touching any ad */\n'
+              '            if (playOnceAt > 0 && System.currentTimeMillis() - playOnceAt < 25000 && u != null && !u.contains("appassets")) {\n'
+              '                playOnceAt = 0;\n'
+              '                try { v.evaluateJavascript(PO_JS, null); } catch (Exception ignored) { }\n'
+              '            }')
+
+          # ---- 11: download the video that is playing, into Movies/SajoTV
+          one("11-bridge",
+              '        @JavascriptInterface\n        public void seedWatch(String url, double t, double d) { if (url != null && d > 60 && t >= 0) saveWatch(url, t, d, null, null); playOnceAt = System.currentTimeMillis(); }',
+              '        /** sajo-p1348: ينزّل الفيديو اللي شغّال دلوقتي (رابط مباشر) في الأفلام/SajoTV */\n'
+              '        @JavascriptInterface\n'
+              '        public void dl(final String u) {\n'
+              '            if (u == null || !(u.startsWith("http://") || u.startsWith("https://"))) return;\n'
+              '            runOnUiThread(() -> {\n'
+              '                try {\n'
+              '                    String name = "Sajo-" + System.currentTimeMillis() + ".mp4";\n'
+              '                    android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE);\n'
+              '                    if (dm == null) return;\n'
+              '                    android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(android.net.Uri.parse(u));\n'
+              '                    r.setTitle("Sajo TV");\n'
+              '                    r.setDescription(name);\n'
+              '                    r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);\n'
+              '                    r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "SajoTV/" + name);\n'
+              '                    r.addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 12)");\n'
+              '                    dm.enqueue(r);\n'
+              '                    showMediaBar("⤓ التنزيل بدأ — الأفلام/SajoTV");\n'
+              '                } catch (Exception e) { try { showMediaBar("⤓ مش قادر أنزّل الرابط ده"); } catch (Exception ignored) { } }\n'
+              '            });\n'
+              '        }\n'
+              '        @JavascriptInterface\n'
+              '        public void seedWatch(String url, double t, double d) { if (url != null && d > 60 && t >= 0) saveWatch(url, t, d, null, null); playOnceAt = System.currentTimeMillis(); }')
+          one("11-button-in-page",
+              '"})()";',
+              '"function dlBtn(){try{if((window.__sajoDln||0)>6)return;var vs=document.querySelectorAll(\'video\'),u=\'\';for(var i=0;i<vs.length;i++){var s=vs[i].currentSrc||vs[i].src||\'\';if(/^https?:/i.test(s)&&(s.indexOf(\'.mp4\')>0||s.indexOf(\'.m3u8\')>0||s.indexOf(\'.webm\')>0)){u=s;break}}if(!u)return;window.__sajoDln=(window.__sajoDln||0)+1;if(window.__sajoDlb)return;var b=document.createElement(\'div\');b.textContent=\'⤓ تنزيل\';b.tabIndex=0;b.style.cssText=\'position:fixed;left:14px;bottom:14px;z-index:2147483000;background:#c62828;color:#fff;font:700 18px sans-serif;padding:10px 16px;border-radius:12px;opacity:.92\';b.onclick=function(e){e.stopPropagation();try{Android.dl(u)}catch(x){}};document.body.appendChild(b);window.__sajoDlb=b;setTimeout(function(){if(window.__sajoDlb){window.__sajoDlb.remove();window.__sajoDlb=null}},12000)}catch(e){}}try{setInterval(dlBtn,4000)}catch(e){}" +\n'
+              '        "})()";')
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1348 player applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
