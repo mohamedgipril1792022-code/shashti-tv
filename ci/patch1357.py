@@ -188,6 +188,37 @@ STEPS['cw1365'] = [
     "  try{if(lh&&ls.length){lh.innerHTML='⏳ هتفرج عليه بعدين <small>'+ls.length+'</small> <span class=\"allb\" id=\"lclr\" data-nav role=\"button\" tabindex=\"0\">🧹 امسح الكل</span>';const cl=$('#lclr');if(cl)cl.onclick=ev=>{ev.stopPropagation();confirmBox('تمسح قايمة «بعدين» كلها ('+ls.length+')؟',()=>{ls.forEach(o=>del(o.id));toast('اتمسحت')})}}}catch(e){}   /* sajo-cw1365 */"),
 ]
 
+STEPS['cw1366'] = [
+    ("helper",
+    "/* sajo-cw1365: صفوف على مقاسه",
+    "/* sajo-cw1366: بحث موحّد — التطبيق هو اللي بيجيب الصفحات (مفيش CORS)، والنتايج في صف واحد */\n"
+    "let SEARCHRES=null,SEARCHQ='';\n"
+    "window.__sajoF=window.__sajoF||{};\n"
+    "window.__sajoFetch=function(id,code,body){try{const f=window.__sajoF[id];if(f){delete window.__sajoF[id];f({code:code,body:body})}}catch(e){}};\n"
+    "function fetchPage(url){return new Promise(res=>{try{const id='f'+Math.random().toString(36).slice(2);window.__sajoF[id]=res;Android.httpGet(id,url);setTimeout(()=>{if(window.__sajoF[id]){delete window.__sajoF[id];res({code:0,body:''})}},20000)}catch(e){res({code:0,body:''})}})}\n"
+    "function linksFrom(html,base){const out=[];try{const re=/<a[^>]+href=\"([^\"]+)\"[^>]*>([\\s\\S]{0,200}?)<\\/a>/gi;let m,n=0;while((m=re.exec(html))&&n<400){n++;let u=m[1];const t=String(m[2]).replace(/<[^>]*>/g,'').replace(/\\s+/g,' ').trim();if(!t||t.length<8)continue;try{u=new URL(u,base).href}catch(e){continue}if(!/^https?:/.test(u))continue;out.push({u:u,t:t})}}catch(e){}return out}\n"
+    "async function runUnifiedSearch(q){\n"
+    "  try{\n"
+    "    const ss=sites().filter(x=>x.searchUrl&&siteVisible(x));if(!q||!ss.length)return;\n"
+    "    SEARCHQ=q;SEARCHRES=[];\n"
+    "    const rs=await Promise.all(ss.slice(0,6).map(async s=>{const r=await fetchPage(s.searchUrl.replace('{q}',encodeURIComponent(q)));const h=hostOf(s.url);return linksFrom(r.body||'',s.url).filter(x=>hostOf(x.u)===h).slice(0,4).map(x=>({title:x.t,url:x.u,sub:s.name}))}));\n"
+    "    const seen=new Set(),all=[];\n"
+    "    rs.forEach(list=>list.forEach(x=>{const k=vkey(x.url);if(seen.has(k))return;seen.add(k);all.push(x)}));\n"
+    "    SEARCHRES=all.slice(0,20);\n"
+    "    try{if(window.Android&&Android.diag)Android.diag('SEARCH q='+q+' n='+SEARCHRES.length)}catch(e){}\n"
+    "    render();\n"
+    "  }catch(e){}\n"
+    "}\n"
+    "/* sajo-cw1365: صفوف على مقاسه"),
+    ("row",
+    "    const rows=[];\n",
+    "    const rows=[];\n"
+    "    if(SEARCHRES&&SEARCHRES.length)rows.push({id:'search',t:'🔎 نتائج «'+SEARCHQ+'»',items:SEARCHRES});   /* sajo-cw1366 */\n"),
+    ("hook",
+    "function openAllSearch(){",
+    "function openAllSearch(){try{runUnifiedSearch(($('#q').value||'').trim())}catch(e){}   /* sajo-cw1366 */"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -453,12 +484,44 @@ STEPS['yt1362'] = [
     '        if (v > 140) v = 140;'),
 ]
 
+STEPS['yt1366'] = [
+    ("httpget",
+    '        public String watchList() { return watchAll().toString(); }',
+    '        public String watchList() { return watchAll().toString(); }\n'
+    '        /* sajo-yt1366: جلب صفحة من ناحية التطبيق (مفيش CORS) وردها للصفحة عبر window.__sajoFetch */\n'
+    '        @JavascriptInterface\n'
+    '        public void httpGet(final String id, final String url) {\n'
+    '            final String ua = (baseUA != null && !baseUA.isEmpty()) ? baseUA : "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36";\n'
+    '            new Thread(new Runnable() { public void run() {\n'
+    '                String body = ""; int code = 0;\n'
+    '                try {\n'
+    '                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();\n'
+    '                    c.setConnectTimeout(8000); c.setReadTimeout(12000);\n'
+    '                    c.setRequestProperty("User-Agent", ua);\n'
+    '                    c.setRequestProperty("Accept-Language", "ar,en;q=0.8");\n'
+    '                    code = c.getResponseCode();\n'
+    '                    java.io.InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();\n'
+    '                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();\n'
+    '                    byte[] buf = new byte[8192]; int n;\n'
+    '                    while (is != null && (n = is.read(buf)) > 0 && bo.size() < 400000) bo.write(buf, 0, n);\n'
+    '                    body = new String(bo.toByteArray(), "UTF-8");\n'
+    '                } catch (Exception e) { body = ""; }\n'
+    '                final String b2 = body; final int c2 = code;\n'
+    '                runOnUiThread(new Runnable() { public void run() {\n'
+    '                    try {\n'
+    '                        web.evaluateJavascript("window.__sajoFetch&&window.__sajoFetch(" + org.json.JSONObject.quote(id) + "," + c2 + "," + org.json.JSONObject.quote(b2) + ")", null);\n'
+    '                    } catch (Exception ignored) { }\n'
+    '                } });\n'
+    '            } }).start();\n'
+    '        }'),
+]
+
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB)],
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB),
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB)],
 }
 
 def apply(step, path):
