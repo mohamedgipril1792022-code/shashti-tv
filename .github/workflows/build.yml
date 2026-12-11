@@ -1647,6 +1647,192 @@ jobs:
           print("v1350 hdr applied: " + (", ".join(done) if done else "nothing"))
           PYEOF
 
+      - name: "Log: tvfit only when the numbers change, and a boot line with viewport, YouTube mode and whether the YouTube app is installed"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1352: the log stops flooding (tvfit only when the numbers change), and the first line after boot
+          #        says the viewport, the YouTube mode and whether the YouTube app is installed.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-diag1352" in s:
+              print("diag1352 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("diag-field",
+              '    private void fitPage() {',
+              '    /* sajo-diag1352: سطر tvfit بيتكتب بس لما الأرقام تتغيّر، عشان باقي السطور متتمسحش من اللوج */\n'
+              '    private String lastFit = null;\n'
+              '    private boolean ytAppInstalled() {\n'
+              '        try { getPackageManager().getPackageInfo("com.google.android.youtube.tv", 0); return true; } catch (Exception e) { }\n'
+              '        try { getPackageManager().getPackageInfo("com.google.android.youtube", 0); return true; } catch (Exception e) { }\n'
+              '        return false;\n'
+              '    }\n'
+              '    private void fitPage() {')
+
+          one("diag-throttle",
+              '        try { web.evaluateJavascript(FIT_JS, v -> diag("tvfit " + v)); } catch (Exception ignored) { }',
+              '        try { web.evaluateJavascript(FIT_JS, v -> { if (v != null && !v.equals(lastFit)) { lastFit = v; diag("tvfit " + v); } }); } catch (Exception ignored) { }')
+
+          one("diag-boot-line",
+              'diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms next=" + (autoNextOn() ? 1 : 0) + " intro=" + (getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", true) ? 1 : 0));',
+              'diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms next=" + (autoNextOn() ? 1 : 0) + " intro=" + (getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", true) ? 1 : 0) + " ytmode=" + ytMode() + " ytapp=" + (ytAppInstalled() ? "yes" : "no") + " vp=" + getResources().getDisplayMetrics().widthPixels + "x" + getResources().getDisplayMetrics().heightPixels + "@" + getResources().getDisplayMetrics().density);')
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1352 diag applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+
+      - name: "Launcher: CW line once per change so it survives in the log"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1349: the launcher's top bar and everything under it sit inside a 5% safe area on the TV,
+          #        and the bar shrinks so nothing ever runs off the screen. No horizontal scrolling.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-safe1349" in s:
+              print("safe1349 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("safe-vars",
+              "--tvtop:3vh;--tvbot:3.5vh;--tvside:1.5vh}",
+              "--tvtop:5vh;--tvbot:5vh;--tvside:5vw}   /* sajo-safe1349: ٥٪ منطقة آمنة من كل ناحية */")
+
+          one("safe-header",
+              "html.tvtop header{padding-top:calc(12px + var(--tvtop))}\n"
+              "html.tvtop body{padding-top:var(--hdrH,96px);padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}",
+              "/* sajo-safe1349: الشريط نفسه جوّه المنطقة الآمنة، مش ملزوق في الحواف */\n"
+              "html.tvtop header{top:var(--tvtop);left:var(--tvside);right:var(--tvside);padding:8px clamp(6px,1.1vw,16px);gap:8px;border-radius:14px;overflow:hidden}\n"
+              "html.tvtop header .hbtn{padding:7px 10px;font-size:clamp(12px,1.05vw,18px);flex:0 1 auto;min-width:0}\n"
+              "html.tvtop header .hbtn .t{display:none}   /* على التلفزيون الأزرار أيقونات بس، عشان تدخل كلها */\n"
+              "html.tvtop header .logo{font-size:clamp(16px,1.5vw,24px);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}\n"
+              "html.tvtop body{padding-top:calc(var(--hdrH,96px) + var(--tvtop));padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}\n"
+              "html.tvtop .search{padding-left:0;padding-right:0}\n"
+              "html.tvtop #moreMenu{top:calc(var(--hdrH,96px) + var(--tvtop) - 6px);left:var(--tvside)}\n"
+              "html.tvtop footer{padding-bottom:var(--tvbot)}")
+
+          one("safe-noscroll",
+              "header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:10px;",
+              "header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;flex-wrap:nowrap;gap:10px;max-width:100%;")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1349 applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1349: your own history (continue / follow / later / visit) must never disappear because a site is
+          #        marked down. Those rows show what YOU watched, so the site-health filter comes off them,
+          #        and one log line says how many continue cards were found.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-rows1349" in s:
+              print("rows1349 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("rows-follow",
+              'const fs=[...items.values()].filter(o=>o.kind==="follow"&&siteOk(o.siteId)&&qMatch(o.t));',
+              'const fs=[...items.values()].filter(o=>o.kind==="follow"&&qMatch(o.t));   /* sajo-rows1349 */')
+          one("rows-cont",
+              "const allC=[...items.values()].filter(o=>o.kind==='cont'&&siteOk(o.siteId)&&!isYtSong(o)&&qMatch(o.title,o.note,o.url)).sort((a,b)=>b.lastAt-a.lastAt);",
+              "const allC=[...items.values()].filter(o=>o.kind==='cont'&&!isYtSong(o)&&qMatch(o.title,o.note,o.url)).sort((a,b)=>b.lastAt-a.lastAt);   /* sajo-rows1349 */")
+          one("rows-later",
+              "const ls=[...items.values()].filter(o=>o.kind==='later'&&siteOk(o.siteId)&&qMatch(o.title,o.url)).sort((a,b)=>b.at-a.at);",
+              "const ls=[...items.values()].filter(o=>o.kind==='later'&&qMatch(o.title,o.url)).sort((a,b)=>b.at-a.at);   /* sajo-rows1349 */")
+          one("rows-visit",
+              "const vs=[...items.values()].filter(o=>o.kind==='visit'&&siteById(o.siteId)&&siteOk(o.siteId)&&qMatch(siteById(o.siteId).name,siteById(o.siteId).url)).sort((a,b)=>b.lastAt-a.lastAt).slice(0,15);",
+              "const vs=[...items.values()].filter(o=>o.kind==='visit'&&siteById(o.siteId)&&qMatch(siteById(o.siteId).name,siteById(o.siteId).url)).sort((a,b)=>b.lastAt-a.lastAt).slice(0,15);   /* sajo-rows1349 */")
+          one("rows-log",
+              "  const cs=UI.allEps?allC:[...groups.values()].map(a=>a[0]);   // one tile per series: the one you watched last",
+              "  const cs=UI.allEps?allC:[...groups.values()].map(a=>a[0]);   // one tile per series: the one you watched last\n"
+              "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' items='+items.size+' follow='+[...items.values()].filter(o=>o.kind==='follow').length)}catch(e){}   /* sajo-rows1349 */")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1349 rows applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1350: your watch records are never thrown away by the app itself, and the log says exactly how many
+          #        records exist at each step (so an empty row can be traced instead of guessed).
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-rows1350" in s:
+              print("rows1350 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("rows-no-autodelete",
+              "    if(w.d>0&&w.t/w.d>=0.97&&Date.now()-(c.lastAt||0)>7*864e5){dels.push(c.id);dismiss(c.url);ups.push(histOf(c,w.at));return}   // finished a week ago and nothing next: tidy up",
+              "    /* sajo-rows1350: مفيش مسح تلقائي لسجلاتك — اللي بيخلص بيتأرشف ومش بيتشال من القايمة غير بإيدك */")
+
+          one("rows-log2",
+              "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' items='+items.size+' follow='+[...items.values()].filter(o=>o.kind==='follow').length)}catch(e){}   /* sajo-rows1349 */",
+              "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size)}catch(e){}   /* sajo-rows1350 */")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1350 rows applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1350: one measured number decides where the content starts - the bottom edge of the header,
+          #        not its height. The search box and the first row can never sit under the bar again.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-hdr1350" in s:
+              print("hdr1350 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("hdr-measure",
+              "(function(){function m(){try{var h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hdrH',h.offsetHeight+'px');}catch(e){}}",
+              "(function(){/* sajo-hdr1350: الرقم اللي كل حاجة بتستعمله = آخر الشريط + مسافة، مش ارتفاعه بس */\n"
+              "function m(){try{var h=document.querySelector('header');if(h){var r=h.getBoundingClientRect();var v=Math.round(r.bottom+10);"
+              "document.documentElement.style.setProperty('--hdrH',v+'px');if(document.body)document.body.style.paddingTop=v+'px';}}catch(e){}}")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1350 hdr applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1352: the CW line is written once per change, not on every render, so it survives in the log.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-cw1352" in s:
+              print("cw1352 already present"); raise SystemExit(0)
+          old = "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size)}catch(e){}   /* sajo-rows1350 */"
+          new = ("  try{if(window.Android&&Android.diag){var _cw='CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size;"
+                 "if(window.__cwLast!==_cw){window.__cwLast=_cw;Android.diag(_cw)}}}catch(e){}   /* sajo-cw1352 */")
+          if s.count(old) != 1:
+              print("SKIP cw (anchor " + str(s.count(old)) + "x)"); raise SystemExit(0)
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1352 cw applied")
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -2327,6 +2513,151 @@ jobs:
 
           io.open(p, "w", encoding="utf-8").write(s)
           print("v1350 hdr applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+
+      - name: "Launcher: CW line once per change so it survives in the log"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1349: the launcher's top bar and everything under it sit inside a 5% safe area on the TV,
+          #        and the bar shrinks so nothing ever runs off the screen. No horizontal scrolling.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-safe1349" in s:
+              print("safe1349 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("safe-vars",
+              "--tvtop:3vh;--tvbot:3.5vh;--tvside:1.5vh}",
+              "--tvtop:5vh;--tvbot:5vh;--tvside:5vw}   /* sajo-safe1349: ٥٪ منطقة آمنة من كل ناحية */")
+
+          one("safe-header",
+              "html.tvtop header{padding-top:calc(12px + var(--tvtop))}\n"
+              "html.tvtop body{padding-top:var(--hdrH,96px);padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}",
+              "/* sajo-safe1349: الشريط نفسه جوّه المنطقة الآمنة، مش ملزوق في الحواف */\n"
+              "html.tvtop header{top:var(--tvtop);left:var(--tvside);right:var(--tvside);padding:8px clamp(6px,1.1vw,16px);gap:8px;border-radius:14px;overflow:hidden}\n"
+              "html.tvtop header .hbtn{padding:7px 10px;font-size:clamp(12px,1.05vw,18px);flex:0 1 auto;min-width:0}\n"
+              "html.tvtop header .hbtn .t{display:none}   /* على التلفزيون الأزرار أيقونات بس، عشان تدخل كلها */\n"
+              "html.tvtop header .logo{font-size:clamp(16px,1.5vw,24px);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}\n"
+              "html.tvtop body{padding-top:calc(var(--hdrH,96px) + var(--tvtop));padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}\n"
+              "html.tvtop .search{padding-left:0;padding-right:0}\n"
+              "html.tvtop #moreMenu{top:calc(var(--hdrH,96px) + var(--tvtop) - 6px);left:var(--tvside)}\n"
+              "html.tvtop footer{padding-bottom:var(--tvbot)}")
+
+          one("safe-noscroll",
+              "header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:10px;",
+              "header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;flex-wrap:nowrap;gap:10px;max-width:100%;")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1349 applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1349: your own history (continue / follow / later / visit) must never disappear because a site is
+          #        marked down. Those rows show what YOU watched, so the site-health filter comes off them,
+          #        and one log line says how many continue cards were found.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-rows1349" in s:
+              print("rows1349 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("rows-follow",
+              'const fs=[...items.values()].filter(o=>o.kind==="follow"&&siteOk(o.siteId)&&qMatch(o.t));',
+              'const fs=[...items.values()].filter(o=>o.kind==="follow"&&qMatch(o.t));   /* sajo-rows1349 */')
+          one("rows-cont",
+              "const allC=[...items.values()].filter(o=>o.kind==='cont'&&siteOk(o.siteId)&&!isYtSong(o)&&qMatch(o.title,o.note,o.url)).sort((a,b)=>b.lastAt-a.lastAt);",
+              "const allC=[...items.values()].filter(o=>o.kind==='cont'&&!isYtSong(o)&&qMatch(o.title,o.note,o.url)).sort((a,b)=>b.lastAt-a.lastAt);   /* sajo-rows1349 */")
+          one("rows-later",
+              "const ls=[...items.values()].filter(o=>o.kind==='later'&&siteOk(o.siteId)&&qMatch(o.title,o.url)).sort((a,b)=>b.at-a.at);",
+              "const ls=[...items.values()].filter(o=>o.kind==='later'&&qMatch(o.title,o.url)).sort((a,b)=>b.at-a.at);   /* sajo-rows1349 */")
+          one("rows-visit",
+              "const vs=[...items.values()].filter(o=>o.kind==='visit'&&siteById(o.siteId)&&siteOk(o.siteId)&&qMatch(siteById(o.siteId).name,siteById(o.siteId).url)).sort((a,b)=>b.lastAt-a.lastAt).slice(0,15);",
+              "const vs=[...items.values()].filter(o=>o.kind==='visit'&&siteById(o.siteId)&&qMatch(siteById(o.siteId).name,siteById(o.siteId).url)).sort((a,b)=>b.lastAt-a.lastAt).slice(0,15);   /* sajo-rows1349 */")
+          one("rows-log",
+              "  const cs=UI.allEps?allC:[...groups.values()].map(a=>a[0]);   // one tile per series: the one you watched last",
+              "  const cs=UI.allEps?allC:[...groups.values()].map(a=>a[0]);   // one tile per series: the one you watched last\n"
+              "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' items='+items.size+' follow='+[...items.values()].filter(o=>o.kind==='follow').length)}catch(e){}   /* sajo-rows1349 */")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1349 rows applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1350: your watch records are never thrown away by the app itself, and the log says exactly how many
+          #        records exist at each step (so an empty row can be traced instead of guessed).
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-rows1350" in s:
+              print("rows1350 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("rows-no-autodelete",
+              "    if(w.d>0&&w.t/w.d>=0.97&&Date.now()-(c.lastAt||0)>7*864e5){dels.push(c.id);dismiss(c.url);ups.push(histOf(c,w.at));return}   // finished a week ago and nothing next: tidy up",
+              "    /* sajo-rows1350: مفيش مسح تلقائي لسجلاتك — اللي بيخلص بيتأرشف ومش بيتشال من القايمة غير بإيدك */")
+
+          one("rows-log2",
+              "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' items='+items.size+' follow='+[...items.values()].filter(o=>o.kind==='follow').length)}catch(e){}   /* sajo-rows1349 */",
+              "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size)}catch(e){}   /* sajo-rows1350 */")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1350 rows applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1350: one measured number decides where the content starts - the bottom edge of the header,
+          #        not its height. The search box and the first row can never sit under the bar again.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-hdr1350" in s:
+              print("hdr1350 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("hdr-measure",
+              "(function(){function m(){try{var h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hdrH',h.offsetHeight+'px');}catch(e){}}",
+              "(function(){/* sajo-hdr1350: الرقم اللي كل حاجة بتستعمله = آخر الشريط + مسافة، مش ارتفاعه بس */\n"
+              "function m(){try{var h=document.querySelector('header');if(h){var r=h.getBoundingClientRect();var v=Math.round(r.bottom+10);"
+              "document.documentElement.style.setProperty('--hdrH',v+'px');if(document.body)document.body.style.paddingTop=v+'px';}}catch(e){}}")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1350 hdr applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+          python3 - <<'PYEOF'
+          # v1352: the CW line is written once per change, not on every render, so it survives in the log.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-cw1352" in s:
+              print("cw1352 already present"); raise SystemExit(0)
+          old = "  try{if(window.Android&&Android.diag)Android.diag('CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size)}catch(e){}   /* sajo-rows1350 */"
+          new = ("  try{if(window.Android&&Android.diag){var _cw='CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size;"
+                 "if(window.__cwLast!==_cw){window.__cwLast=_cw;Android.diag(_cw)}}}catch(e){}   /* sajo-cw1352 */")
+          if s.count(old) != 1:
+              print("SKIP cw (anchor " + str(s.count(old)) + "x)"); raise SystemExit(0)
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1352 cw applied")
           PYEOF
 
       - name: Publish version number for in-app updates
