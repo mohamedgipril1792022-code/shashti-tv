@@ -382,6 +382,49 @@ STEPS['cw1370'] = [
     "try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}",
     "try{if(window.Android&&Android.isPhone&&Android.isPhone())document.documentElement.classList.add('phone')}catch(e){}\n"
     "try{var _ar=document.getElementById('addRm');if(_ar)_ar.remove()}catch(e){}   /* sajo-cw1370 */"),
+    ("guard-1",
+    "$('#addRm').onclick=openRemote;",
+    "var _ar3=$('#addRm');if(_ar3)_ar3.onclick=openRemote;   /* sajo-cw1370 */"),
+    ("guard-2",
+    "if(document.documentElement.classList.contains('phone'))$('#addRm').hidden=false;",
+    "var _ar4=$('#addRm');if(_ar4&&document.documentElement.classList.contains('phone'))_ar4.hidden=false;   /* sajo-cw1370 */"),
+]
+
+STEPS['cw1371'] = [
+    ("helper",
+    "/* sajo-cw1369: مشغل أكوام",
+    "/* sajo-cw1371: أكوام الأول — ترتيب بس، ومش بنلغي باقي المواقع */\n"
+    "function akHost(u){try{return /akwam/i.test(String(hostOf(u)||''))}catch(e){return false}}\n"
+    "function akPrioritize(list){\n"
+    "  try{\n"
+    "    const seen=new Map();\n"
+    "    (list||[]).forEach(x=>{\n"
+    "      let k='';try{k=(typeof myKey==='function'?myKey(x.title||''):'')||vkey(x.url)}catch(e){k=String(x.url||'')}\n"
+    "      if(!k)k=vkey(x.url);\n"
+    "      const cur=seen.get(k);\n"
+    "      if(!cur||(akHost(x.url)&&!akHost(cur.url)))seen.set(k,x);\n"
+    "    });\n"
+    "    const out=Array.from(seen.values());\n"
+    "    out.sort((a,b)=>(akHost(b.url)?1:0)-(akHost(a.url)?1:0));\n"
+    "    return out;\n"
+    "  }catch(e){return list||[]}\n"
+    "}\n"
+    "/* sajo-cw1369: مشغل أكوام"),
+    ("fresh",
+    "    if(fresh.length)rows.push({id:'fresh',t:'🆕 الجديد النهاردة',items:fresh});",
+    "    if(fresh.length)rows.push({id:'fresh',t:'🆕 الجديد النهاردة',items:akPrioritize(fresh)});   /* sajo-cw1371 */"),
+    ("like",
+    "    if(like.length)rows.push({id:'like',t:'✨ هيعجبك',items:like});",
+    "    if(like.length)rows.push({id:'like',t:'✨ هيعجبك',items:akPrioritize(like)});   /* sajo-cw1371 */"),
+    ("half",
+    "    if(half.length)rows.push({id:'half',t:'▶ كمّل حاجة سبتها',items:half.map(",
+    "    if(half.length)rows.push({id:'half',t:'▶ كمّل حاجة سبتها',items:akPrioritize(half.map("),
+    ("half2",
+    "sub:'⏱ '+fmtT(x.w.t)+' من '+fmtT(x.w.d),menu:'cont'}))});",
+    "sub:'⏱ '+fmtT(x.w.t)+' من '+fmtT(x.w.d),menu:'cont'})))});   /* sajo-cw1371 */"),
+    ("search",
+    "    if(SEARCHRES&&SEARCHRES.length)rows.push({id:'search',t:'🔎 نتائج «'+SEARCHQ+'»',items:SEARCHRES});   /* sajo-cw1366 */",
+    "    if(SEARCHRES&&SEARCHRES.length)rows.push({id:'search',t:'🔎 نتائج «'+SEARCHQ+'»',items:akPrioritize(SEARCHRES)});   /* sajo-cw1371 */"),
 ]
 
 STEPS['yt1355'] = [
@@ -737,9 +780,9 @@ STEPS['yt1368'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1371", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1371", WEB)],
 }
 
 def apply(step, path):
