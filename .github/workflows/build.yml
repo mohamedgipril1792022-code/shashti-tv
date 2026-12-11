@@ -1828,6 +1828,58 @@ jobs:
           print("v1352 cw applied")
           PYEOF
 
+      - name: "YouTube: the TV page gets another try instead of a permanent fallback"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1354: the "YouTube TV page killed the app" fallback stops being permanent.
+          #  - a slow TV page that never finished is not a crash: the pending mark only counts if the app died within 3 minutes
+          #  - the fallback expires after 12 hours, so YouTube TV gets another try instead of staying on the mobile site forever
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-yt1354" in s:
+              print("yt1354 already present"); raise SystemExit(0)
+          done = []
+          def one(name, old, new):
+              global s
+              if s.count(old) != 1:
+                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
+              s = s.replace(old, new, 1); done.append(name)
+
+          one("mark-time",
+              '                    if (u != null && u.contains("youtube.com/tv")) yp.edit().putInt("pending", 1).apply(); else yp.edit().putInt("pending", 0).apply();',
+              '                    if (u != null && u.contains("youtube.com/tv")) yp.edit().putInt("pending", 1).putLong("pendingat", System.currentTimeMillis()).apply(); else yp.edit().putInt("pending", 0).apply();   /* sajo-yt1354 */')
+
+          one("fresh-only",
+              '            String lastNow = yp.getString("lasturl", ""); boolean wasTv = lastNow != null && lastNow.contains("youtube.com/tv"); if (yp.getInt("pending", 0) == 1 && wasTv) {',
+              '            String lastNow = yp.getString("lasturl", ""); boolean wasTv = lastNow != null && lastNow.contains("youtube.com/tv"); long pendAt = yp.getLong("pendingat", 0L); boolean pendFresh = pendAt > 0 && System.currentTimeMillis() - pendAt < 180000L; if (yp.getInt("pending", 0) == 1 && wasTv && pendFresh) {   /* sajo-yt1354 */')
+
+          one("clear-stale",
+              '                String last = yp.getString("lasturl", "");',
+              '                if (yp.getInt("pending", 0) == 1) yp.edit().putInt("pending", 0).apply();   /* sajo-yt1354: the app just took a while, not a crash */\n                String last = yp.getString("lasturl", "");')
+
+          one("crash-time",
+              '                yp.edit().putInt("pending", 0).putInt("tvcrash", 1).apply();',
+              '                yp.edit().putInt("pending", 0).putInt("tvcrash", 1).putLong("tvcrashat", System.currentTimeMillis()).apply();   /* sajo-yt1354 */')
+
+          one("expire",
+              '        try { return getSharedPreferences("ytsafe", MODE_PRIVATE).getInt("tvcrash", 0) == 1; } catch (Exception e) { return false; }',
+              '        /* sajo-yt1354: the fallback expires after 12 hours, so YouTube TV gets another try */\n'
+              '        try {\n'
+              '            android.content.SharedPreferences yp = getSharedPreferences("ytsafe", MODE_PRIVATE);\n'
+              '            if (yp.getInt("tvcrash", 0) != 1) return false;\n'
+              '            long at = yp.getLong("tvcrashat", 0L);\n'
+              '            if (at > 0 && System.currentTimeMillis() - at < 43200000L) return true;\n'
+              '            yp.edit().putInt("tvcrash", 0).apply();\n'
+              '            diag("YT tvcrash expired -> tv page again");\n'
+              '            return false;\n'
+              '        } catch (Exception e) { return false; }')
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1354 yt applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
