@@ -1205,6 +1205,109 @@ jobs:
           print("perf25 applied to", p, len(s), "bytes")
           PYEOF
 
+      - name: "Sites before a release: are the built-in sites answering (report only, never blocks the release)"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          import io, os, time, urllib.request, concurrent.futures as cf
+          SITES = [("أكوام", "https://akwam.ss/"), ("برستيج", "https://brsteej.cfd/home03"),
+                   ("يوتيوب", "https://www.youtube.com/tv"), ("مباريات وأهداف", "https://www.ysscores.com/ar/home")]
+          def chk(t):
+              n, u = t; t0 = time.time()
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36"}), timeout=20)
+                  return (n, u, r.status, int((time.time() - t0) * 1000))
+              except Exception as e:
+                  return (n, u, getattr(e, "code", 0) or 0, int((time.time() - t0) * 1000))
+          with cf.ThreadPoolExecutor(max_workers=4) as ex:
+              rows = list(ex.map(chk, SITES))
+          down = [r for r in rows if not (200 <= r[2] < 400)]
+          with io.open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("## فحص المواقع قبل النزول\n\n| الموقع | الحالة | الزمن |\n|---|---|---|\n")
+              for n, u, st, ms in rows:
+                  f.write("| %s | %s | %d ms |\n" % (n, st if st else "فشل", ms))
+              f.write("\n**%d من %d واقعين** — الفحص معلوماتي ومش بيوقف النزول.\n" % (len(down), len(rows)))
+          print(rows)
+          PYEOF
+
+      - name: "One build for the rest: launcher items that are done (usage order, trend row off, free address bar, random pick, paste any link)"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1347 bundle (one build for the rest): the launcher-side items that are done end to end.
+          # Each block is independent: if one does not find its anchor it prints SKIP and the others still go in.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          done = []
+          def need(name, a, n=1):
+              if s.count(a) != n:
+                  print("SKIP " + name + " (anchor " + str(s.count(a)) + "x)"); return False
+              return True
+
+          # ---- 23: sites in the order he actually uses them (his own manual order still wins)
+          a = "sitesCache=[...items.values()].filter(o=>o.kind==='site').sort((a,b)=>ord(a)-ord(b)||(a.createdAt||0)-(b.createdAt||0));"
+          if "sajo-b23" in s:
+              print("SKIP 23 (already)"); done.append("23-already")
+          elif need("23", a):
+              s = s.replace(a, "sitesCache=[...items.values()].filter(o=>o.kind==='site').sort((a,b)=>ord(a)-ord(b)||(b.opens||0)-(a.opens||0)||(a.createdAt||0)-(b.createdAt||0));   /* sajo-b23: اللي بتفتحه أكتر بيقرب، وترتيبك اليدوي لسه فوق الكل */", 1)
+              done.append("23")
+
+          # ---- remove the trend row for good
+          a = "</head>"
+          if "sajo-btrend" in s:
+              print("SKIP trend (already)")
+          elif need("trend", a):
+              s = s.replace(a, '<style>/* sajo-btrend */#trH,#trRow{display:none!important}</style>\n' + a, 1)
+              done.append("trend-off")
+
+          # ---- 22 free address bar, 16 «محتار؟», 10 paste any link
+          a = "</body>"
+          BLOCK = '''<script>/* v1347: متصفح حر، محتار؟، والصق أي لينك */
+          (function(){
+            function openUrl(u){try{var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){}}
+            function pick(){try{var l=(typeof sites==='function'?sites():[]).filter(function(s){return s&&s.url&&(typeof siteVisible!=='function'||siteVisible(s))});if(!l.length)return null;return l[Math.floor(Math.random()*l.length)]}catch(e){return null}}
+            function ask(title,ph,cb){
+              var w=document.createElement('div');
+              w.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;direction:rtl';
+              w.innerHTML='<div style="background:#1c1416;border:1px solid #3a2d30;border-radius:16px;padding:18px;min-width:62%;max-width:92%"><div style="font:700 18px Cairo,sans-serif;color:#fff;margin-bottom:10px">'+title+'</div><input id="fru" style="width:100%;padding:12px;border-radius:10px;border:1px solid #4a3a3d;background:#0f0a0b;color:#fff;font:600 16px monospace;direction:ltr" placeholder="'+ph+'"><div style="display:flex;gap:10px;margin-top:12px;justify-content:flex-end"><button id="frc" class="hbtn">إلغاء</button><button id="fro" class="hbtn red">افتح</button></div></div>';
+              document.body.appendChild(w);
+              var i=w.querySelector('#fru');try{i.focus()}catch(e){}
+              var done=function(){try{w.remove()}catch(e){}};
+              w.querySelector('#frc').onclick=done;
+              w.querySelector('#fro').onclick=function(){var v=(i.value||'').trim();if(!v)return;done();var n=(typeof normUrl==='function'?normUrl(v):null);cb(n||v)};
+              i.addEventListener('keydown',function(e){if(e.key==='Enter')w.querySelector('#fro').click()});
+            }
+            var hdr=document.querySelector('header');
+            if(hdr){
+              var b1=document.createElement('button');b1.className='hbtn';b1.id='brwBtn';b1.setAttribute('data-nav','');b1.innerHTML='🌐<span class="t"> متصفح</span>';
+              var b2=document.createElement('button');b2.className='hbtn';b2.id='rndBtn';b2.setAttribute('data-nav','');b2.innerHTML='🎲<span class="t"> محتار؟</span>';
+              var st=document.getElementById('st');
+              if(st&&st.parentNode===hdr){hdr.insertBefore(b1,st);hdr.insertBefore(b2,st)}else{hdr.appendChild(b1);hdr.appendChild(b2)}
+              b1.onclick=function(){ask('افتح أي رابط','https://',function(u){openUrl(u)})};
+              b2.onclick=function(){var x=pick();if(x)openUrl(x.url)};
+            }
+            var q=document.getElementById('q');
+            if(q){
+              var nb=document.createElement('button');nb.className='hbtn';nb.id='gopen';nb.type='button';nb.setAttribute('data-nav','');nb.hidden=true;nb.textContent='🔗 افتح الرابط';
+              if(q.parentNode)q.parentNode.appendChild(nb);
+              var upd=function(){var v=(q.value||'').trim();var n=(v&&typeof normUrl==='function')?normUrl(v):null;nb.hidden=!n;nb.dataset.u=n||''};
+              q.addEventListener('input',upd);
+              nb.onclick=function(){var n=nb.dataset.u;if(n)openUrl(n)};
+            }
+          })();
+          </script>
+          '''
+          if "brwBtn" in s:
+              print("SKIP nav (already)")
+          elif need("nav", a):
+              s = s.replace(a, BLOCK + a, 1)
+              done.append("22-browser,16-random,10-paste-link")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1347 applied: " + (", ".join(done) if done else "nothing"))
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -1599,6 +1702,84 @@ jobs:
 
           io.open(p, "w", encoding="utf-8").write(s)
           print("perf25 applied to", p, len(s), "bytes")
+          PYEOF
+
+      - name: "One build for the rest: launcher items that are done (usage order, trend row off, free address bar, random pick, paste any link)"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          # v1347 bundle (one build for the rest): the launcher-side items that are done end to end.
+          # Each block is independent: if one does not find its anchor it prints SKIP and the others still go in.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          done = []
+          def need(name, a, n=1):
+              if s.count(a) != n:
+                  print("SKIP " + name + " (anchor " + str(s.count(a)) + "x)"); return False
+              return True
+
+          # ---- 23: sites in the order he actually uses them (his own manual order still wins)
+          a = "sitesCache=[...items.values()].filter(o=>o.kind==='site').sort((a,b)=>ord(a)-ord(b)||(a.createdAt||0)-(b.createdAt||0));"
+          if "sajo-b23" in s:
+              print("SKIP 23 (already)"); done.append("23-already")
+          elif need("23", a):
+              s = s.replace(a, "sitesCache=[...items.values()].filter(o=>o.kind==='site').sort((a,b)=>ord(a)-ord(b)||(b.opens||0)-(a.opens||0)||(a.createdAt||0)-(b.createdAt||0));   /* sajo-b23: اللي بتفتحه أكتر بيقرب، وترتيبك اليدوي لسه فوق الكل */", 1)
+              done.append("23")
+
+          # ---- remove the trend row for good
+          a = "</head>"
+          if "sajo-btrend" in s:
+              print("SKIP trend (already)")
+          elif need("trend", a):
+              s = s.replace(a, '<style>/* sajo-btrend */#trH,#trRow{display:none!important}</style>\n' + a, 1)
+              done.append("trend-off")
+
+          # ---- 22 free address bar, 16 «محتار؟», 10 paste any link
+          a = "</body>"
+          BLOCK = '''<script>/* v1347: متصفح حر، محتار؟، والصق أي لينك */
+          (function(){
+            function openUrl(u){try{var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){}}
+            function pick(){try{var l=(typeof sites==='function'?sites():[]).filter(function(s){return s&&s.url&&(typeof siteVisible!=='function'||siteVisible(s))});if(!l.length)return null;return l[Math.floor(Math.random()*l.length)]}catch(e){return null}}
+            function ask(title,ph,cb){
+              var w=document.createElement('div');
+              w.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;direction:rtl';
+              w.innerHTML='<div style="background:#1c1416;border:1px solid #3a2d30;border-radius:16px;padding:18px;min-width:62%;max-width:92%"><div style="font:700 18px Cairo,sans-serif;color:#fff;margin-bottom:10px">'+title+'</div><input id="fru" style="width:100%;padding:12px;border-radius:10px;border:1px solid #4a3a3d;background:#0f0a0b;color:#fff;font:600 16px monospace;direction:ltr" placeholder="'+ph+'"><div style="display:flex;gap:10px;margin-top:12px;justify-content:flex-end"><button id="frc" class="hbtn">إلغاء</button><button id="fro" class="hbtn red">افتح</button></div></div>';
+              document.body.appendChild(w);
+              var i=w.querySelector('#fru');try{i.focus()}catch(e){}
+              var done=function(){try{w.remove()}catch(e){}};
+              w.querySelector('#frc').onclick=done;
+              w.querySelector('#fro').onclick=function(){var v=(i.value||'').trim();if(!v)return;done();var n=(typeof normUrl==='function'?normUrl(v):null);cb(n||v)};
+              i.addEventListener('keydown',function(e){if(e.key==='Enter')w.querySelector('#fro').click()});
+            }
+            var hdr=document.querySelector('header');
+            if(hdr){
+              var b1=document.createElement('button');b1.className='hbtn';b1.id='brwBtn';b1.setAttribute('data-nav','');b1.innerHTML='🌐<span class="t"> متصفح</span>';
+              var b2=document.createElement('button');b2.className='hbtn';b2.id='rndBtn';b2.setAttribute('data-nav','');b2.innerHTML='🎲<span class="t"> محتار؟</span>';
+              var st=document.getElementById('st');
+              if(st&&st.parentNode===hdr){hdr.insertBefore(b1,st);hdr.insertBefore(b2,st)}else{hdr.appendChild(b1);hdr.appendChild(b2)}
+              b1.onclick=function(){ask('افتح أي رابط','https://',function(u){openUrl(u)})};
+              b2.onclick=function(){var x=pick();if(x)openUrl(x.url)};
+            }
+            var q=document.getElementById('q');
+            if(q){
+              var nb=document.createElement('button');nb.className='hbtn';nb.id='gopen';nb.type='button';nb.setAttribute('data-nav','');nb.hidden=true;nb.textContent='🔗 افتح الرابط';
+              if(q.parentNode)q.parentNode.appendChild(nb);
+              var upd=function(){var v=(q.value||'').trim();var n=(v&&typeof normUrl==='function')?normUrl(v):null;nb.hidden=!n;nb.dataset.u=n||''};
+              q.addEventListener('input',upd);
+              nb.onclick=function(){var n=nb.dataset.u;if(n)openUrl(n)};
+            }
+          })();
+          </script>
+          '''
+          if "brwBtn" in s:
+              print("SKIP nav (already)")
+          elif need("nav", a):
+              s = s.replace(a, BLOCK + a, 1)
+              done.append("22-browser,16-random,10-paste-link")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1347 applied: " + (", ".join(done) if done else "nothing"))
           PYEOF
 
       - name: Publish version number for in-app updates
