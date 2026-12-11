@@ -1108,9 +1108,14 @@ jobs:
                             '    private final long BOOT0 = android.os.SystemClock.elapsedRealtime();\n'
                             '    private boolean bootLogged = false;\n' + a1, 1)
 
-          a2 = 'diag("DONE " + u);'
-          assert s.count(a2) == 1, "ANCHOR DONE"
-          s = s.replace(a2, a2 + ' if (!bootLogged && u != null && u.contains("appassets")) { bootLogged = true; diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms"); }', 1)
+          a2 = "    private void diag(String l) {"
+          assert s.count(a2) == 1, "ANCHOR diag"
+          s = s.replace(a2, a2 + '\n'
+                            '        /* v1345: the launcher page finished drawing - log how long the app took to get there */\n'
+                            '        if (!bootLogged && l != null && l.startsWith("DONE ") && l.contains("appassets")) {\n'
+                            '            bootLogged = true;\n'
+                            '            diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms");\n'
+                            '        }', 1)
           io.open(p, "w", encoding="utf-8").write(s)
           print("v1345 boot stamp added")
           PYEOF
