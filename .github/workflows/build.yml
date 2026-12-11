@@ -1093,6 +1093,113 @@ jobs:
           print("v1343 site health added")
           PYEOF
 
+      - name: "Speed - one PERF log line for how long the app takes to start"
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "BOOT0" in s:
+              print("boot stamp already present"); raise SystemExit(0)
+
+          a1 = "    private final java.util.ArrayList<String> pageLog = new java.util.ArrayList<>();"
+          assert s.count(a1) == 1, "ANCHOR pageLog"
+          s = s.replace(a1, '    /* v1345: how long the app takes from start to the launcher being drawn - one PERF line in the log */\n'
+                            '    private final long BOOT0 = android.os.SystemClock.elapsedRealtime();\n'
+                            '    private boolean bootLogged = false;\n' + a1, 1)
+
+          a2 = 'diag("DONE " + u);'
+          assert s.count(a2) == 1, "ANCHOR DONE"
+          s = s.replace(a2, a2 + ' if (!bootLogged && u != null && u.contains("appassets")) { bootLogged = true; diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms"); }', 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("v1345 boot stamp added")
+          PYEOF
+
+      - name: "Speed - the launcher's cold start: no blocking font, remembered icons, fewer icon requests, first-launch tiles at once, one PERF log line"
+        run: |
+          python3 - <<'PYEOF'
+          # v1345 (feature 25): the launcher's cold start - fewer blocking requests, icons remembered between launches,
+          # off-screen tiles do not fetch icons, first-launch tiles appear at once, and one PERF line for the app log.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-perf25" in s:
+              print("perf25 already present"); raise SystemExit(0)
+
+          # ---- 1) the font stylesheet must not hold up the first paint
+          a = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
+          assert s.count(a) == 1, "ANCHOR fonts"
+          s = s.replace(a, '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">', 1)
+
+          # ---- 2) the PERF line: paint, first tiles, first icon, how many icon requests (read in the app log)
+          a = '<meta name="theme-color" content="#160e10">'
+          assert s.count(a) == 1, "ANCHOR theme"
+          PERF = a + '''
+          <script>/* sajo-perf25: one log line about the cold start - first paint, first tiles, first poster, icon requests */
+          window.__SP={t0:Math.round(performance.now()),paint:0,tiles:0,icon:0,req:0};
+          (function(){var P=window.__SP,done=0;
+          function log(){if(done)return;done=1;try{if(window.Android&&Android.diag)Android.diag('PERF paint='+P.paint+' tiles='+P.tiles+' icon='+P.icon+' req='+P.req)}catch(e){}}
+          try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(!P.paint&&e.name==='first-contentful-paint')P.paint=Math.round(e.startTime)})}).observe({type:'paint',buffered:true})}catch(e){}
+          try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(!/apple-touch-icon|favicons/i.test(e.name))return;P.req++;if(!P.icon&&e.responseEnd>0)P.icon=Math.round(e.responseEnd)})}).observe({type:'resource',buffered:true})}catch(e){}
+          function t(){try{var g=document.getElementById('siteGrid');if(g&&!P.tiles&&g.querySelectorAll('.tile').length)P.tiles=Math.round(performance.now())}catch(e){}
+          if(P.tiles&&P.icon)return log();if(performance.now()<12000)requestAnimationFrame(t)}
+          requestAnimationFrame(t);setTimeout(log,12000)})();
+          </script>'''
+          s = s.replace(a, PERF, 1)
+
+          # ---- 3) what each host answered last time is remembered, so a second launch asks once instead of three times
+          a = "const favOK={};"
+          assert s.count(a) == 1, "ANCHOR favOK"
+          s = s.replace(a, "const favOK={};const aticOK={};   /* sajo-perf25: kept between launches - which icon a host actually has */\n"
+                           "try{Object.assign(favOK,JSON.parse(localStorage.getItem('shashti-favok')||'{}'));Object.assign(aticOK,JSON.parse(localStorage.getItem('shashti-aticok')||'{}'))}catch(e){}\n"
+                           "function favSave(){try{localStorage.setItem('shashti-favok',JSON.stringify(favOK))}catch(e){}try{localStorage.setItem('shashti-aticok',JSON.stringify(aticOK))}catch(e){}}", 1)
+
+          a = "function probeFav(h){favOK[h]=false;const im=new Image();im.onload=()=>{if(im.naturalWidth>16){favOK[h]=true;clearTimeout(favRT);favRT=setTimeout(softRender,350)}};im.src='https://www.google.com/s2/favicons?domain='+h+'&sz=256'}"
+          assert s.count(a) == 1, "ANCHOR probeFav"
+          s = s.replace(a, "function probeFav(h){favOK[h]=false;const im=new Image();im.onload=()=>{if(im.naturalWidth>16){favOK[h]=true;clearTimeout(favRT);favRT=setTimeout(softRender,350)}favSave()};im.onerror=()=>favSave();im.src='https://www.google.com/s2/favicons?domain='+h+'&sz=256'}\n"
+                           "function probeAtic(h){if(aticOK[h]!==undefined)return;aticOK[h]=false;const im=new Image();im.onload=()=>{if(im.naturalWidth>16){aticOK[h]=true;favSave();clearTimeout(favRT);favRT=setTimeout(softRender,350)}else favSave()};im.onerror=()=>favSave();im.src='https://'+h+'/apple-touch-icon.png'}", 1)
+
+          # ---- 4) a tile that is not on screen yet does not fetch its icon
+          a = "function tileEl({name,url,icon,sub,agoT,onUpd,fav,onFav,menu,cap,onDone,badge,onWarn,src}){"
+          assert s.count(a) == 1, "ANCHOR tileEl"
+          BG = ("let bgIO=null,bgN=0;   /* the first screenful gets its icons at once; the rest wait until they scroll in */\n"
+                "function bgApply(el){const v=el.__bg;if(v){el.__bg=null;el.style.backgroundImage=v}}\n"
+                "function bgSet(el,full,gradient){el.style.backgroundImage=gradient;el.__bg=full;\n"
+                "  if(bgN<14){bgN++;el.style.backgroundImage=full;el.__bg=null;return}\n"
+                "  try{if(!bgIO)bgIO=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){bgApply(e.target);bgIO.unobserve(e.target)}})},{rootMargin:'400px'});\n"
+                "    bgIO.observe(el);setTimeout(()=>{if(el.__bg)bgApply(el)},6000)}catch(e){bgApply(el)}}\n")
+          s = s.replace(a, BG + a, 1)
+          a = "function renderNow(){"
+          assert s.count(a) == 1, "ANCHOR renderNow"
+          s = s.replace(a, "function renderNow(){bgN=0;", 1)
+
+          a = "  if(icon&&icon.indexOf('auto:')===0){const h=icon.slice(5);bg.style.backgroundImage=`url(\"https://${h}/apple-touch-icon.png\")${favOK[h]===true?`,url(\"https://www.google.com/s2/favicons?domain=${h}&sz=256\")`:''},${grad(name)}`;if(favOK[h]===undefined)probeFav(h)}"
+          assert s.count(a) == 1, "ANCHOR autoicon"
+          s = s.replace(a, "  if(icon&&icon.indexOf('auto:')===0){const h=icon.slice(5);\n"
+                           "    const F=favOK[h]===true?`url(\"https://www.google.com/s2/favicons?domain=${h}&sz=256\"),`:'';\n"
+                           "    const A=aticOK[h]===false?'':`url(\"https://${h}/apple-touch-icon.png\"),`;\n"
+                           "    bgSet(bg,(A||F)?A+F+grad(name):grad(name),grad(name));   /* sajo-perf25: a host that said «no icon here» is not asked again */\n"
+                           "    if(favOK[h]===undefined)probeFav(h);if(aticOK[h]===undefined)probeAtic(h)}", 1)
+
+          # ---- 5) first launch: the tiles are there at once instead of after 3.5-4.2 seconds
+          for old, new in [("[3800,9500,20500].forEach(t=>setTimeout(ensureTiles,t));", "[700,5000,15000].forEach(t=>setTimeout(ensureTiles,t));"),
+                           ("[4200,10000,21000].forEach(t=>setTimeout(ensureYt,t));", "[800,5500,16000].forEach(t=>setTimeout(ensureYt,t));"),
+                           ("[3500,9000,20000].forEach(t=>setTimeout(ensureGoals,t));", "[600,5000,15000].forEach(t=>setTimeout(ensureGoals,t));")]:
+              assert s.count(old) == 1, "ANCHOR timer " + old[:28]
+              s = s.replace(old, new, 1)
+
+          # ---- 6) background work (link check, scores, backup) waits until the home screen is up
+          a = "setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);"
+          assert s.count(a) == 1, "ANCHOR bg timers"
+          s = s.replace(a, "setTimeout(autoBackup,15000);setTimeout(checkLinks,9000);setTimeout(checkMatches,7000);", 1)
+          a = "setTimeout(()=>matchRefresh(false),4000);"
+          assert s.count(a) == 1, "ANCHOR matchRefresh"
+          s = s.replace(a, "setTimeout(()=>matchRefresh(false),8000);", 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("perf25 applied to", p, len(s), "bytes")
+          PYEOF
+
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
@@ -1402,6 +1509,91 @@ jobs:
           s=s.replace(a4,"sub:(matchSub(s)||(s.ext?'🌐 بيفتح في متصفح تاني':'')),",1)
           io.open(p,"w",encoding="utf-8").write(s)
           print("v1343 site health added")
+          PYEOF
+
+      - name: "Speed - the launcher's cold start: no blocking font, remembered icons, fewer icon requests, first-launch tiles at once, one PERF log line"
+        run: |
+          python3 - <<'PYEOF'
+          # v1345 (feature 25): the launcher's cold start - fewer blocking requests, icons remembered between launches,
+          # off-screen tiles do not fetch icons, first-launch tiles appear at once, and one PERF line for the app log.
+          import io, sys
+          p = sys.argv[1] if len(sys.argv) > 1 else "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-perf25" in s:
+              print("perf25 already present"); raise SystemExit(0)
+
+          # ---- 1) the font stylesheet must not hold up the first paint
+          a = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
+          assert s.count(a) == 1, "ANCHOR fonts"
+          s = s.replace(a, '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">', 1)
+
+          # ---- 2) the PERF line: paint, first tiles, first icon, how many icon requests (read in the app log)
+          a = '<meta name="theme-color" content="#160e10">'
+          assert s.count(a) == 1, "ANCHOR theme"
+          PERF = a + '''
+          <script>/* sajo-perf25: one log line about the cold start - first paint, first tiles, first poster, icon requests */
+          window.__SP={t0:Math.round(performance.now()),paint:0,tiles:0,icon:0,req:0};
+          (function(){var P=window.__SP,done=0;
+          function log(){if(done)return;done=1;try{if(window.Android&&Android.diag)Android.diag('PERF paint='+P.paint+' tiles='+P.tiles+' icon='+P.icon+' req='+P.req)}catch(e){}}
+          try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(!P.paint&&e.name==='first-contentful-paint')P.paint=Math.round(e.startTime)})}).observe({type:'paint',buffered:true})}catch(e){}
+          try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(!/apple-touch-icon|favicons/i.test(e.name))return;P.req++;if(!P.icon&&e.responseEnd>0)P.icon=Math.round(e.responseEnd)})}).observe({type:'resource',buffered:true})}catch(e){}
+          function t(){try{var g=document.getElementById('siteGrid');if(g&&!P.tiles&&g.querySelectorAll('.tile').length)P.tiles=Math.round(performance.now())}catch(e){}
+          if(P.tiles&&P.icon)return log();if(performance.now()<12000)requestAnimationFrame(t)}
+          requestAnimationFrame(t);setTimeout(log,12000)})();
+          </script>'''
+          s = s.replace(a, PERF, 1)
+
+          # ---- 3) what each host answered last time is remembered, so a second launch asks once instead of three times
+          a = "const favOK={};"
+          assert s.count(a) == 1, "ANCHOR favOK"
+          s = s.replace(a, "const favOK={};const aticOK={};   /* sajo-perf25: kept between launches - which icon a host actually has */\n"
+                           "try{Object.assign(favOK,JSON.parse(localStorage.getItem('shashti-favok')||'{}'));Object.assign(aticOK,JSON.parse(localStorage.getItem('shashti-aticok')||'{}'))}catch(e){}\n"
+                           "function favSave(){try{localStorage.setItem('shashti-favok',JSON.stringify(favOK))}catch(e){}try{localStorage.setItem('shashti-aticok',JSON.stringify(aticOK))}catch(e){}}", 1)
+
+          a = "function probeFav(h){favOK[h]=false;const im=new Image();im.onload=()=>{if(im.naturalWidth>16){favOK[h]=true;clearTimeout(favRT);favRT=setTimeout(softRender,350)}};im.src='https://www.google.com/s2/favicons?domain='+h+'&sz=256'}"
+          assert s.count(a) == 1, "ANCHOR probeFav"
+          s = s.replace(a, "function probeFav(h){favOK[h]=false;const im=new Image();im.onload=()=>{if(im.naturalWidth>16){favOK[h]=true;clearTimeout(favRT);favRT=setTimeout(softRender,350)}favSave()};im.onerror=()=>favSave();im.src='https://www.google.com/s2/favicons?domain='+h+'&sz=256'}\n"
+                           "function probeAtic(h){if(aticOK[h]!==undefined)return;aticOK[h]=false;const im=new Image();im.onload=()=>{if(im.naturalWidth>16){aticOK[h]=true;favSave();clearTimeout(favRT);favRT=setTimeout(softRender,350)}else favSave()};im.onerror=()=>favSave();im.src='https://'+h+'/apple-touch-icon.png'}", 1)
+
+          # ---- 4) a tile that is not on screen yet does not fetch its icon
+          a = "function tileEl({name,url,icon,sub,agoT,onUpd,fav,onFav,menu,cap,onDone,badge,onWarn,src}){"
+          assert s.count(a) == 1, "ANCHOR tileEl"
+          BG = ("let bgIO=null,bgN=0;   /* the first screenful gets its icons at once; the rest wait until they scroll in */\n"
+                "function bgApply(el){const v=el.__bg;if(v){el.__bg=null;el.style.backgroundImage=v}}\n"
+                "function bgSet(el,full,gradient){el.style.backgroundImage=gradient;el.__bg=full;\n"
+                "  if(bgN<14){bgN++;el.style.backgroundImage=full;el.__bg=null;return}\n"
+                "  try{if(!bgIO)bgIO=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){bgApply(e.target);bgIO.unobserve(e.target)}})},{rootMargin:'400px'});\n"
+                "    bgIO.observe(el);setTimeout(()=>{if(el.__bg)bgApply(el)},6000)}catch(e){bgApply(el)}}\n")
+          s = s.replace(a, BG + a, 1)
+          a = "function renderNow(){"
+          assert s.count(a) == 1, "ANCHOR renderNow"
+          s = s.replace(a, "function renderNow(){bgN=0;", 1)
+
+          a = "  if(icon&&icon.indexOf('auto:')===0){const h=icon.slice(5);bg.style.backgroundImage=`url(\"https://${h}/apple-touch-icon.png\")${favOK[h]===true?`,url(\"https://www.google.com/s2/favicons?domain=${h}&sz=256\")`:''},${grad(name)}`;if(favOK[h]===undefined)probeFav(h)}"
+          assert s.count(a) == 1, "ANCHOR autoicon"
+          s = s.replace(a, "  if(icon&&icon.indexOf('auto:')===0){const h=icon.slice(5);\n"
+                           "    const F=favOK[h]===true?`url(\"https://www.google.com/s2/favicons?domain=${h}&sz=256\"),`:'';\n"
+                           "    const A=aticOK[h]===false?'':`url(\"https://${h}/apple-touch-icon.png\"),`;\n"
+                           "    bgSet(bg,(A||F)?A+F+grad(name):grad(name),grad(name));   /* sajo-perf25: a host that said «no icon here» is not asked again */\n"
+                           "    if(favOK[h]===undefined)probeFav(h);if(aticOK[h]===undefined)probeAtic(h)}", 1)
+
+          # ---- 5) first launch: the tiles are there at once instead of after 3.5-4.2 seconds
+          for old, new in [("[3800,9500,20500].forEach(t=>setTimeout(ensureTiles,t));", "[700,5000,15000].forEach(t=>setTimeout(ensureTiles,t));"),
+                           ("[4200,10000,21000].forEach(t=>setTimeout(ensureYt,t));", "[800,5500,16000].forEach(t=>setTimeout(ensureYt,t));"),
+                           ("[3500,9000,20000].forEach(t=>setTimeout(ensureGoals,t));", "[600,5000,15000].forEach(t=>setTimeout(ensureGoals,t));")]:
+              assert s.count(old) == 1, "ANCHOR timer " + old[:28]
+              s = s.replace(old, new, 1)
+
+          # ---- 6) background work (link check, scores, backup) waits until the home screen is up
+          a = "setTimeout(autoBackup,8000);setTimeout(checkLinks,6000);setTimeout(checkMatches,3000);"
+          assert s.count(a) == 1, "ANCHOR bg timers"
+          s = s.replace(a, "setTimeout(autoBackup,15000);setTimeout(checkLinks,9000);setTimeout(checkMatches,7000);", 1)
+          a = "setTimeout(()=>matchRefresh(false),4000);"
+          assert s.count(a) == 1, "ANCHOR matchRefresh"
+          s = s.replace(a, "setTimeout(()=>matchRefresh(false),8000);", 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("perf25 applied to", p, len(s), "bytes")
           PYEOF
 
       - name: Publish version number for in-app updates
