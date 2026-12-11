@@ -139,6 +139,55 @@ STEPS['cw1364'] = [
     "html.tvtop header .logo{font-size:clamp(18px,1.9vw,26px);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* sajo-cw1364 */"),
 ]
 
+STEPS['cw1365'] = [
+    ("func",
+    "/* sajo-cw1355: ضيف أي بلاطة للتكملة بإيدك",
+    "/* sajo-cw1365: صفوف على مقاسه — كمّل حاجة سبتها، الجديد النهاردة، هيعجبك — وتنظيف قديم تلقائي */\n"
+    "function smartRows(){\n"
+    "  try{\n"
+    "    const CUT=Date.now()-30*864e5;\n"
+    "    const dead=[...items.values()].filter(o=>(o.kind==='visit'||o.kind==='hist')&&(o.at||o.lastAt||0)<CUT&&!o.keep);\n"
+    "    if(dead.length){dead.forEach(o=>items.delete(o.id));saveLocal();try{if(window.Android&&Android.diag)Android.diag('AUTOCLEAN '+dead.length)}catch(e){}}\n"
+    "    const m=document.querySelector('main');if(!m)return;\n"
+    "    let box=$('#smartRows');\n"
+    "    if(!box){box=document.createElement('div');box.id='smartRows';const ft=m.querySelector('footer');if(ft)m.insertBefore(box,ft);else m.appendChild(box)}\n"
+    "    box.innerHTML='';\n"
+    "    const W=watchNorm();\n"
+    "    const seen=new Set([...items.values()].filter(o=>o.kind==='cont'||o.kind==='visit').map(o=>vkey(o.url)));\n"
+    "    const rows=[];\n"
+    "    const half=[...items.values()].filter(o=>o.kind==='cont').map(c=>{const w=W[vkey(c.url)];const pc=w&&w.d>0?w.t/w.d:0;return {c:c,w:w,pc:pc}})\n"
+    "      .filter(x=>x.pc>=0.05&&x.pc<=0.9).sort((a,b)=>((b.w&&b.w.at)||0)-((a.w&&a.w.at)||0)).slice(0,12);\n"
+    "    if(half.length)rows.push({id:'half',t:'▶ كمّل حاجة سبتها',items:half.map(x=>({title:x.c.title,url:x.c.url,icon:x.c.icon,sub:'⏱ '+fmtT(x.w.t)+' من '+fmtT(x.w.d),menu:'cont'}))});\n"
+    "    const tl=(typeof TR!=='undefined'&&TR&&TR.list?TR.list:[]).filter(x=>x&&x.u&&!seen.has(vkey(x.u)));\n"
+    "    const fresh=tl.slice(0,12).map(x=>({title:x.t||hostOf(x.u),url:x.u,icon:x.img||'',sub:x.sn||''}));\n"
+    "    if(fresh.length)rows.push({id:'fresh',t:'🆕 الجديد النهاردة',items:fresh});\n"
+    "    const mine={};[...items.values()].filter(o=>o.kind==='cont'||o.kind==='visit').forEach(o=>{const h=hostOf(o.url);if(h)mine[h]=(mine[h]||0)+1});\n"
+    "    const top=Object.keys(mine).sort((a,b)=>mine[b]-mine[a]).slice(0,2);\n"
+    "    const like=tl.filter(x=>top.some(h=>String(x.u).indexOf(h)>=0)).slice(0,12).map(x=>({title:x.t||hostOf(x.u),url:x.u,icon:x.img||'',sub:x.sn||''}));\n"
+    "    if(like.length)rows.push({id:'like',t:'✨ هيعجبك',items:like});\n"
+    "    rows.forEach(r=>{\n"
+    "      const sec=document.createElement('section');sec.className='rb';\n"
+    "      const hd=document.createElement('h2');hd.textContent=r.t;sec.appendChild(hd);\n"
+    "      const row=document.createElement('div');row.className='row tr';\n"
+    "      const df=document.createDocumentFragment();\n"
+    "      r.items.forEach(it=>{\n"
+    "        const t=tileEl({name:it.title,url:it.url,icon:it.icon||'',sub:it.sub||hostOf(it.url),cap:true,menu:()=>tileMenu(it.menu==='cont'?'cont':'trend',{id:'sr-'+vkey(it.url),kind:'cont',title:it.title,url:it.url,note:'',siteId:'',icon:it.icon||''})});\n"
+    "        df.appendChild(t);\n"
+    "      });\n"
+    "      row.appendChild(df);sec.appendChild(row);box.appendChild(sec);\n"
+    "    });\n"
+    "  }catch(e){try{if(window.Android&&Android.diag)Android.diag('ROWS ERR '+e.message)}catch(_){}}\n"
+    "}\n"
+    "/* sajo-cw1355: ضيف أي بلاطة للتكملة بإيدك"),
+    ("call",
+    "function render(){const f=focusKey();try{renderNow()}catch(e){",
+    "function render(){const f=focusKey();try{renderNow();smartRows()}catch(e){"),
+    ("later-head",
+    "  lh.hidden=lr.hidden=!ls.length;",
+    "  lh.hidden=lr.hidden=!ls.length;\n"
+    "  try{if(lh&&ls.length){lh.innerHTML='⏳ هتفرج عليه بعدين <small>'+ls.length+'</small> <span class=\"allb\" id=\"lclr\" data-nav role=\"button\" tabindex=\"0\">🧹 امسح الكل</span>';const cl=$('#lclr');if(cl)cl.onclick=ev=>{ev.stopPropagation();confirmBox('تمسح قايمة «بعدين» كلها ('+ls.length+')؟',()=>{ls.forEach(o=>del(o.id));toast('اتمسحت')})}}}catch(e){}   /* sajo-cw1365 */"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -407,9 +456,9 @@ STEPS['yt1362'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB)],
 }
 
 def apply(step, path):
