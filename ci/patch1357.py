@@ -127,6 +127,18 @@ STEPS['cw1363'] = [
     "    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{"),
 ]
 
+STEPS['cw1364'] = [
+    ("btn-size",
+    "html.tvtop header .hbtn{padding:7px 10px;font-size:clamp(12px,1.05vw,18px);flex:0 1 auto;min-width:0}",
+    "html.tvtop header .hbtn{padding:9px 12px;font-size:clamp(20px,2.6vw,26px);line-height:1.15;flex:0 1 auto;min-width:0}   /* sajo-cw1364: أيقونات أكبر */"),
+    ("gap",
+    "padding:8px clamp(6px,1.1vw,16px);gap:8px;border-radius:14px;overflow:hidden}",
+    "padding:8px clamp(6px,1.1vw,16px);gap:clamp(4px,0.9vw,12px);border-radius:14px;overflow:hidden}   /* sajo-cw1364 */"),
+    ("logo",
+    "html.tvtop header .logo{font-size:clamp(16px,1.5vw,24px);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    "html.tvtop header .logo{font-size:clamp(18px,1.9vw,26px);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* sajo-cw1364 */"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -395,9 +407,9 @@ STEPS['yt1362'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB)],
 }
 
 def apply(step, path):
