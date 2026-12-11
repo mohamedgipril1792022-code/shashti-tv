@@ -1034,32 +1034,9 @@ jobs:
           if "sajoFail" in s:
               print("health report already present"); raise SystemExit(0)
 
-          # 1) a flag for "this page is still loading"
-          a1 = "    private boolean fullMode()"
-          assert s.count(a1) == 1, "anchor fullMode"
-          s = s.replace(a1, "    /** v1343: set while a page is loading, so a page that never finishes can be reported once */\n"
-                            "    private boolean pageLoading;\n\n" + a1, 1)
-
-          # 2) a main-frame error is a real failure for that site
-          a2 = 'if (r.isForMainFrame()) diag("ERR " + e.getErrorCode() + " " + e.getDescription() + " " + r.getUrl());'
-          assert s.count(a2) == 1, "anchor onReceivedError"
-          s = s.replace(a2, a2 + '\n                    if (r.isForMainFrame()) reportSiteFail(r.getUrl() == null ? "" : r.getUrl().toString());', 1)
-
-          # 3) a page that never finishes in 12s counts too, and a finished page clears the flag
-          a3 = 'diag("START " + u);'
-          assert s.count(a3) == 1, "anchor START"
-          s = s.replace(a3, a3 + '\n            try { pageLoading = true; final String slowUrl = u;'
-                            ' web.postDelayed(new Runnable() { public void run() {'
-                            ' if (pageLoading && slowUrl != null && slowUrl.equals(pageUrl)) { diag("SLOW " + slowUrl); reportSiteFail(slowUrl); } } }, 12000);'
-                            ' } catch (Exception ignored) { }', 1)
-          a4 = 'diag("DONE " + u);'
-          assert s.count(a4) == 1, "anchor DONE"
-          s = s.replace(a4, a4 + '\n            pageLoading = false;', 1)
-
-          # 4) the helper the page listens to
-          a5 = "    private void showMediaBar(String text) {"
-          assert s.count(a5) == 1, "anchor showMediaBar"
-          HELP = ('    /** v1343: tell the launcher this address is not answering, so the site leaves the lists for a while and\n'
+          a1 = "    private void showMediaBar(String text) {"
+          assert s.count(a1) == 1, "ANCHOR showMediaBar"
+          HELP = ('    /** v1344: tell the launcher this address is not answering, so the site leaves the lists for a while and\n'
                   '     *  comes back on its own when it answers again. Nothing is shown to the user. */\n'
                   '    private void reportSiteFail(String u) {\n'
                   '        try {\n'
@@ -1068,9 +1045,19 @@ jobs:
                   '            web.evaluateJavascript("window.sajoFail&&window.sajoFail(\'" + q + "\')", null);\n'
                   '        } catch (Exception ignored) { }\n'
                   '    }\n\n')
-          s = s.replace(a5, HELP + a5, 1)
+          s = s.replace(a1, HELP + a1, 1)
+
+          a2 = "    private void diag(String l) {"
+          assert s.count(a2) == 1, "ANCHOR diag"
+          HOOK = (a2 + '\n'
+                  '        /* v1344: a main-frame error or a 4xx/5xx page means this site is down right now */\n'
+                  '        if (l != null && (l.startsWith("ERR ") || l.startsWith("HTTP 4") || l.startsWith("HTTP 5"))) {\n'
+                  '            int k = l.lastIndexOf(\' \');\n'
+                  '            if (k > 0) reportSiteFail(l.substring(k + 1));\n'
+                  '        }')
+          s = s.replace(a2, HOOK, 1)
           io.open(p, "w", encoding="utf-8").write(s)
-          print("v1343 app-side health report added")
+          print("v1344 app-side health report added")
           PYEOF
 
       - name: "Sites that are down leave the lists for a while (launcher)"
