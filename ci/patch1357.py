@@ -1,0 +1,313 @@
+# Sajo TV build patches (v1357): launcher + YouTube. Committed once so the workflow file stays small.
+# usage: python3 ci/patch1357.py apk | pages
+import io, sys
+
+STEPS = {}
+STEPS['cw1356'] = [
+    ("cw1356",
+     "function renderNow(){bgN=0;",
+     "function renderNow(){bgN=0;try{if(!window.__cwStart&&window.Android&&Android.diag){window.__cwStart=1;"
+     "Android.diag('CW start items='+items.size+' cont='+[...items.values()].filter(o=>o.kind==='cont').length+' wl='+((Android.watchList&&Android.watchList())||'').length)}}catch(e){}   /* sajo-cw1356 */"),
+]
+STEPS['cw1355'] = [
+    ("log",
+    "  try{if(window.Android&&Android.diag){var _cw='CW n='+allC.length+' shown='+cs.length+' cont0='+[...items.values()].filter(o=>o.kind==='cont').length+' watch='+Object.keys(W).length+' items='+items.size;if(window.__cwLast!==_cw){window.__cwLast=_cw;Android.diag(_cw)}}}catch(e){}   /* sajo-cw1352 */",
+    "  try{if(window.Android&&Android.diag){var _w0=Object.keys(W).length,_c0=[...items.values()].filter(o=>o.kind==='cont').length;var _cw='CW src='+(_w0>0?'app':(_c0>0?'local':'none'))+' n='+allC.length+' shown='+cs.length+' app='+_w0+' local='+_c0+' items='+items.size;if(window.__cwLast!==_cw){window.__cwLast=_cw;Android.diag(_cw)}}}catch(e){}   /* sajo-cw1355 */"),
+    ("threshold",
+    "  keys.forEach(k=>{const w=W[k];if(!(w.d>0)||w.t<120||have.has(k)||gone.indexOf(k)>=0)return;",
+    "  keys.forEach(k=>{const w=W[k];if(!(w.d>0)||w.t<10||have.has(k)||gone.indexOf(k)>=0)return;   /* sajo-cw1355: أي مكان وقوف بيتسجل */"),
+    ("empty",
+    "  if(!cs.length&&qv)cr.innerHTML=noRes;else if(!cs.length)cr.innerHTML='<div class=\"empty\">وانت بتتفرج، دوس «▶ تكملة» واحفظ رابط الحلقة والدقيقة اللي وقفت عندها.</div>';",
+    "  if(!cs.length&&qv)cr.innerHTML=noRes;else if(!cs.length)cr.innerHTML='<div class=\"empty\">لسه مفيش حاجة في التكملة — افتح أي حلقة وهيظهر هنا لوحده، أو من منيو البلاطة دوس «➕ أضف للتكملة».</div>';   /* sajo-cw1355 */"),
+    ("helper",
+    "function tileMenu(kind,s,v){",
+    "/* sajo-cw1355: ضيف أي بلاطة للتكملة بإيدك، من غير ما تعتمد على التسجيل التلقائي */\n"
+    "function addToCont(u,t,siteId,icon){\n"
+    "  try{\n"
+    "    if(!u){toast('مفيش رابط');return}\n"
+    "    const k=vkey(u),ex=[...items.values()].find(o=>o.kind==='cont'&&vkey(o.url)===k);\n"
+    "    if(ex){toast('موجود في التكملة أصلًا');return}\n"
+    "    put({id:'c-'+uid(),kind:'cont',title:cleanTitle(t,u),url:u,note:'',siteId:siteId||'',icon:icon||'',lastAt:Date.now(),manual:true});\n"
+    "    toast('＋ اتضاف للتكملة');\n"
+    "    try{if(window.Android&&Android.diag)Android.diag('CW add '+u)}catch(e){}\n"
+    "  }catch(e){toast('مقدرتش أضيفه')}\n"
+    "}\n"
+    "function tileMenu(kind,s,v){"),
+    ("menu-site",
+    "    items.push(['✎ تعديل',()=>openSite(s)]);",
+    "    items.push(['➕ أضف للتكملة',()=>addToCont(s.url,s.name,s.id,s.icon)]);   /* sajo-cw1355 */\n"
+    "    items.push(['✎ تعديل',()=>openSite(s)]);"),
+    ("menu-later",
+    "    items.push(['🗑 شيله من بعدين',()=>del(s.id)]);",
+    "    items.push(['➕ أضف للتكملة',()=>addToCont(s.url,s.title,s.siteId,s.icon)]);   /* sajo-cw1355 */\n"
+    "    items.push(['🗑 شيله من بعدين',()=>del(s.id)]);"),
+]
+
+STEPS['cw1357'] = [
+    ("W-first",
+    "  const qv=($('#q').value||'').trim();const gq=$('#gq');",
+    "  const qv=($('#q').value||'').trim();const gq=$('#gq');\n"
+    "  syncWatch();const W=watchNorm();   /* sajo-cw1357: W قبل صف المتابعة — كان بيقراه قبل ما يتعرّف فيرمي خطأ ويوقف الرسم كله */"),
+    ("W-dup",
+    "  syncWatch();ytFix();\n  const W=watchNorm();\n",
+    "  ytFix();\n"),
+    ("render-guard",
+    "function render(){const f=focusKey();renderNow();restoreFocus(f)}",
+    "function render(){const f=focusKey();try{renderNow()}catch(e){try{if(window.Android&&Android.diag)Android.diag('CW render ERR '+e.message)}catch(_){}}restoreFocus(f)}   /* sajo-cw1357 */"),
+]
+
+STEPS['hdr1357'] = [
+    ("body",
+    "body{min-height:100vh;padding-bottom:40px;padding-top:var(--hdrH,96px)}",
+    "body{min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0;padding-top:0}   /* sajo-hdr1357: الشريط فوق المحتوى في مساره، والمحتوى هو اللي بيتحرك */"),
+    ("html",
+    "html{scroll-padding-top:var(--hdrH,96px)}",
+    "html{height:100%;scroll-padding-top:12px}   /* sajo-hdr1357 */"),
+    ("header",
+    "header{position:fixed;top:0;left:0;right:0;z-index:50;",
+    "header{position:relative;flex:0 0 auto;top:0;left:0;right:0;z-index:50;   /* sajo-hdr1357 */"),
+    ("tv-header",
+    "html.tvtop header{top:var(--tvtop);left:var(--tvside);right:var(--tvside);",
+    "html.tvtop header{margin-top:var(--tvtop);top:auto;left:auto;right:auto;   /* sajo-hdr1357 */"),
+    ("tv-body",
+    "html.tvtop body{padding-top:calc(var(--hdrH,96px) + var(--tvtop));padding-bottom:var(--tvbot);padding-left:var(--tvside);padding-right:var(--tvside)}",
+    "html.tvtop body{padding-top:0;padding-bottom:0;padding-left:var(--tvside);padding-right:var(--tvside)}   /* sajo-hdr1357 */"),
+    ("main",
+    "main{padding:0 clamp(12px,3vw,40px)}",
+    "main{flex:1 1 auto;min-height:0;overflow-y:auto;scroll-padding-top:12px;padding:0 clamp(12px,3vw,40px)}   /* sajo-hdr1357: المحتوى هو اللي بيتحرك تحت الشريط، مش بلاطة تعدّي تحته */"),
+    ("search",
+    ".search{display:flex;gap:8px;padding:10px clamp(12px,3vw,40px) 0}",
+    ".search{flex:0 0 auto;display:flex;gap:8px;padding:10px clamp(12px,3vw,40px) 0}   /* sajo-hdr1357 */"),
+    ("status",
+    "#status{font-size:13px;color:var(--mut);padding:6px clamp(12px,3vw,40px) 0;min-height:4px}",
+    "#status{flex:0 0 auto;font-size:13px;color:var(--mut);padding:6px clamp(12px,3vw,40px) 0;min-height:4px}   /* sajo-hdr1357 */"),
+    ("footer",
+    "footer{text-align:center;margin-top:30px}",
+    "footer{text-align:center;margin-top:30px;flex:0 0 auto}   /* sajo-hdr1357 */"),
+    ("no-body-pad",
+    "document.documentElement.style.setProperty('--hdrH',v+'px');if(document.body)document.body.style.paddingTop=v+'px';",
+    "document.documentElement.style.setProperty('--hdrH',v+'px');   /* sajo-hdr1357: مفيش padding على body — الشريط بقى في مساره */"),
+    ("footer-in-main",
+    "m();window.addEventListener('resize',m);",
+    "/* sajo-hdr1357: الفوتر جوه المحتوى عشان يتحرك معاه ويسيب باقي الشاشة للبلاطات */\n"
+    "try{var mm=document.querySelector('main'),ff2=document.querySelector('footer');if(mm&&ff2&&ff2.parentNode!==mm){mm.appendChild(ff2);mm.style.paddingBottom='24px'}}catch(e){}\n"
+    "m();window.addEventListener('resize',m);"),
+]
+
+STEPS['yt1355'] = [
+    ("no-mode-gate-1",
+    '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
+    ''),
+    ("no-mode-gate-2",
+    '            if (isYt(h) && ytm == 1) { diag("APP skipped: mode=1 Sajo player"); return false; }\n',
+    ''),
+    ("app-first",
+    '                    tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "") + (ts > 0 ? "&t=" + ts : "")));\n'
+    '                    tries.add(Uri.parse("vnd.youtube://" + vid));',
+    '                    tries.add(Uri.parse("vnd.youtube://" + vid));   /* sajo-yt1355: التطبيق الأول */\n'
+    '                    tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "") + (ts > 0 ? "&t=" + ts : "")));'),
+    ("resolve",
+    '            for (String p : pk) {\n'
+    '                for (Uri tu : tries) {\n'
+    '                    try {\n'
+    '                        Intent i = new Intent(Intent.ACTION_VIEW, tu).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n'
+    '                        startActivity(i);\n'
+    '                        diag("APP " + p + " " + tu);\n'
+    '                        if (isYt(h)) diag("YT mode=" + ytm + " app=yes result=app");   /* sajo-yt1349 */\n'
+    '                        return true;\n'
+    '                    } catch (Exception ex) { diag("APP-FAIL " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }\n'
+    '                }\n'
+    '            }\n'
+    '            if (isYt(h)) diag("YT mode=" + ytm + " app=no result=web");   /* sajo-yt1349 */',
+    '            for (String p : pk) {\n'
+    '                for (Uri tu : tries) {\n'
+    '                    try {\n'
+    '                        Intent i = new Intent(Intent.ACTION_VIEW, tu).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n'
+    '                        /* sajo-yt1355: مش بنجرب ونستنى استثناء — بنسأل الأول: فيه حد يفتح الرابط ده؟ */\n'
+    '                        if (i.resolveActivity(getPackageManager()) == null) { diag("YT try=app none " + p + " " + tu.getScheme()); continue; }\n'
+    '                        startActivity(i);\n'
+    '                        diag("YT try=app ok " + p + " " + tu.getScheme() + " " + tu);\n'
+    '                        return true;\n'
+    '                    } catch (Exception ex) { diag("YT try=app fail " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }\n'
+    '                }\n'
+    '            }\n'
+    '            if (isYt(h)) diag("YT try=web " + url);'),
+    ("no-crash-flag",
+    '        if (tvPath && ytTvCrash()) {\n'
+    '            if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);\n'
+    '            diag("yt light site (tv page killed us before)");\n'
+    '            v.loadUrl("https://m.youtube.com/");\n'
+    '            return true;\n'
+    '        }',
+    '        if (tvPath && ytTvCrash()) diag("YT try=web tvcrash=1 (بنجرب صفحة TV برضه)");   /* sajo-yt1355: مفيش عَلَم بيقرر بدالنا */'),
+    ("chooser",
+    '    private void diag(String l) {',
+    '    /* sajo-yt1355: الطريقتين فشلوا — اسأله، واكتب السبب في اللوج */\n'
+    '    private void ytChooser(final String url) {\n'
+    '        diag("YT try=fail " + url);\n'
+    '        try {\n'
+    '            new android.app.AlertDialog.Builder(this)\n'
+    '                .setTitle("يوتيوب مش عارف يفتح")\n'
+    '                .setMessage("جربت تطبيق يوتيوب وجربت صفحة يوتيوب جوه التطبيق. اختار:")\n'
+    '                .setPositiveButton("افتح في يوتيوب", (d, w) -> {\n'
+    '                    diag("YT chooser=app " + url);\n'
+    '                    try {\n'
+    '                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n'
+    '                        startActivity(i);\n'
+    '                    } catch (Exception e) { diag("YT chooser app fail " + e.getClass().getSimpleName()); Toast.makeText(MainActivity.this, "مفيش تطبيق يوتيوب", Toast.LENGTH_LONG).show(); }\n'
+    '                })\n'
+    '                .setNegativeButton("افتح في المتصفح", (d, w) -> { diag("YT chooser=web " + url); web.loadUrl(url); })\n'
+    '                .show();\n'
+    '        } catch (Exception ignored) { }\n'
+    '    }\n'
+    '    private void diag(String l) {'),
+    ("err-hook",
+    '                if (Build.VERSION.SDK_INT >= 23) { logLine("❌ " + e.getDescription() + " ← " + r.getUrl()); if (r.isForMainFrame()) diag("ERR " + e.getErrorCode() + " " + e.getDescription() + " " + r.getUrl()); }',
+    '                if (Build.VERSION.SDK_INT >= 23) { logLine("❌ " + e.getDescription() + " ← " + r.getUrl()); if (r.isForMainFrame()) diag("ERR " + e.getErrorCode() + " " + e.getDescription() + " " + r.getUrl()); }\n'
+    '                try { if (r.isForMainFrame() && isYt(Uri.parse(r.getUrl().toString()).getHost())) MainActivity.this.ytChooser(r.getUrl().toString()); } catch (Exception ignored) { }   /* sajo-yt1355 */'),
+    ("http-hook",
+    '                if (r.isForMainFrame()) diag("HTTP " + e.getStatusCode() + " " + r.getUrl());',
+    '                if (r.isForMainFrame()) diag("HTTP " + e.getStatusCode() + " " + r.getUrl());\n'
+    '                try { if (r.isForMainFrame() && isYt(Uri.parse(r.getUrl().toString()).getHost())) MainActivity.this.ytChooser(r.getUrl().toString()); } catch (Exception ignored) { }   /* sajo-yt1355 */'),
+]
+
+STEPS['yt1356'] = [
+    ("mode-auto",
+    '        diag("onCreate restored=" + (b != null));',
+    '        try {\n'
+    '            /* sajo-yt1356: الجهاز كان متسجل عليه ytmode=1 (ساجو بس) فالتطبيق المنصّب عمره ما اتجرب */\n'
+    '            android.content.SharedPreferences yp0 = getSharedPreferences("adblock", MODE_PRIVATE);\n'
+    '            if (!yp0.getBoolean("ytdef2", false)) {\n'
+    '                int oldm = yp0.getInt("ytmode", 0);\n'
+    '                yp0.edit().putInt("ytmode", 0).putBoolean("ytdef2", true).apply();\n'
+    '                diag("YT ytmode=auto (كان " + oldm + ")");\n'
+    '            }\n'
+    '            diag("CW boot app=" + watchAll().length());\n'
+    '        } catch (Exception ignored) { }\n'
+    '        diag("onCreate restored=" + (b != null));'),
+    ("mobile-no-tv",
+    '            if (mv != null && ytTv() && ytAppInstalled()) {\n'
+    '                if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);\n'
+    '                android.util.Log.i("sajo", "ytRoute mobile->tv v=" + mv);\n'
+    '                v.loadUrl("https://www.youtube.com/tv#/watch?v=" + mv);\n'
+    '                return true;\n'
+    '            }',
+    '            if (mv != null && ytTv() && ytAppInstalled()) {\n'
+    '                /* sajo-yt1356: مفيش تحويل لـ/tv خلاص — الصفحة الموبايل بتشتغل، وصفحة TV لأ */\n'
+    '                if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);\n'
+    '                diag("YT try=web m " + mv);\n'
+    '                return false;\n'
+    '            }'),
+    ("web-not-tv",
+    '        if ((ytTv() || tvPath) && isYt(host)) {\n'
+    '            getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 1).apply();\n'
+    '        }\n'
+    '        if ((ytTv() || tvPath) && isYt(host)) {\n'
+    '            if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);\n'
+    '            String path = Uri.parse(url).getPath();\n'
+    '            if (path == null || !path.startsWith("/tv")) {\n'
+    '                android.util.Log.i("sajo", "ytRoute -> tv ua=Cobalt from " + url);\n'
+    '                String vid = Uri.parse(url).getQueryParameter("v");\n'
+    '                v.loadUrl("https://www.youtube.com/tv" + (vid != null ? "#/watch?v=" + vid : "#/"));\n'
+    '                return true;\n'
+    '            }\n'
+    '            return false;\n'
+    '        }',
+    '        /* sajo-yt1356: صفحة /tv هي اللي مش شغالة على التلفزيون ده — m.youtube بالـUA العادي بدالها */\n'
+    '        if (tvPath) {\n'
+    '            String vid = Uri.parse(url).getQueryParameter("v");\n'
+    '            String target = vid != null ? "https://m.youtube.com/watch?v=" + vid : "https://m.youtube.com/";\n'
+    '            if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);\n'
+    '            diag("YT try=web m " + target);\n'
+    '            v.loadUrl(target);\n'
+    '            return true;\n'
+    '        }'),
+    ("main-intent",
+    '            if (isYt(h)) diag("YT try=web " + url);',
+    '            for (String p : pk) {\n'
+    '                try {\n'
+    '                    Intent mi = getPackageManager().getLaunchIntentForPackage(p);\n'
+    '                    if (mi == null) { diag("YT try=app none " + p + " main"); continue; }\n'
+    '                    mi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n'
+    '                    startActivity(mi);\n'
+    '                    diag("YT try=app ok " + p + " main");\n'
+    '                    return true;\n'
+    '                } catch (Exception ex) { diag("YT try=app fail " + p + " main " + ex.getClass().getSimpleName()); }\n'
+    '            }\n'
+    '            if (isYt(h)) diag("YT try=web " + url);'),
+    ("key-ring",
+    '            if (l.length() > 150) l = l.substring(0, 150);\n'
+    '            android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);',
+    '            if (l.length() > 150) l = l.substring(0, 150);\n'
+    '            android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);\n'
+    '            /* sajo-yt1356: سطور CW وYT وPERF في حلقة صغيرة لوحدها عشان متتمسحش من اللوج */\n'
+    '            if (l.startsWith("CW ") || l.startsWith("YT ") || l.startsWith("PERF ")) {\n'
+    '                String kold = sp.getString("k", "");\n'
+    '                String[] kl = kold.isEmpty() ? new String[0] : kold.split("\\n");\n'
+    '                StringBuilder kb = new StringBuilder();\n'
+    '                int kf = Math.max(0, kl.length - 9);\n'
+    '                for (int i = kf; i < kl.length; i++) kb.append(kl[i]).append("\\n");\n'
+    '                kb.append(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date())).append(\' \').append(l);\n'
+    '                sp.edit().putString("k", kb.toString()).apply();\n'
+    '            }'),
+    ("key-expose",
+    '        public String diag() { return getSharedPreferences("diag", MODE_PRIVATE).getString("d", ""); }',
+    '        public String diag() { android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE); String k = sp.getString("k", ""); return sp.getString("d", "") + (k.isEmpty() ? "" : "\\n" + k); }   /* sajo-yt1356 */'),
+]
+
+STEPS['yt1357'] = [
+    ("recorder",
+    '    private void ytChooser(final String url) {',
+    '    /* sajo-yt1357: تسجيل المشاهدة من ناحية التطبيق كل ٥ ثواني — مش معتمد على أي سكربت محقون */\n'
+    '    private final android.os.Handler recH = new android.os.Handler(android.os.Looper.getMainLooper());\n'
+    '    private final Runnable recTick = new Runnable() {\n'
+    '        @Override public void run() {\n'
+    '            try {\n'
+    '                if (pageUrl != null && !atHome()) {\n'
+    '                    web.evaluateJavascript("(function(){var v=document.querySelector(\'video\');if(!v)return \'\';var d=v.duration;if(!isFinite(d)||d<60)return \'\';if(!(v.currentTime>5))return \'\';return Math.round(v.currentTime*1000)+\'|\'+Math.round(d*1000)})()", r -> {\n'
+    '                        try {\n'
+    '                            if (r == null) return;\n'
+    '                            String t = r.replace("\\"", "").trim();\n'
+    '                            if (t.isEmpty() || "null".equals(t)) return;\n'
+    '                            String[] a = t.split("\\\\|");\n'
+    '                            if (a.length != 2) return;\n'
+    '                            double tt = Long.parseLong(a[0]) / 1000.0, dd = Long.parseLong(a[1]) / 1000.0;\n'
+    '                            if (dd > 60 && tt > 5) saveWatch(pageUrl, tt, dd, pageTitle, null);\n'
+    '                        } catch (Exception ignored) { }\n'
+    '                    });\n'
+    '                }\n'
+    '            } catch (Exception ignored) { }\n'
+    '            recH.postDelayed(this, 5000);\n'
+    '        }\n'
+    '    };\n'
+    '    private void ytChooser(final String url) {'),
+    ("recorder-start",
+    '            diag("CW boot app=" + watchAll().length());',
+    '            diag("CW boot app=" + watchAll().length());\n'
+    '            recH.postDelayed(recTick, 5000);   /* sajo-yt1357 */'),
+]
+
+JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+WEB = "web/index.html"
+PLAN = {
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB),
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB)],
+}
+
+def apply(step, path):
+    s = io.open(path, encoding="utf-8").read()
+    done = []
+    for name, old, new in STEPS[step]:
+        if s.count(old) != 1:
+            print("SKIP " + step + "/" + name + " (" + str(s.count(old)) + "x)")
+            continue
+        s = s.replace(old, new, 1)
+        done.append(name)
+    io.open(path, "w", encoding="utf-8").write(s)
+    print(step + ": " + (", ".join(done) if done else "nothing"))
+
+if __name__ == "__main__":
+    which = sys.argv[1] if len(sys.argv) > 1 else "apk"
+    for step, path in PLAN[which]:
+        apply(step, path)
