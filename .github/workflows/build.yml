@@ -1518,94 +1518,7 @@ jobs:
           print("v1349 rows applied: " + (", ".join(done) if done else "nothing"))
           PYEOF
 
-      - name: "YouTube: automatic mode, and if the TV page loads blank fall back to m.youtube once"
-        continue-on-error: true
-        run: |
-          python3 - <<'PYEOF'
-          # v1349: YouTube opens. Default mode becomes automatic: try the YouTube app first, and if it is not
-          #        there (or refuses), the link opens in the app's own browser with no question and no message.
-          import io, sys
-          p = sys.argv[1] if len(sys.argv) > 1 else "android/app/src/main/java/com/shashti/tv/MainActivity.java"
-          s = io.open(p, encoding="utf-8").read()
-          if "sajo-yt1349" in s:
-              print("yt1349 already present"); raise SystemExit(0)
-          done = []
-          def one(name, old, new):
-              global s
-              if s.count(old) != 1:
-                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
-              s = s.replace(old, new, 1); done.append(name)
-
-          one("yt-default-auto",
-              'return sp.getInt("ytmode", 1);   // 0 = YouTube app, 1 = Sajo TV player (default), 2 = SmartTube',
-              'return sp.getInt("ytmode", 0);   /* sajo-yt1349: تلقائي — تطبيق يوتيوب الاول، ولو مش موجود يوتيوب جوه التطبيق */')
-
-          one("yt-log-app",
-              '                        diag("APP " + p + " " + tu);\n                        return true;',
-              '                        diag("APP " + p + " " + tu);\n'
-              '                        if (isYt(h)) diag("YT mode=" + ytm + " app=yes result=app");   /* sajo-yt1349 */\n'
-              '                        return true;')
-
-          one("yt-log-web",
-              '            if (isYt(h) && ytm == 2) {\n                diag("SmartTube not installed -> YouTube app");',
-              '            if (isYt(h)) diag("YT mode=" + ytm + " app=no result=web");   /* sajo-yt1349 */\n'
-              '            if (isYt(h) && ytm == 2) {\n                diag("SmartTube not installed -> YouTube app");')
-
-          one("yt-log-sajo",
-              '            if (isYt(h) && ytm == 1) return false;   // user chose Sajo\'s own player (ad-blocked)',
-              '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */')
-
-          io.open(p, "w", encoding="utf-8").write(s)
-          print("v1349 yt applied: " + (", ".join(done) if done else "nothing"))
-          PYEOF
-          python3 - <<'PYEOF'
-          # v1350: if YouTube's TV page loads blank (blocked in the WebView), fall back to m.youtube.com once,
-          #        and say so in the log. No questions, no dialogs.
-          import io, sys
-          p = sys.argv[1] if len(sys.argv) > 1 else "android/app/src/main/java/com/shashti/tv/MainActivity.java"
-          s = io.open(p, encoding="utf-8").read()
-          if "sajo-yt1350" in s:
-              print("yt1350 already present"); raise SystemExit(0)
-          done = []
-          def one(name, old, new):
-              global s
-              if s.count(old) != 1:
-                  print("SKIP " + name + " (anchor " + str(s.count(old)) + "x)"); return
-              s = s.replace(old, new, 1); done.append(name)
-
-          one("yt-field",
-              '    private static final String SK_JS =',
-              '    /* sajo-yt1350: صفحة يوتيوب فتحت فاضية -> نجرب موقع الموبايل مرة واحدة */\n'
-              '    private boolean ytFellBack = false;\n'
-              '    private void ytProbe(int n) {\n'
-              '        try {\n'
-              '            if (n >= 0 && n < 40 && !ytFellBack) {\n'
-              '                ytFellBack = true;\n'
-              '                diag("YT blank=" + n + " -> m.youtube");\n'
-              '                web.loadUrl("https://m.youtube.com/");\n'
-              '            }\n'
-              '        } catch (Exception ignored) { }\n'
-              '    }\n'
-              '    private static final String SK_JS =')
-
-          one("yt-probe-call",
-              'public void onPageFinished(WebView v, String u) {',
-              'public void onPageFinished(WebView v, String u) {\n'
-              '            /* sajo-yt1350 */\n'
-              '            try {\n'
-              '                if (u != null && isYt(Uri.parse(u).getHost())) {\n'
-              '                    v.evaluateJavascript("(function(){try{var t=(document.body&&document.body.innerText||\'\');return t.trim().length}catch(e){return -1}})()",\n'
-              '                        new android.webkit.ValueCallback<String>() { @Override public void value(String r) {\n'
-              '                            try { ytProbe(Integer.parseInt(String.valueOf(r).trim())); } catch (Exception ignored) { }\n'
-              '                        } });\n'
-              '                }\n'
-              '            } catch (Exception ignored) { }')
-
-          io.open(p, "w", encoding="utf-8").write(s)
-          print("v1350 yt applied: " + (", ".join(done) if done else "nothing"))
-          PYEOF
-
-      - name: "Launcher: the content starts below the bar (measured bottom edge), 5% safe area, and your own rows are never hidden or auto-deleted"
+      - name: "Launcher: content starts below the measured bar, 5% safe area, your rows are never hidden or auto-deleted"
         continue-on-error: true
         run: |
           python3 - <<'PYEOF'
@@ -2287,7 +2200,7 @@ jobs:
           print("v1349 rows applied: " + (", ".join(done) if done else "nothing"))
           PYEOF
 
-      - name: "Launcher: the content starts below the bar (measured bottom edge), 5% safe area, and your own rows are never hidden or auto-deleted"
+      - name: "Launcher: content starts below the measured bar, 5% safe area, your rows are never hidden or auto-deleted"
         continue-on-error: true
         run: |
           python3 - <<'PYEOF'
