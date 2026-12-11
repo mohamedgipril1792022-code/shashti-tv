@@ -109,6 +109,24 @@ STEPS['cw1361'] = [
     "    if(!w)return;let n=null;"),
 ]
 
+STEPS['cw1362'] = [
+    ("step",
+    "    spM.onclick=()=>{try{Android.setScreenPct(Android.screenPct()-1)}catch(e){}setTimeout(spUpd,150)};\n"
+    "    spP.onclick=()=>{try{Android.setScreenPct(Android.screenPct()+1)}catch(e){}setTimeout(spUpd,150)};}",
+    "    spM.onclick=()=>{try{Android.setScreenPct(Android.screenPct()-5)}catch(e){}setTimeout(spUpd,150)};   /* sajo-cw1362 */\n"
+    "    spP.onclick=()=>{try{Android.setScreenPct(Android.screenPct()+5)}catch(e){}setTimeout(spUpd,150)};}"),
+    ("label",
+    "'<label>مقاس الشاشة (لو التلفزيون بيقص من الأطراف)</label>",
+    "'<label>مقاس الشاشة ٧٠٪–١٤٠٪ (لو التلفزيون بيقص من الأطراف)</label>"),
+]
+
+STEPS['cw1363'] = [
+    ("resume-second",
+    "    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{",
+    "    try{if(pw&&pw.t>30&&/youtube\\.com\\/watch/i.test(String(c.url))&&!/[?&]t=/.test(String(c.url))){t.href=c.url+(String(c.url).indexOf('?')>=0?'&':'?')+'t='+Math.floor(pw.t)}}catch(e){}   /* sajo-cw1363: نكمّل من نفس الثانية */\n"
+    "    t.onclick=e=>{if(editMode){e.preventDefault();openCont(c)}else{"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -360,53 +378,26 @@ STEPS['yt1360'] = [
     '                try { if (pageHost != null && isYt(pageHost)) MainActivity.this.ytWebPlayStart(); } catch (Exception ignored) { }   /* sajo-yt1360 */'),
 ]
 
-STEPS['yt1361'] = [
-    ("helper",
-    '    /* sajo-yt1360: يوتيوب جوه الويب',
-    '    /* sajo-yt1361: سجل التكملة ليوتيوب = watch?v=<id> بالظبط، مش صفحة /tv ولا الرئيسية */\n'
-    '    private String ytNormUrl(String u) {\n'
-    '        try {\n'
-    '            if (u == null) return null;\n'
-    '            Uri uu = Uri.parse(u);\n'
-    '            String h = uu.getHost();\n'
-    '            if (h == null || !isYt(h)) return u;\n'
-    '            String vid = uu.getQueryParameter("v");\n'
-    '            if (vid == null && uu.getFragment() != null) {\n'
-    '                String f = uu.getFragment();\n'
-    '                Uri uf = Uri.parse("x://x/" + (f.startsWith("/") ? f.substring(1) : f));\n'
-    '                vid = uf.getQueryParameter("v");\n'
-    '            }\n'
-    '            if (vid == null && h.equals("youtu.be") && uu.getPathSegments().size() > 0) vid = uu.getPathSegments().get(0);\n'
-    '            if (vid == null) return null;\n'
-    '            return "https://www.youtube.com/watch?v=" + vid;\n'
-    '        } catch (Exception e) { return null; }\n'
-    '    }\n'
-    '    private String lastCwLog = null;\n'
-    '    /* sajo-yt1360: يوتيوب جوه الويب'),
-    ("progress-url",
-    '            final String url = pageUrl, title = pageTitle;\n'
-    '            if (url == null || !(d > 60)) return;',
-    '            String u0 = pageUrl; final String title = pageTitle;\n'
-    '            String u1 = ytNormUrl(u0);   /* sajo-yt1361 */\n'
-    '            if (u1 == null) { diag("YT CW skip no-id " + u0); return; }\n'
-    '            final String url = u1;\n'
-    '            if (!url.equals(u0 == null ? "" : u0) && !url.equals(lastCwLog)) { lastCwLog = url; diag("YT CW url=" + url); }\n'
-    '            if (url == null || !(d > 60)) return;'),
-    ("recorder-url",
-    '                            if (dd > 60 && tt > 5) saveWatch(pageUrl, tt, dd, pageTitle, null);',
-    '                            String nu = ytNormUrl(pageUrl);   /* sajo-yt1361 */\n'
-    '                            if (nu != null && dd > 60 && tt > 5) {\n'
-    '                                saveWatch(nu, tt, dd, pageTitle, null);\n'
-    '                                if (!nu.equals(pageUrl) && !nu.equals(lastCwLog)) { lastCwLog = nu; diag("YT CW url=" + nu); }\n'
-    '                            }'),
+STEPS['yt1362'] = [
+    ("getter",
+    '        return v < 85 ? 85 : (v > 100 ? 100 : v);',
+    '        return v < 70 ? 70 : (v > 140 ? 140 : v);   /* sajo-yt1362 */'),
+    ("setter",
+    '    void setScreenPct(int v) {\n'
+    '        if (v < 85) v = 85;\n'
+    '        if (v > 100) v = 100;',
+    '    void setScreenPct(int v) {\n'
+    '        v = Math.round(v / 5f) * 5;   /* sajo-yt1362: خطوات ٥٪ من ٧٠ لـ١٤٠ */\n'
+    '        if (v < 70) v = 70;\n'
+    '        if (v > 140) v = 140;'),
 ]
 
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1361", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB)],
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB),
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB)],
 }
 
 def apply(step, path):
