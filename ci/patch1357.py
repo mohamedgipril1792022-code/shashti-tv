@@ -280,6 +280,42 @@ STEPS['cw1367'] = [
     "    items.push(['➕ أضف للتكملة',()=>addToCont(s.url,s.title,s.siteId,s.icon)]);   /* sajo-cw1355 */"),
 ]
 
+STEPS['cw1368'] = [
+    ("mic",
+    '<button class="hbtn" id="gall" data-nav hidden>🔎 كل مواقعي</button>',
+    '<button class="hbtn" id="gall" data-nav hidden>🔎 كل مواقعي</button><button class="hbtn" id="mic" data-nav aria-label="بحث بالصوت">🎤</button>'),
+    ("voice",
+    "function openAllSearch(){",
+    "window.__sajoVoice=function(t){try{if(!t)return;const q=$('#q');q.value=t;render();setTimeout(function(){try{openAllSearch()}catch(e){}},300);try{if(window.Android&&Android.diag)Android.diag('VOICE '+t)}catch(e){}}catch(e){}};   /* sajo-cw1368 */\n"
+    "function openAllSearch(){"),
+    ("micbind",
+    "$('#bk').onclick=exportData;",
+    "try{const mb=$('#mic');if(mb)mb.onclick=()=>{try{Android.voiceSearch()}catch(e){toast('مفيش تعرّف صوت')}}}catch(e){}   /* sajo-cw1368 */\n"
+    "$('#bk').onclick=exportData;"),
+    ("qr",
+    "function exportData(){",
+    "function backupQr(){   /* sajo-cw1368 */\n"
+    "  try{\n"
+    "    const d=backupJson();\n"
+    "    if(!d){toast('مفيش حاجة');return}\n"
+    "    if(d.length>1700){toast('النسخة أكبر من كود واحد ('+d.length+' حرف) — استخدم «نسخة احتياطية» كملف');return}\n"
+    "    const img=Android.qrPng?Android.qrPng(d):'';\n"
+    "    if(!img){toast('مقدرتش أعمل الكود');return}\n"
+    "    openModal('<h3>📷 نسخة احتياطية — صوّر الكود</h3><div style=\"text-align:center\"><img src=\"'+img+'\" alt=\"QR\" style=\"width:min(70vw,420px);image-rendering:pixelated;background:#fff;padding:8px;border-radius:10px\"></div><div class=\"acts\"><button class=\"fbtn\" id=\"cc\" data-nav>إغلاق</button></div>');\n"
+    "    $('#cc').onclick=closeModal;\n"
+    "  }catch(e){toast('مقدرتش')}\n"
+    "}\n"
+    "function exportData(){"),
+    ("qrbtn",
+    "${window.Android&&Android.screenPct?'<label>",
+    "${window.Android&&Android.qrPng?'<button class=\"fbtn\" data-nav id=\"bqq\">📷 نسخة احتياطية كـQR</button>':''}\n"
+    "   ${window.Android&&Android.screenPct?'<label>"),
+    ("qrbind",
+    "$('#bk').onclick=exportData;",
+    "try{const qb=$('#bqq');if(qb)qb.onclick=backupQr}catch(e){}   /* sajo-cw1368 */\n"
+    "$('#bk').onclick=exportData;"),
+]
+
 STEPS['yt1355'] = [
     ("no-mode-gate-1",
     '            if (isYt(h) && ytm == 1) { diag("YT mode=1 app=no result=web"); return false; }   /* sajo-yt1349 */\n',
@@ -577,12 +613,65 @@ STEPS['yt1366'] = [
     '        }'),
 ]
 
+STEPS['yt1368'] = [
+    ("const",
+    '    private static final int SCAN_REQ = 4711;',
+    '    private static final int SCAN_REQ = 4711;\n'
+    '    private static final int VOICE_REQ = 4712;   /* sajo-yt1368 */'),
+    ("methods",
+    '        @JavascriptInterface\n        public void newRemotePin() {',
+    '        /* sajo-yt1368: كود QR لأي نص (نسخة احتياطية) */\n'
+    '        @JavascriptInterface\n'
+    '        public String qrPng(final String text) {\n'
+    '            try {\n'
+    '                java.util.Map<com.google.zxing.EncodeHintType, Object> hints = new java.util.EnumMap<com.google.zxing.EncodeHintType, Object>(com.google.zxing.EncodeHintType.class);\n'
+    '                hints.put(com.google.zxing.EncodeHintType.MARGIN, 1);\n'
+    '                com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()\n'
+    '                        .encode(text == null ? "" : text, com.google.zxing.BarcodeFormat.QR_CODE, 620, 620, hints);\n'
+    '                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(620, 620, android.graphics.Bitmap.Config.ARGB_8888);\n'
+    '                for (int y = 0; y < 620; y++) for (int x = 0; x < 620; x++)\n'
+    '                    bmp.setPixel(x, y, m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF);\n'
+    '                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();\n'
+    '                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo);\n'
+    '                return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);\n'
+    '            } catch (Throwable t) { return ""; }\n'
+    '        }\n'
+    '        /* sajo-yt1368: بحث بالصوت */\n'
+    '        @JavascriptInterface\n'
+    '        public void voiceSearch() {\n'
+    '            runOnUiThread(new Runnable() { public void run() {\n'
+    '                try {\n'
+    '                    Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);\n'
+    '                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);\n'
+    '                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");\n'
+    '                    startActivityForResult(i, VOICE_REQ);\n'
+    '                } catch (Exception e) { Toast.makeText(MainActivity.this, "مفيش تعرّف صوت على الجهاز ده", Toast.LENGTH_LONG).show(); }\n'
+    '            } });\n'
+    '        }\n'
+    '        @JavascriptInterface\n        public void newRemotePin() {'),
+    ("result",
+    '        if (req == SCAN_REQ) {',
+    '        if (req == VOICE_REQ) {   /* sajo-yt1368 */\n'
+    '            String txt = null;\n'
+    '            if (res == RESULT_OK && data != null) {\n'
+    '                java.util.ArrayList<String> rr = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);\n'
+    '                if (rr != null && !rr.isEmpty()) txt = rr.get(0);\n'
+    '            }\n'
+    '            final String t2 = txt;\n'
+    '            runOnUiThread(new Runnable() { public void run() {\n'
+    '                try { web.evaluateJavascript("window.__sajoVoice&&window.__sajoVoice(" + org.json.JSONObject.quote(t2 == null ? "" : t2) + ")", null); } catch (Exception ignored) { }\n'
+    '            } });\n'
+    '            return;\n'
+    '        }\n'
+    '        if (req == SCAN_REQ) {'),
+]
+
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB),
-            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB)],
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB),
+            ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB)],
 }
 
 def apply(step, path):
