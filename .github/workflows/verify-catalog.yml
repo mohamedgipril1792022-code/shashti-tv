@@ -78,7 +78,11 @@ jobs:
           shot('catalog-focus.png')
           ev('ugClose();document.getElementById("rndBtn").click()');time.sleep(1);assert ev('document.getElementById("rndName").textContent.startsWith("Fixture episode")');shot('catalog-random.png')
           # The source test records media through the JavascriptInterface in the actual application.
-          cmd('Page.navigate',url=url);time.sleep(3)
+          cmd('Page.navigate',url=url)
+          for i in range(25):
+              time.sleep(1)
+              if ev('location.pathname')=='/watch/1234': break
+          print('after navigate',ev('location.href'),flush=True)
           assert ev('location.pathname')=='/watch/1234'
           ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:601},currentTime:{value:40}});v.dispatchEvent(new Event("pause"));return true})()')
           time.sleep(1)
@@ -109,7 +113,9 @@ jobs:
             adb shell wm size 1920x1080
             adb shell wm density 320
             adb reverse tcp:8769 tcp:8769
-            (cd site && python3 -m http.server 8769 > server.txt 2>&1 &)
+            (cd site && nohup python3 -m http.server 8769 > server.txt 2>&1 &)
+            sleep 2
+            curl -s -o /dev/null -w 'fixture %{http_code}\n' http://127.0.0.1:8769/watch/1234
             adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
             python3 verify.py
             adb logcat -d > catalog-log.txt
