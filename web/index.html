@@ -652,8 +652,7 @@ function renderNow(){bgN=0;try{if(!window.__cwStart&&window.Android&&Android.dia
   document.body.classList.toggle('kids',!!UI.kidsOn);
   $('#kidsBtn').innerHTML=UI.kidsOn?'🔓<span class="t"> خروج</span>':'🧒<span class="t"> أطفال</span>';
   $('#editBtn').classList.toggle('on',editMode);
-  const APPVER=(()=>{try{return (window.Android&&Android.versionName)?Android.versionName():''}catch(e){return ''}})();
-  $('#ver').textContent=APPVER?`نسخة ${APPVER}`:`نسخة ${VERSION.n} · ${VERSION.date}`;
+  $('#ver').textContent=`نسخة ${VERSION.n} · ${VERSION.date}`;   // the build stamps VERSION (ci/stamp.py), so the APK and the site show the same number and date
 
   renderChips();
   const grid=$('#siteGrid');grid.innerHTML='';
