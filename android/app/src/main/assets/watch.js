@@ -34,3 +34,42 @@
   window.addEventListener('pagehide',function(){record(lastVideo,true)},true);
   window.__sajoFlushWatch=function(){record(lastVideo,true)};
 })();
+
+// Full screen fills the screen: the app's own fitter insets the video by 1.5% on each side (an overscan guard),
+// which shows as a frame around the picture. Every time it places the video we put it back edge to edge.
+(function edgeToEdge() {
+  'use strict';
+  function edge() {
+    try {
+      var v = document.querySelector('video');
+      if (!v || !v.videoWidth) return;
+      var s = v.style;
+      if (s.position !== 'fixed') return;
+      s.setProperty('left', '0px', 'important');
+      s.setProperty('top', '0px', 'important');
+      s.setProperty('width', '100vw', 'important');
+      s.setProperty('height', '100vh', 'important');
+      s.setProperty('max-width', 'none', 'important');
+      s.setProperty('max-height', 'none', 'important');
+      s.setProperty('border', '0', 'important');
+      s.setProperty('outline', '0', 'important');
+      s.setProperty('margin', '0', 'important');
+      s.setProperty('padding', '0', 'important');
+      s.setProperty('object-fit', 'contain', 'important');
+      s.setProperty('background', '#000', 'important');
+    } catch (e) { }
+  }
+  function wrap() {
+    try {
+      if (typeof window.__sajoFit !== 'function' || window.__sajoFitWrapped) return;
+      var f = window.__sajoFit;
+      window.__sajoFitWrapped = 1;
+      window.__sajoFit = function () { var r = f.apply(this, arguments); edge(); return r; };
+    } catch (e) { }
+  }
+  wrap();
+  setInterval(wrap, 1000);
+  setInterval(edge, 1500);
+  document.addEventListener('playing', edge, true);
+  document.addEventListener('loadedmetadata', edge, true);
+})();
