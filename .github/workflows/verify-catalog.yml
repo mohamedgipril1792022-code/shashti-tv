@@ -1,4 +1,5 @@
 name: Verify Sajo catalog on Android TV
+# run 2
 on:
   push:
     branches: [verify-catalog-tv]
