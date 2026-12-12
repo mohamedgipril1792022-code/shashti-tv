@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
     private long ytBackAt = 0;   // last short BACK on the YouTube TV page (a second press leaves for Sajo)
     private long lastPlayerTap = 0, pressStart = 0, lastToast = 0;
     private String pendingAdd = null;
+    private long pageStartAt = 0;   // v1333: how long a page takes from start to finish (shows up in the log)
     private WebView bgTab;
     private String bgUrl = null;
     // a site that moved to a new address: remembered so the launcher can update its tile by itself
@@ -259,11 +260,13 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
                 if (Build.VERSION.SDK_INT >= 23) { logLine("❌ " + e.getDescription() + " ← " + r.getUrl()); if (r.isForMainFrame()) diag("ERR " + e.getErrorCode() + " " + e.getDescription() + " " + r.getUrl()); }
+                try { if (r.isForMainFrame() && isYt(Uri.parse(r.getUrl().toString()).getHost())) MainActivity.this.ytChooser(r.getUrl().toString()); } catch (Exception ignored) { }   /* sajo-yt1355 */
             }
             @Override
             public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
                 logLine("❌ HTTP " + e.getStatusCode() + " ← " + r.getUrl());
                 if (r.isForMainFrame()) diag("HTTP " + e.getStatusCode() + " " + r.getUrl());
+                try { if (r.isForMainFrame() && isYt(Uri.parse(r.getUrl().toString()).getHost())) MainActivity.this.ytChooser(r.getUrl().toString()); } catch (Exception ignored) { }   /* sajo-yt1355 */
             }
             @Override
             public void onReceivedSslError(WebView v, android.webkit.SslErrorHandler h, android.net.http.SslError e) {
@@ -272,7 +275,14 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
+                pageStartAt = System.currentTimeMillis();
                 diag("START " + u);
+                try {
+                    android.content.SharedPreferences yp = getSharedPreferences("ytsafe", MODE_PRIVATE);
+                    if (u == null || u.startsWith("https://appassets.androidplatform.net/")) yp.edit().remove("lasturl").apply();
+                    else yp.edit().putString("lasturl", u).apply();
+                    if (u != null && u.contains("youtube.com/tv")) yp.edit().putInt("pending", 1).putLong("pendingat", System.currentTimeMillis()).apply(); else yp.edit().putInt("pending", 0).apply();   /* sajo-yt1354 */
+                } catch (Exception ignored) { }
                 pageHost = (u == null || u.startsWith("https://appassets.androidplatform.net/")) ? null : Uri.parse(u).getHost();
                 pageUrl = pageHost == null ? null : u;
                 boxes = new float[0][];
@@ -285,7 +295,18 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onPageFinished(WebView v, String u) {
-                diag("DONE " + u);
+            /* sajo-p1348: came from the continue row - try to start the episode by itself, once, without touching any ad */
+            if (playOnceAt > 0 && System.currentTimeMillis() - playOnceAt < 25000 && u != null && !u.contains("appassets")) {
+                playOnceAt = 0;
+                try { v.evaluateJavascript(PO_JS, null); } catch (Exception ignored) { }
+            }
+                diag("DONE " + u + " in " + (pageStartAt == 0 ? 0 : (System.currentTimeMillis() - pageStartAt)) + "ms");
+                try { if (pageHost != null && isYt(pageHost)) MainActivity.this.ytWebPlayStart(); } catch (Exception ignored) { }   /* sajo-yt1360 */
+                try { if (u != null && u.contains("youtube.com/tv")) getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 0).apply(); } catch (Exception ignored) { }
+                try {
+                    // v1334: the page fits itself, without any key press, and keeps fitting while it settles
+                    for (int ft : new int[]{250, 800, 1600, 3000, 5500}) web.postDelayed(MainActivity.this::fitPage, ft);
+                } catch (Exception ignored) { }
                 if (isTv) v.postDelayed(() -> uiDiag("loaded"), 1500);
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null); }
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
@@ -333,6 +354,11 @@ public class MainActivity extends Activity {
                 // box: YouTube opens in its TV interface (made for the remote, full-screen video)
                 if (r.isForMainFrame()) trackLaunch(r);
                 if (r.isForMainFrame()) applyFixUA(r.getUrl().toString());
+                if (r.isForMainFrame() && pageHost != null && !isYt(pageHost)
+                        && isYt(Uri.parse(r.getUrl().toString()).getHost())) {
+                    diag("BLOCK yt hijack <- " + pageHost + " " + r.getUrl());
+                    return true;
+                }
                 if (r.isForMainFrame() && ytRoute(v, r.getUrl().toString())) return true;
                 // a page that jumps to a listed ad page (a popup-ad listed in the filter lists)
                 if (pageHost != null && r.isForMainFrame() && adblock.shouldBlock(r.getUrl().toString(), pageHost, FilterEngine.POPUP)) {
@@ -446,9 +472,54 @@ public class MainActivity extends Activity {
             }
         });
 
+        try {
+            /* sajo-yt1356: الجهاز كان متسجل عليه ytmode=1 (ساجو بس) فالتطبيق المنصّب عمره ما اتجرب */
+            android.content.SharedPreferences yp0 = getSharedPreferences("adblock", MODE_PRIVATE);
+            if (!yp0.getBoolean("ytdef2", false)) {
+                int oldm = yp0.getInt("ytmode", 0);
+                yp0.edit().putInt("ytmode", 1).putBoolean("ytdef2", true).apply();
+                diag("YT ytmode=web (كان " + oldm + ")");   /* sajo-yt1360 */
+            }
+            diag("CW boot app=" + watchAll().length());
+            recH.postDelayed(recTick, 5000);   /* sajo-yt1357 */
+        } catch (Exception ignored) { }
         diag("onCreate restored=" + (b != null));
-        if (b != null) web.restoreState(b); else web.loadUrl(HOME);
+        if (b != null) { web.restoreState(b); }
+        else {
+            android.content.SharedPreferences yp = getSharedPreferences("ytsafe", MODE_PRIVATE);
+            String lastNow = yp.getString("lasturl", ""); boolean wasTv = lastNow != null && lastNow.contains("youtube.com/tv"); long pendAt = yp.getLong("pendingat", 0L); boolean pendFresh = pendAt > 0 && System.currentTimeMillis() - pendAt < 180000L; if (yp.getInt("pending", 0) == 1 && wasTv && pendFresh) {   /* sajo-yt1354 */
+                yp.edit().putInt("pending", 0).putInt("tvcrash", 1).putLong("tvcrashat", System.currentTimeMillis()).apply();   /* sajo-yt1354 */
+                diag("YT tv page killed the app -> lighter site");
+                Toast.makeText(this, "\u0635\u0641\u062d\u0629 \u064a\u0648\u062a\u064a\u0648\u0628 TV \u0628\u062a\u0646\u0647\u0651\u062c \u0627\u0644\u062c\u0647\u0627\u0632 \u062f\u0647 \u2014 \u0641\u062a\u062d\u062a \u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0623\u062e\u0641", Toast.LENGTH_LONG).show();
+                web.loadUrl("https://m.youtube.com/");
+            } else {
+                if (yp.getInt("pending", 0) == 1) yp.edit().putInt("pending", 0).apply();   /* sajo-yt1354: the app just took a while, not a crash */
+                String last = yp.getString("lasturl", "");
+                boolean lastOk = last != null && last.startsWith("http") && !isYt(Uri.parse(last).getHost());
+                if (lastOk) { diag("restore last " + last); web.loadUrl(last); }
+                else { diag("restore skipped -> home"); web.loadUrl(HOME); }
+            }
+        }
+        try {   // v1332: a redirect record pointing at YouTube poisoned the «أكوام» tile — drop them once
+            android.content.SharedPreferences rp = getSharedPreferences("redirects", MODE_PRIVATE);
+            if (!rp.getBoolean("ytclean1", false)) {
+                org.json.JSONObject all = new org.json.JSONObject(rp.getString("m", "{}"));
+                java.util.ArrayList<String> kill = new java.util.ArrayList<>();
+                java.util.Iterator<String> it = all.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    org.json.JSONObject e = all.optJSONObject(k);
+                    String th = e == null ? null : Uri.parse(e.optString("to", "")).getHost();
+                    if (th != null && isYt(th)) kill.add(k);
+                }
+                for (String k : kill) all.remove(k);
+                rp.edit().putString("m", all.toString()).putBoolean("ytclean1", true).apply();
+                if (!kill.isEmpty()) diag("yt redirects purged " + kill.size());
+            }
+        } catch (Exception ignored) { }
         getSharedPreferences("upd", MODE_PRIVATE).edit().putLong("last", 0).apply();
+        try { web.postDelayed(MainActivity.this::fetchMissingPosters, 3500); } catch (Exception ignored) { }
+        try { web.postDelayed(MainActivity.this::dumpYtPackages, 1500); } catch (Exception ignored) { }
         web.postDelayed(() -> Updater.check(this, false), 4000);
     }
 
@@ -972,7 +1043,147 @@ public class MainActivity extends Activity {
         "for(var i=0;i<ls.length;i++){var l=ls[i],h=l.href;if(!h)continue;var sz=16,m=/(\\d+)x(\\d+)/.exec(l.getAttribute('sizes')||'');if(m)sz=+m[1];if(/apple-touch/i.test(l.rel))sz=Math.max(sz,180);if(/\\.svg/i.test(h))sz=Math.max(sz,150);if(sz>bs){bs=sz;best=h}}" +
         "if(bs<96)best='https://www.google.com/s2/favicons?domain='+location.hostname+'&sz=256';return best})()";
 
+    /** v1340: two things the box still showed - YouTube drew its own header/search bar over the picture, and the
+     *  picture itself ran into the TV edges (overscan cut it). So: on a YouTube page, while a video is really
+     *  playing, hide that page chrome (its known header/search/logo elements, plus any wide bar hugging the top
+     *  or any small badge in a corner - never anything that contains the video, never our own elements), and it
+     *  comes back by itself when there is no video. The video is stretched with contain inside a 4% safety margin
+     *  on every side, so nothing of the frame sits in the overscan. MutationObserver re-checks class/style changes
+     *  too, so chrome YouTube brings back a second later is hidden again. */
+    private static final String FIT_JS = "(function(){try{if(!window.__sajoFit){window.__sajoFit=function(){try{if(!window.__sajoChrome)window.__sajoChrome=function(v,w,h){try{var hn='';try{hn=location.hostname||''}catch(e){}var yt=(hn.indexOf('youtube')>=0||hn.indexOf('youtu.be')>=0);var pl=(v&&v.videoWidth&&(!v.paused||v.currentTime>0.5));if(!yt||!pl){if(window.__sajoChN){try{window.__sajoChRest()}catch(e){}}return 0}var t=Date.now();if(window.__sajoChT&&t-window.__sajoChT<1000)return window.__sajoChN||0;window.__sajoChT=t;var SEL='ytlr-header,ytlr-app-header,ytlr-tabs,ytlr-search-bar,ytlr-voice-search,ytlr-logo,ytlr-navigation-bar,ytd-masthead,#masthead-container,tp-yt-app-header,ytd-topbar-logo-renderer,ytd-topbar-menu-button-renderer,.ytp-chrome-top,.ytp-gradient-top,.ytp-youtube-button,a.ytp-watermark,.ytp-title';var rs=[document],i,j,n=0;try{var aa=document.querySelectorAll('*');for(i=0;i<aa.length&&i<5000;i++){if(aa[i].shadowRoot)rs.push(aa[i].shadowRoot)}}catch(e){}function own(el){try{if(el.hasAttribute&&el.hasAttribute('data-sajo'))return 1;if((el.id||'').indexOf('sajo')>=0)return 1;var c=el.className;if(c&&c.indexOf&&c.indexOf('sajo')>=0)return 1}catch(e){}return 0}function hide(el){try{if(!el||el===document.body||el===document.documentElement)return 0;if(own(el))return 0;if(el.__sajoH!==undefined&&el.__sajoH!==null)return 1;if(el.contains&&v&&el.contains(v))return 0;if(el.querySelector&&el.querySelector('video'))return 0;var st=window.getComputedStyle(el);if(st&&st.visibility==='hidden')return 1;el.__sajoH=el.getAttribute('style')||'';el.style.setProperty('visibility','hidden','important');el.style.setProperty('opacity','0','important');el.style.setProperty('pointer-events','none','important');return 1}catch(e){}return 0}for(i=0;i<rs.length;i++){try{var m=rs[i].querySelectorAll(SEL);for(j=0;j<m.length;j++)n+=hide(m[j])}catch(e){}}var nd=[];for(i=0;i<rs.length;i++){try{var q=rs[i].querySelectorAll('*');for(j=0;j<q.length&&nd.length<3000;j++)nd.push(q[j])}catch(e){}}for(i=0;i<nd.length;i++){var el=nd[i];if(el.__sajoH!==undefined&&el.__sajoH!==null){n++;continue}try{if(own(el))continue;if(el===v||(el.contains&&el.contains(v)))continue;if(el.querySelector&&el.querySelector('video'))continue;var r=el.getBoundingClientRect();if(!r||r.width<8||r.height<8)continue;var tp=r.top<0?0:r.top;var bar=(tp<h*0.16&&r.height<h*0.30&&r.width>w*0.5);var cor=(r.width<w*0.3&&r.height<h*0.2&&r.top<h*0.18&&(r.left>w*0.6||r.right<w*0.4));if(bar||cor)n+=hide(el)}catch(e){}}window.__sajoChN=n;return n}catch(e){return 0}};if(!window.__sajoChRest)window.__sajoChRest=function(){var rs=[document],i,j;try{var aa=document.querySelectorAll('*');for(i=0;i<aa.length&&i<5000;i++){if(aa[i].shadowRoot)rs.push(aa[i].shadowRoot)}}catch(e){}for(i=0;i<rs.length;i++){try{var q=rs[i].querySelectorAll('*');for(j=0;j<q.length;j++){var el=q[j];var sv=el.__sajoH;if(sv===undefined||sv===null)continue;try{if(sv)el.setAttribute('style',sv);else el.removeAttribute('style')}catch(e){}el.__sajoH=null}}catch(e){}}window.__sajoChN=0};var de=document.documentElement,w=window.innerWidth||0,h=window.innerHeight||0,s=de.scrollWidth||0,z=1,ov=0;if(w>0&&s>w+2){z=w/s;ov=1;de.style.zoom=z.toFixed(4)}else if(de.style.zoom)de.style.zoom='';function deep(d,depth){try{var v=d.querySelector('video');if(v)return v;if(depth>4)return null;var all=d.querySelectorAll('*');for(var i=0;i<all.length;i++){var sr=all[i].shadowRoot;if(sr){v=deep(sr,depth+1);if(v)return v}}}catch(e){}return null}function vid(){var v=deep(document,0);if(v)return v;try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{var d2=f[i].contentDocument;if(d2){var v2=deep(d2,0);if(v2)return v2}}catch(e){}}}catch(e){}return null}var v=vid(),vw=0,vh=0,act='none',tag='';if(v&&v.videoWidth){tag=v.tagName;var r=v.getBoundingClientRect();vw=Math.round(r.width);vh=Math.round(r.height);if(ov){if(window.__sajoVS){try{v.setAttribute('style',window.__sajoVS)}catch(e){}window.__sajoVS=null}}else{var ix=Math.round(w*0.015),iy=Math.round(h*0.015);var out=(r.left<ix-2||r.top<iy-2||r.right>w-ix+2||r.bottom>h-iy+2);if(vw>0&&((vw<w*0.9||vh<h*0.75)||out)){if(window.__sajoVS==null)window.__sajoVS=v.getAttribute('style')||'';v.style.setProperty('position','fixed','important');v.style.setProperty('left',ix+'px','important');v.style.setProperty('top',iy+'px','important');v.style.setProperty('width',(w-2*ix)+'px','important');v.style.setProperty('height',(h-2*iy)+'px','important');v.style.setProperty('object-fit','contain','important');v.style.setProperty('z-index','2147483000','important');act='stretch';var r2=v.getBoundingClientRect();vw=Math.round(r2.width);vh=Math.round(r2.height)}}}var ch=0;try{ch=window.__sajoChrome(v,w,h)}catch(e){}return JSON.stringify({w:w,h:h,s:s,z:z,ov:ov,v:v?1:0,vw:vw,vh:vh,act:act,ch:ch})}catch(e){return '{}'}};document.addEventListener('loadedmetadata',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);document.addEventListener('playing',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);try{var mo=new MutationObserver(function(){var t=Date.now();if(window.__sajoFitT&&t-window.__sajoFitT<800)return;window.__sajoFitT=t;window.__sajoFit()});mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']})}catch(x){}window.addEventListener('resize',window.__sajoFit);window.addEventListener('orientationchange',window.__sajoFit);var n=0,iv=setInterval(function(){n++;try{window.__sajoFit()}catch(x){}if(n>45)clearInterval(iv)},2000);var n2=0,iv2=setInterval(function(){n2++;try{window.__sajoFit()}catch(x){}if(n2>1200)clearInterval(iv2)},5000)}return window.__sajoFit()}catch(e){return '{}'}})()";
+
+    /* sajo-diag1352: سطر tvfit بيتكتب بس لما الأرقام تتغيّر، عشان باقي السطور متتمسحش من اللوج */
+    private String lastFit = null;
+    private void fitPage() {
+        try { web.evaluateJavascript(FIT_JS, v -> { if (v != null && !v.equals(lastFit)) { lastFit = v; diag("tvfit " + v); } }); } catch (Exception ignored) { }
+    }
+
+    // ------------------------------------------------ v1336: a poster for the old records too
+    /** old continue-watching records have no picture: fetch their page in the background (10 per launch, once every 3 days each) */
+    private void fetchMissingPosters() {
+        try {
+            org.json.JSONObject all = watchAll();
+            java.util.ArrayList<String> todo = new java.util.ArrayList<>();
+            long now = System.currentTimeMillis();
+            java.util.Iterator<String> it = all.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                org.json.JSONObject o = all.optJSONObject(k);
+                if (o == null || !o.optString("img", "").isEmpty()) continue;
+                if (now - o.optLong("imgTry", 0) < 3L * 86400000L) continue;      // tried lately: leave it alone
+                String h = Uri.parse(k).getHost();
+                if (h == null || isYt(h)) continue;                                // YouTube cards get their picture from the video id
+                todo.add(k);
+                if (todo.size() >= 10) break;
+            }
+            if (todo.isEmpty()) return;
+            diag("poster sweep " + todo.size());
+            final java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(todo.size());
+            for (final String u : todo) {
+                Thread t = new Thread(() -> {
+                    String got = null;
+                    try { got = ogImage(u); } catch (Exception ignored) { }
+                    final String img = got;
+                    runOnUiThread(() -> {
+                        markImgTry(u);
+                        if (img != null) saveWatchImg(u, img);
+                        if (left.decrementAndGet() == 0) { diag("poster sweep done"); refreshLauncher(); }
+                    });
+                });
+                t.setDaemon(true);
+                t.start();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /** the page's own og:image / twitter:image, read from the plain HTML (no WebView, no video opened) */
+    private String ogImage(String url) {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(true);
+            try { c.setRequestProperty("User-Agent", web.getSettings().getUserAgentString()); } catch (Exception ignored) { }
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 400) return null;
+            java.io.InputStream in = c.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n, total = 0;
+            while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); total += n; if (total > 220000) break; }
+            in.close();
+            String h = new String(bo.toByteArray(), "UTF-8");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "<meta[^>]+(?:property|name)=[\"'](?:og:image|twitter:image)[\"'][^>]*>",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(h);
+            while (m.find()) {
+                java.util.regex.Matcher cm = java.util.regex.Pattern.compile("content=[\"']([^\"']+)[\"']").matcher(m.group());
+                if (!cm.find()) continue;
+                String u = cm.group(1).trim();
+                if (u.startsWith("//")) u = "https:" + u;
+                if (u.startsWith("http")) return u;
+            }
+        } catch (Exception ignored) {
+        } finally { try { if (c != null) c.disconnect(); } catch (Exception ignored) { } }
+        return null;
+    }
+
+    private synchronized void markImgTry(String url) {
+        try {
+            org.json.JSONObject all = watchAll();
+            org.json.JSONObject o = all.optJSONObject(url);
+            if (o == null) return;
+            o.put("imgTry", System.currentTimeMillis());
+            all.put(url, o);
+            getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** the launcher is showing: redraw it so the new pictures land on the cards */
+    private void refreshLauncher() {
+        try {
+            if (atHome()) web.evaluateJavascript("try{if(typeof syncWatch==='function')syncWatch();if(typeof render==='function')render()}catch(e){}", null);
+        } catch (Exception ignored) { }
+    }
+
+    /** v1339: what can this app see at all - the package list, the total count, and what answers a YouTube link */
+    private void dumpYtPackages() {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            java.util.List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(0);
+            StringBuilder sb = new StringBuilder("PKGS total=" + apps.size() + " yt:");
+            int n = 0;
+            for (android.content.pm.ApplicationInfo ai : apps) {
+                String pn = ai.packageName == null ? "" : ai.packageName.toLowerCase();
+                if (pn.contains("youtube") || pn.contains("smarttube") || pn.contains("vanced") || pn.contains("tube")) {
+                    sb.append(" ").append(ai.packageName);
+                    n++;
+                }
+            }
+            if (n == 0) sb.append(" none");
+            diag(sb.toString());
+            Intent iv = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/"));
+            android.content.pm.ResolveInfo ri = pm.resolveActivity(iv, 0);
+            diag("RESOLVE https " + (ri == null || ri.activityInfo == null ? "none" : ri.activityInfo.packageName));
+            java.util.List<android.content.pm.ResolveInfo> q = pm.queryIntentActivities(iv, 0);
+            StringBuilder qb = new StringBuilder("QUERY n=" + q.size());
+            for (int i = 0; i < q.size() && i < 6; i++) qb.append(" ").append(q.get(i).activityInfo.packageName);
+            diag(qb.toString());
+            Intent tv = new Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube://dQw4w9WgXcQ"));
+            android.content.pm.ResolveInfo r2 = pm.resolveActivity(tv, 0);
+            diag("RESOLVE vnd " + (r2 == null || r2.activityInfo == null ? "none" : r2.activityInfo.packageName));
+        } catch (Exception e) { diag("PKGS err " + e.getClass().getSimpleName()); }
+    }
+
     // ---- continue watching: where each episode page was left, and its next episode
+    /** v1333: the picture for a continue-watching card: the page og:image, else the video own poster */
+    private static final String POSTER_JS = "(function(){try{var ms=document.getElementsByTagName('meta'),u='',i,p;"
+        + "for(i=0;i<ms.length;i++){p=(ms[i].getAttribute('property')||ms[i].getAttribute('name')||'');"
+        + "if(p==='og:image'||p==='twitter:image'){u=ms[i].content||ms[i].getAttribute('content')||'';break}}"
+        + "if(!u){var v=document.querySelector('video[poster]');u=(v&&v.poster)||''}"
+        + "if(u.indexOf('//')===0)u=location.protocol+u;"
+        + "return /^https?:/i.test(u)?u:''}catch(e){return ''}})()";
     private static final String NEXT_JS = "(function(){var re=/(الحلق[هة]\\s*(ال)?(تالي[هة]|القادم[هة])|التالي[هة]?|next\\s*(episode|ep)?|الحلقة\\s*الجاية)/i,a=document.querySelectorAll('a[href]'),here=location.href.split('#')[0];" +
         "for(var i=0;i<a.length;i++){var t=(a[i].innerText||a[i].title||a[i].getAttribute('aria-label')||'').trim();if(t.length>40||!re.test(t))continue;var h=a[i].href.split('#')[0];if(h&&h!==here&&/^https?:/.test(h))return h}return ''})()";
 
@@ -992,6 +1203,20 @@ public class MainActivity extends Activity {
             all.put(url, o);
             trimWatch(all);
             getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** v1333: the poster that goes with a continue-watching record (kept once, it rarely changes) */
+    private synchronized void saveWatchImg(String url, String img) {
+        try {
+            org.json.JSONObject all = watchAll();
+            org.json.JSONObject o = all.optJSONObject(url);
+            if (o == null || img == null || !img.startsWith("http")) return;
+            if (img.equals(o.optString("img", ""))) return;
+            o.put("img", img);
+            all.put(url, o);
+            getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+            diag("poster " + img);
         } catch (Exception ignored) { }
     }
 
@@ -1065,6 +1290,16 @@ public class MainActivity extends Activity {
     }
 
     /** Our own control strip over the video: what the remote does + the time. */
+    /** v1344: tell the launcher this address is not answering, so the site leaves the lists for a while and
+     *  comes back on its own when it answers again. Nothing is shown to the user. */
+    private void reportSiteFail(String u) {
+        try {
+            if (u == null || u.length() == 0 || u.startsWith("https://appassets.androidplatform.net/")) return;
+            String q = u.replace("\\", "\\\\").replace("'", "");
+            web.evaluateJavascript("window.sajoFail&&window.sajoFail('" + q + "')", null);
+        } catch (Exception ignored) { }
+    }
+
     private void showMediaBar(String text) {
         if (mediaBar == null) {
             float d = getResources().getDisplayMetrics().density;
@@ -1609,7 +1844,7 @@ public class MainActivity extends Activity {
 
     int screenPct() {
         int v = getSharedPreferences("adblock", MODE_PRIVATE).getInt("screenPct", 90);
-        return v < 85 ? 85 : (v > 100 ? 100 : v);
+        return v < 70 ? 70 : (v > 140 ? 140 : v);   /* sajo-yt1362 */
     }
 
     private void applyStage() {
@@ -1620,8 +1855,9 @@ public class MainActivity extends Activity {
     }
 
     void setScreenPct(int v) {
-        if (v < 85) v = 85;
-        if (v > 100) v = 100;
+        v = Math.round(v / 5f) * 5;   /* sajo-yt1362: خطوات ٥٪ من ٧٠ لـ١٤٠ */
+        if (v < 70) v = 70;
+        if (v > 140) v = 140;
         getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("screenPct", v).apply();
         runOnUiThread(new Runnable() { public void run() { applyStage(); } });
         diag("SCREENPCT " + v);
@@ -1641,9 +1877,33 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /* sajo-yt1360: يوتيوب جوه الويب — بنشغّل الفيديو بنفسنا لو الصفحة وقفت على البوستر */
+    private static final String YT_PLAY_JS =
+        "(function(){try{"
+        + "function deep(d,dep){try{var v=d.querySelector('video');if(v)return v;if(dep>5)return null;var a=d.querySelectorAll('*');for(var i=0;i<a.length;i++){var sr=a[i].shadowRoot;if(sr){v=deep(sr,dep+1);if(v)return v}}}catch(e){}return null}"
+        + "var v=deep(document,0);if(!v)return 'novideo';"
+        + "if(!v.paused&&v.currentTime>0.2)return 'playing';"
+        + "try{var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}"
+        + "if(v.paused){var b=document.querySelector('.ytp-large-play-button,.ytp-play-button');if(b){try{b.click()}catch(e){}}}"
+        + "return v.paused?('paused:'+(v.readyState||0)):'ok'"
+        + "}catch(e){return 'err'}})()";
+    private int ytPlayTries = 0;
+    private void ytWebPlayStart() { ytPlayTries = 0; ytWebPlayTick(); }
+    private void ytWebPlayTick() {
+        final int n = ytPlayTries;
+        try {
+            web.evaluateJavascript(YT_PLAY_JS, r -> {
+                String v = r == null ? "" : r.replace("\"", "");
+                if (v.startsWith("ok") || v.startsWith("playing")) { diag("YTWEB play ok t=" + n); return; }
+                if (n >= 4) { diag("YTWEB play no " + v); return; }
+                ytPlayTries = n + 1;
+                try { web.postDelayed(MainActivity.this::ytWebPlayTick, 2000); } catch (Exception ignored) { }
+            });
+        } catch (Exception ignored) { }
+    }
     private int ytMode() {
         android.content.SharedPreferences sp = getSharedPreferences("adblock", MODE_PRIVATE);
-        return sp.getInt("ytmode", 1);   // 0 = YouTube app, 1 = Sajo TV player (default), 2 = SmartTube
+        return sp.getInt("ytmode", 0);   /* sajo-yt1349: تلقائي — تطبيق يوتيوب الاول، ولو مش موجود يوتيوب جوه التطبيق */
     }
 
     private boolean tryYoutubeApp(String url) {
@@ -1651,16 +1911,28 @@ public class MainActivity extends Activity {
             String h = Uri.parse(url).getHost();
             if (h == null) return false;
             h = h.toLowerCase();
+            if (isYt(h)) { diag("YTWEB app off " + url); return false; }   /* sajo-yt1360: يوتيوب جوه ساجو بس — مفيش intent للتطبيق */
             String[] pk = null;
             int ytm = ytMode();
-            if (isYt(h) && ytm == 1) return false;   // user chose Sajo's own player (ad-blocked)
+            if (isYt(h)) {   // v1339: one line that settles "is the app even visible to us"
+                try {
+                    StringBuilder sb = new StringBuilder("YTMODE " + ytm);
+                    for (String pn : new String[]{"com.google.android.youtube.tv", "com.google.android.youtube",
+                            "org.smarttube.stable", "com.liskovsoft.smarttubetv.beta"}) {
+                        String st = "no";
+                        try { getPackageManager().getPackageInfo(pn, 0); st = "yes"; } catch (Exception ignored) { }
+                        sb.append(" ").append(pn).append("=").append(st);
+                    }
+                    diag(sb.toString());
+                } catch (Exception ignored) { }
+            }
             if (isYt(h) && ytm == 2) pk = new String[]{"org.smarttube.stable", "org.smarttube.beta", "com.liskovsoft.smarttubetv.beta", "com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv"};   // SmartTube (ad-free)
             else if (isYt(h)) pk = new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"};
             else if (h.endsWith("tiktok.com")) pk = new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill"};
             else if (h.endsWith("facebook.com") || h.equals("fb.watch")) pk = new String[]{"com.facebook.katana"};
             else if (h.endsWith("instagram.com")) pk = new String[]{"com.instagram.android"};
             else if (h.endsWith("netflix.com")) pk = new String[]{"com.netflix.ninja", "com.netflix.mediaclient"};
-            if (pk == null) return false;
+            if (pk == null) { diag("APP no handler for " + h); return false; }
             // YouTube: pull the video id (+ playlist) out of /watch?v=, youtu.be/ID or the TV page's #/watch?v= and hand the app a clean link
             java.util.ArrayList<Uri> tries = new java.util.ArrayList<>();
             if (isYt(h)) {
@@ -1676,20 +1948,33 @@ public class MainActivity extends Activity {
                     int ts = savedSeconds(vid, url);
                     if (u0.getQueryParameter("t") != null) ts = 0;   // the link already carries a start time
                     if (ts > 0) diag("RESUME t=" + ts + " " + vid);
+                    tries.add(Uri.parse("vnd.youtube://" + vid));   /* sajo-yt1355: التطبيق الأول */
                     tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "") + (ts > 0 ? "&t=" + ts : "")));
-                    tries.add(Uri.parse("vnd.youtube://" + vid));
-                } else tries.add(Uri.parse(url));
+                } else { diag("YT try=app skip no-id " + url); return false; }   /* sajo-yt1359: من غير videoId منفتحش التطبيق — الرئيسية فيها إعلانات */
             } else tries.add(Uri.parse(url));
             for (String p : pk) {
                 for (Uri tu : tries) {
                     try {
                         Intent i = new Intent(Intent.ACTION_VIEW, tu).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        /* sajo-yt1355: مش بنجرب ونستنى استثناء — بنسأل الأول: فيه حد يفتح الرابط ده؟ */
+                        if (i.resolveActivity(getPackageManager()) == null) { diag("YT try=app none " + p + " " + tu.getScheme()); continue; }
                         startActivity(i);
-                        diag("APP " + p + " " + tu);
+                        diag("YT try=app ok " + p + " " + tu.getScheme() + " " + tu);
                         return true;
-                    } catch (Exception ex) { diag("APP-FAIL " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }
+                    } catch (Exception ex) { diag("YT try=app fail " + p + " " + tu.getScheme() + " " + ex.getClass().getSimpleName()); }
                 }
             }
+            for (String p : pk) {
+                try {
+                    Intent mi = getPackageManager().getLaunchIntentForPackage(p);
+                    if (mi == null) { diag("YT try=app home none " + p); continue; }   /* sajo-yt1359 */
+                    mi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(mi);
+                    diag("YT try=app home ok " + p);   /* sajo-yt1359: آخر حل — شاشة التطبيق الرئيسية */
+                    return true;
+                } catch (Exception ex) { diag("YT try=app home fail " + p + " " + ex.getClass().getSimpleName()); }   /* sajo-yt1359 */
+            }
+            if (isYt(h)) diag("YT try=web " + url);
             if (isYt(h) && ytm == 2) {
                 diag("SmartTube not installed -> YouTube app");
                 runOnUiThread(() -> Toast.makeText(this, "SmartTube مش منصّب — فتحت يوتيوب العادي", Toast.LENGTH_LONG).show());
@@ -1704,10 +1989,70 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /* sajo-yt1355: الطريقتين فشلوا — اسأله، واكتب السبب في اللوج */
+    /* sajo-yt1357: تسجيل المشاهدة من ناحية التطبيق كل ٥ ثواني — مش معتمد على أي سكربت محقون */
+    private final android.os.Handler recH = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable recTick = new Runnable() {
+        @Override public void run() {
+            try {
+                if (pageUrl != null && !atHome()) {
+                    web.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return '';var d=v.duration;if(!isFinite(d)||d<60)return '';if(!(v.currentTime>5))return '';return Math.round(v.currentTime*1000)+'|'+Math.round(d*1000)})()", r -> {
+                        try {
+                            if (r == null) return;
+                            String t = r.replace("\"", "").trim();
+                            if (t.isEmpty() || "null".equals(t)) return;
+                            String[] a = t.split("\\|");
+                            if (a.length != 2) return;
+                            double tt = Long.parseLong(a[0]) / 1000.0, dd = Long.parseLong(a[1]) / 1000.0;
+                            if (dd > 60 && tt > 5) saveWatch(pageUrl, tt, dd, pageTitle, null);
+                        } catch (Exception ignored) { }
+                    });
+                }
+            } catch (Exception ignored) { }
+            recH.postDelayed(this, 5000);
+        }
+    };
+    private void ytChooser(final String url) {
+        diag("YT try=fail " + url);
+        try {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("يوتيوب مش عارف يفتح")
+                .setMessage("جربت تطبيق يوتيوب وجربت صفحة يوتيوب جوه التطبيق. اختار:")
+                .setPositiveButton("افتح في يوتيوب", (d, w) -> {
+                    diag("YT chooser=app " + url);
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception e) { diag("YT chooser app fail " + e.getClass().getSimpleName()); Toast.makeText(MainActivity.this, "مفيش تطبيق يوتيوب", Toast.LENGTH_LONG).show(); }
+                })
+                .setNegativeButton("افتح في المتصفح", (d, w) -> { diag("YT chooser=web " + url); web.loadUrl(url); })
+                .show();
+        } catch (Exception ignored) { }
+    }
     private void diag(String l) {
+        /* v1345: the launcher page finished drawing - log how long the app took to get there */
+        if (!bootLogged && l != null && l.startsWith("DONE ") && l.contains("appassets")) {
+            bootLogged = true;
+            diag("PERF boot=" + (android.os.SystemClock.elapsedRealtime() - BOOT0) + "ms next=" + (autoNextOn() ? 1 : 0) + " intro=" + (getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", true) ? 1 : 0) + " ytmode=" + ytMode() + " ytapp=" + (ytAppInstalled() ? "yes" : "no") + " vp=" + getResources().getDisplayMetrics().widthPixels + "x" + getResources().getDisplayMetrics().heightPixels + "@" + getResources().getDisplayMetrics().density);
+        }
+        /* v1344: a main-frame error or a 4xx/5xx page means this site is down right now */
+        if (l != null && (l.startsWith("ERR ") || l.startsWith("HTTP 4") || l.startsWith("HTTP 5"))) {
+            int k = l.lastIndexOf(' ');
+            if (k > 0) reportSiteFail(l.substring(k + 1));
+        }
         try {
             if (l.length() > 150) l = l.substring(0, 150);
             android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);
+            /* sajo-yt1356: سطور CW وYT وPERF في حلقة صغيرة لوحدها عشان متتمسحش من اللوج */
+            if (l.startsWith("CW ") || l.startsWith("YT ") || l.startsWith("PERF ")) {
+                String kold = sp.getString("k", "");
+                String[] kl = kold.isEmpty() ? new String[0] : kold.split("\n");
+                StringBuilder kb = new StringBuilder();
+                int kf = Math.max(0, kl.length - 9);
+                for (int i = kf; i < kl.length; i++) kb.append(kl[i]).append("\n");
+                kb.append(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date())).append(' ').append(l);
+                sp.edit().putString("k", kb.toString()).apply();
+            }
             String old = sp.getString("d", "");
             String[] ls = old.isEmpty() ? new String[0] : old.split("\n");
             StringBuilder b = new StringBuilder();
@@ -1718,6 +2063,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /* v1345: how long the app takes from start to the launcher being drawn - one PERF line in the log */
+    private final long BOOT0 = android.os.SystemClock.elapsedRealtime();
+    private boolean bootLogged = false;
     private final java.util.ArrayList<String> pageLog = new java.util.ArrayList<>();
     private void logLine(String l) {
         if (l.length() > 220) l = l.substring(0, 220) + "…";
@@ -2275,6 +2623,18 @@ public class MainActivity extends Activity {
             fileCallback = null;
             return;
         }
+        if (req == VOICE_REQ) {   /* sajo-yt1368 */
+            String txt = null;
+            if (res == RESULT_OK && data != null) {
+                java.util.ArrayList<String> rr = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (rr != null && !rr.isEmpty()) txt = rr.get(0);
+            }
+            final String t2 = txt;
+            runOnUiThread(new Runnable() { public void run() {
+                try { web.evaluateJavascript("window.__sajoVoice&&window.__sajoVoice(" + org.json.JSONObject.quote(t2 == null ? "" : t2) + ")", null); } catch (Exception ignored) { }
+            } });
+            return;
+        }
         if (req == SCAN_REQ) {
             String qr = (res == RESULT_OK && data != null) ? data.getStringExtra("qr") : null;
             String url = qrToUrl(qr);
@@ -2290,6 +2650,7 @@ public class MainActivity extends Activity {
     }
 
     private static final int SCAN_REQ = 4711;
+    private static final int VOICE_REQ = 4712;   /* sajo-yt1368 */
     private static final int SCAN_PERM = 4712;
 
     private void startQrScan() {
@@ -2402,6 +2763,29 @@ public class MainActivity extends Activity {
     }
 
     /** true = handled (we load the TV interface instead) */
+    private boolean ytTvCrash() {
+        /* sajo-yt1354: the fallback expires after 12 hours, so YouTube TV gets another try */
+        try {
+            android.content.SharedPreferences yp = getSharedPreferences("ytsafe", MODE_PRIVATE);
+            if (yp.getInt("tvcrash", 0) != 1) return false;
+            long at = yp.getLong("tvcrashat", 0L);
+            if (at > 0 && System.currentTimeMillis() - at < 43200000L) return true;
+            yp.edit().putInt("tvcrash", 0).apply();
+            diag("YT tvcrash expired -> tv page again");
+            return false;
+        } catch (Exception e) { return false; }
+    }
+
+    private boolean ytAppInstalled() {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            for (String pk : new String[]{"com.google.android.youtube.tv", "com.google.android.youtube"}) {
+                try { pm.getPackageInfo(pk, 0); return true; } catch (Exception ignored) { }
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     private boolean ytRoute(WebView v, String url) {
         String host = Uri.parse(url).getHost();
         String p0 = Uri.parse(url).getPath();
@@ -2412,27 +2796,37 @@ public class MainActivity extends Activity {
             String mv = Uri.parse(url).getQueryParameter("v");
             String mp = Uri.parse(url).getPath();
             if (mv == null && mp != null && mp.startsWith("/shorts/")) mv = mp.substring(8);
-            if (mv != null && ytTv()) {
-                if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
-                android.util.Log.i("sajo", "ytRoute mobile->tv v=" + mv);
-                v.loadUrl("https://www.youtube.com/tv#/watch?v=" + mv);
-                return true;
+            if (mv != null && ytTv() && ytAppInstalled()) {
+                /* sajo-yt1356: مفيش تحويل لـ/tv خلاص — الصفحة الموبايل بتشتغل، وصفحة TV لأ */
+                if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+                diag("YT try=web m " + mv);
+                return false;
             }
             if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
             return false;
         }
         boolean tvPath = isYt(host) && p0 != null && p0.startsWith("/tv");
         if (!isTv && !tvPath) return false;
-        if ((ytTv() || tvPath) && isYt(host)) {
-            if (!TV_UA.equals(st.getUserAgentString())) st.setUserAgentString(TV_UA);
-            String path = Uri.parse(url).getPath();
-            if (path == null || !path.startsWith("/tv")) {
-                android.util.Log.i("sajo", "ytRoute -> tv ua=Cobalt from " + url);
-                String vid = Uri.parse(url).getQueryParameter("v");
-                v.loadUrl("https://www.youtube.com/tv" + (vid != null ? "#/watch?v=" + vid : "#/"));
-                return true;
-            }
-            return false;
+        boolean ytApp = ytAppInstalled();
+        diag("ytRoute app=" + (ytApp ? 1 : 0) + " tv=" + (tvPath ? 1 : 0) + " " + url);
+        if (isYt(host) && !ytApp) {
+            String vid = Uri.parse(url).getQueryParameter("v");
+            if (vid == null && p0 != null && p0.startsWith("/shorts/")) vid = p0.substring(8);
+            String target = vid != null ? "https://m.youtube.com/watch?v=" + vid : "https://m.youtube.com/";
+            if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+            diag("yt light (no app) -> " + target);
+            v.loadUrl(target);
+            return true;
+        }
+        if (tvPath && ytTvCrash()) diag("YT try=web tvcrash=1 (بنجرب صفحة TV برضه)");   /* sajo-yt1355: مفيش عَلَم بيقرر بدالنا */
+        /* sajo-yt1356: صفحة /tv هي اللي مش شغالة على التلفزيون ده — m.youtube بالـUA العادي بدالها */
+        if (tvPath) {
+            String vid = Uri.parse(url).getQueryParameter("v");
+            String target = vid != null ? "https://m.youtube.com/watch?v=" + vid : "https://m.youtube.com/";
+            if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
+            diag("YT try=web m " + target);
+            v.loadUrl(target);
+            return true;
         }
         if (baseUA != null && !baseUA.equals(st.getUserAgentString())) st.setUserAgentString(baseUA);
         return false;
@@ -2539,6 +2933,14 @@ public class MainActivity extends Activity {
     // phone + YouTube only: a playing video keeps playing with the screen off or the app in the background
     private volatile boolean activityPaused = false;
     // in every frame: seek / play-pause from the phone remote, and the intro that is learned from the viewer and skipped by itself
+    /* sajo-p1348: the continue row asked for the episode to start by itself */
+    private volatile long playOnceAt = 0;
+    private static final String PO_JS =
+        "(function(){if(window.__sajoPo)return;window.__sajoPo=1;var n=0;" +
+        "function big(){var s=document.querySelectorAll('video'),b=null,bd=0;for(var i=0;i<s.length;i++){var d=s[i].duration||0;if(d>bd){bd=d;b=s[i]}}return b}" +
+        "function go(){n++;var x=big();if(x){if(!x.paused){return}try{x.play().then(function(){try{Android.diag('PLAYONCE ok')}catch(e){}}).catch(function(){try{Android.diag('PLAYONCE refused')}catch(e){}})}catch(e){}}" +
+        "if(n<3)setTimeout(go,1500)}" +
+        "setTimeout(go,900)})()";
     private static final String SK_JS =
         "(function(){if(window.__sajoSk)return;window.__sajoSk=1;" +
         "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(d>60&&d>bd){bd=d;b=vs[i]}}return b}" +
@@ -2573,12 +2975,13 @@ public class MainActivity extends Activity {
         "else if(k===39){window.__sajoAct&&__sajoAct('rel',30);e.preventDefault()}" +
         "else if(k===37){window.__sajoAct&&__sajoAct('rel',-30);e.preventDefault()}}catch(x){}},true);" +
         "document.addEventListener('fullscreenchange',fsnow);document.addEventListener('webkitfullscreenchange',fsnow);setInterval(fsnow,1200);" +
+        "function dlBtn(){try{if((window.__sajoDln||0)>6)return;var vs=document.querySelectorAll('video'),u='';for(var i=0;i<vs.length;i++){var s=vs[i].currentSrc||vs[i].src||'';if(/^https?:/i.test(s)&&(s.indexOf('.mp4')>0||s.indexOf('.m3u8')>0||s.indexOf('.webm')>0)){u=s;break}}if(!u)return;window.__sajoDln=(window.__sajoDln||0)+1;if(window.__sajoDlb)return;var b=document.createElement('div');b.textContent='⤓ تنزيل';b.tabIndex=0;b.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483000;background:#c62828;color:#fff;font:700 18px sans-serif;padding:10px 16px;border-radius:12px;opacity:.92';b.onclick=function(e){e.stopPropagation();try{Android.dl(u)}catch(x){}};document.body.appendChild(b);window.__sajoDlb=b;setTimeout(function(){if(window.__sajoDlb){window.__sajoDlb.remove();window.__sajoDlb=null}},12000)}catch(e){}}try{setInterval(dlBtn,4000)}catch(e){}" +
         "})()";
 
     // auto-next: when an episode ends, the next one opens by itself after a short countdown (opt-in, from the launcher's settings)
     private String autoNextFor = null;
     private Runnable autoNextRun = null;
-    private boolean autoNextOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("autonext", false); }
+    private boolean autoNextOn() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("autonext", true); }   /* sajo-p1348: شغّالة من الأول */
     private void scheduleAutoNext(String from, String next) {
         if (autoNextRun != null || from == null || next == null || from.equals(autoNextFor)) return;
         if (pageHost == null || isYt(pageHost)) return;          // not on the launcher, and YouTube plays its own next video
@@ -2841,6 +3244,7 @@ public class MainActivity extends Activity {
             Uri a = Uri.parse(from), b = Uri.parse(finalUrl);
             if (a.getHost() == null || b.getHost() == null) return;
             if (FilterEngine.base(a.getHost()).equals(FilterEngine.base(b.getHost()))) return;   // www / subdomain: same site
+            if (isYt(b.getHost())) return;   // a YouTube jump is a hijack, not a move: never rewrite a tile to YouTube
             String oldO = a.getScheme() + "://" + a.getHost(), newO = b.getScheme() + "://" + b.getHost();
             android.content.SharedPreferences sp = getSharedPreferences("redirects", MODE_PRIVATE);
             org.json.JSONObject all = new org.json.JSONObject(sp.getString("m", "{}"));
@@ -2862,17 +3266,26 @@ public class MainActivity extends Activity {
         return pin;
     }
     private String localIp() {
+        // sajo-cw1375: عنوان الشبكة المحلية اللي الموبايل شايفه — بنسيب الواي فاي/الإيثرنت وبنطنّش على VPN والبيانات
         try {
+            String fallback = "";
             java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();
             while (en != null && en.hasMoreElements()) {
                 java.net.NetworkInterface ni = en.nextElement();
                 if (!ni.isUp() || ni.isLoopback()) continue;
+                String nm = ni.getName() == null ? "" : ni.getName().toLowerCase();
+                if (nm.startsWith("tun") || nm.startsWith("ppp") || nm.startsWith("rmnet") || nm.startsWith("dummy") || nm.startsWith("clat") || nm.startsWith("p2p")) continue;
                 java.util.Enumeration<java.net.InetAddress> ad = ni.getInetAddresses();
                 while (ad.hasMoreElements()) {
                     java.net.InetAddress a = ad.nextElement();
-                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress()) return a.getHostAddress();
+                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress()) {
+                        String ip = a.getHostAddress();
+                        if (nm.startsWith("wlan") || nm.startsWith("eth")) return ip;
+                        if (fallback.isEmpty()) fallback = ip;
+                    }
                 }
             }
+            if (!fallback.isEmpty()) return fallback;
         } catch (Exception ignored) { }
         return "";
     }
@@ -3212,6 +3625,34 @@ public class MainActivity extends Activity {
                 return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
             } catch (Throwable t) { return ""; }
         }
+        /* sajo-yt1368: كود QR لأي نص (نسخة احتياطية) */
+        @JavascriptInterface
+        public String qrPng(final String text) {
+            try {
+                java.util.Map<com.google.zxing.EncodeHintType, Object> hints = new java.util.EnumMap<com.google.zxing.EncodeHintType, Object>(com.google.zxing.EncodeHintType.class);
+                hints.put(com.google.zxing.EncodeHintType.MARGIN, 1);
+                com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
+                        .encode(text == null ? "" : text, com.google.zxing.BarcodeFormat.QR_CODE, 620, 620, hints);
+                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(620, 620, android.graphics.Bitmap.Config.ARGB_8888);
+                for (int y = 0; y < 620; y++) for (int x = 0; x < 620; x++)
+                    bmp.setPixel(x, y, m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo);
+                return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (Throwable t) { return ""; }
+        }
+        /* sajo-yt1368: بحث بالصوت */
+        @JavascriptInterface
+        public void voiceSearch() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
+                    startActivityForResult(i, VOICE_REQ);
+                } catch (Exception e) { Toast.makeText(MainActivity.this, "مفيش تعرّف صوت على الجهاز ده", Toast.LENGTH_LONG).show(); }
+            } });
+        }
         @JavascriptInterface
         public void newRemotePin() {
             getSharedPreferences("adblock", MODE_PRIVATE).edit().remove("rpin").apply();
@@ -3245,7 +3686,7 @@ public class MainActivity extends Activity {
         }
         /** intro skipping: learned from the viewer, applied by itself when the setting is on */
         @JavascriptInterface
-        public boolean introAuto() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", false); }
+        public boolean introAuto() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("introauto", true); }   /* sajo-p1348 */
         @JavascriptInterface
         public void setIntroAuto(boolean on) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("introauto", on).apply(); }
         @JavascriptInterface
@@ -3280,8 +3721,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int sleepLeft() { return sleepAt == 0 ? 0 : (int) Math.max(0, (sleepAt - SystemClock.elapsedRealtime()) / 60000L); }
         /** progress saved on another device: resume from there */
+        /** sajo-p1348: ينزّل الفيديو اللي شغّال دلوقتي (رابط مباشر) في الأفلام/SajoTV */
         @JavascriptInterface
-        public void seedWatch(String url, double t, double d) { if (url != null && d > 60 && t >= 0) saveWatch(url, t, d, null, null); }
+        public void dl(final String u) {
+            if (u == null || !(u.startsWith("http://") || u.startsWith("https://"))) return;
+            runOnUiThread(() -> {
+                try {
+                    String name = "Sajo-" + System.currentTimeMillis() + ".mp4";
+                    android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (dm == null) return;
+                    android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(android.net.Uri.parse(u));
+                    r.setTitle("Sajo TV");
+                    r.setDescription(name);
+                    r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "SajoTV/" + name);
+                    r.addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 12)");
+                    dm.enqueue(r);
+                    showMediaBar("⤓ التنزيل بدأ — الأفلام/SajoTV");
+                } catch (Exception e) { try { showMediaBar("⤓ مش قادر أنزّل الرابط ده"); } catch (Exception ignored) { } }
+            });
+        }
+        @JavascriptInterface
+        public void seedWatch(String url, double t, double d) { if (url != null && d > 60 && t >= 0) saveWatch(url, t, d, null, null); playOnceAt = System.currentTimeMillis(); }
         /** progress records from the cloud (other devices): merged in the background, newest wins */
         @JavascriptInterface
         public void importWatch(final String json) { if (json != null) new Thread(() -> mergeWatch(json)).start(); }
@@ -3331,6 +3792,15 @@ public class MainActivity extends Activity {
             final String url = pageUrl, title = pageTitle;
             if (url == null || !(d > 60)) return;
             saveWatch(url, t, d, title, null);
+            try {
+                org.json.JSONObject wo = MainActivity.this.watchAll().optJSONObject(url);
+                if (wo == null || wo.optString("img", "").isEmpty()) runOnUiThread(() -> web.evaluateJavascript(POSTER_JS, pv -> {
+                    try {
+                        String p = pv == null || pv.equals("null") ? "" : (String) new org.json.JSONTokener(pv).nextValue();
+                        if (p != null && p.startsWith("http")) MainActivity.this.saveWatchImg(url, p);
+                    } catch (Exception ignored) { }
+                }));
+            } catch (Exception ignored) { }
             if (t / d >= 0.97) runOnUiThread(() -> web.evaluateJavascript(NEXT_JS, v -> {
                 try { String n = v == null || v.equals("null") ? "" : (String) new org.json.JSONTokener(v).nextValue(); if (!n.isEmpty()) { saveWatch(url, t, d, title, n); if (t / d >= 0.985 && autoNextOn()) scheduleAutoNext(url, n); } } catch (Exception ignored) { }
             }));
@@ -3342,7 +3812,7 @@ public class MainActivity extends Activity {
         public int scrollAt() { return scrollAtFor(pageUrl); }
         @JavascriptInterface
         public void scrollDone(int y) {
-            runOnUiThread(() -> showMediaBar("📍 كمّلت من مكانك · «ابدأ من الأول» في المنيو"));
+            MainActivity.this.diag("scroll resumed " + y);
         }
 
         /** where to resume this page's video (0 = from the start) */
@@ -3362,6 +3832,32 @@ public class MainActivity extends Activity {
         /** for the launcher: every page's progress */
         @JavascriptInterface
         public String watchList() { return watchAll().toString(); }
+        /* sajo-yt1366: جلب صفحة من ناحية التطبيق (مفيش CORS) وردها للصفحة عبر window.__sajoFetch */
+        @JavascriptInterface
+        public void httpGet(final String id, final String url) {
+            final String ua = (baseUA != null && !baseUA.isEmpty()) ? baseUA : "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36";
+            new Thread(new Runnable() { public void run() {
+                String body = ""; int code = 0;
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(12000);
+                    c.setRequestProperty("User-Agent", ua);
+                    c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
+                    code = c.getResponseCode();
+                    java.io.InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while (is != null && (n = is.read(buf)) > 0 && bo.size() < 400000) bo.write(buf, 0, n);
+                    body = new String(bo.toByteArray(), "UTF-8");
+                } catch (Exception e) { body = ""; }
+                final String b2 = body; final int c2 = code;
+                runOnUiThread(new Runnable() { public void run() {
+                    try {
+                        web.evaluateJavascript("window.__sajoFetch&&window.__sajoFetch(" + org.json.JSONObject.quote(id) + "," + c2 + "," + org.json.JSONObject.quote(b2) + ")", null);
+                    } catch (Exception ignored) { }
+                } });
+            } }).start();
+        }
         @JavascriptInterface
         public void fsPressed() { fsPressed = true; }
         @JavascriptInterface
@@ -3458,7 +3954,7 @@ public class MainActivity extends Activity {
         public void setYtApp(boolean on) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("ytapp", on).apply(); }
 
         @JavascriptInterface
-        public String diag() { return getSharedPreferences("diag", MODE_PRIVATE).getString("d", ""); }
+        public String diag() { android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE); String k = sp.getString("k", ""); return sp.getString("d", "") + (k.isEmpty() ? "" : "\n" + k); }   /* sajo-yt1356 */
 
         @JavascriptInterface
         public void openExternal(String url) { runOnUiThread(() -> MainActivity.this.openExternal(url)); }
