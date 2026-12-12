@@ -43,6 +43,7 @@ jobs:
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
           grep -E 'versionCode|versionName' android/app/build.gradle
           python3 ci/stamp.py "$code" "$at"
+          python3 ci/grid1383.py
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "at=$at" >> "$GITHUB_OUTPUT"
           echo "label=$(python3 -c 'import json;print(json.load(open("web/version.json"))["name"])')" >> "$GITHUB_OUTPUT"
@@ -150,6 +151,7 @@ jobs:
       - name: Same version number and date as the APK, and version.json for in-app updates
         run: |
           python3 ci/stamp.py "${{ needs.apk.outputs.code }}" "${{ needs.apk.outputs.at }}"
+          python3 ci/grid1383.py
           cat web/version.json
       - uses: actions/upload-pages-artifact@v4
         with:
