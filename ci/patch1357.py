@@ -471,6 +471,27 @@ STEPS['cw1380'] = [
     ".uggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}\n.ugc{position:relative;display:flex;flex-direction:column;gap:6px;text-decoration:none;min-width:0;border-radius:18px;padding:0}\n.ugp{position:relative;border-radius:16px;overflow:hidden;height:33vh;background:#241a1c;border:1px solid rgba(255,255,255,.07);box-shadow:0 10px 24px rgba(0,0,0,.5)}\n.ugp img{width:100%;height:100%;object-fit:cover;display:block}\n.ugp .ltr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 64px Cairo,sans-serif;color:rgba(255,255,255,.92);background:linear-gradient(160deg,#2a1f22,#1a1315);text-shadow:0 2px 12px rgba(0,0,0,.6)}\n.ugr{position:absolute;top:8px;right:8px;background:rgba(12,10,10,.86);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:3px 9px;font:800 17px Cairo,sans-serif;color:#fff}\n.ugr b{color:#f5c518}\n.ugs{position:absolute;bottom:8px;left:8px;max-width:80%;background:rgba(12,10,10,.84);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:2px 8px;font:800 14px Cairo,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.ugn{font:800 19px Cairo,sans-serif;color:#e9dee0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}\n.ugc:focus,.ugc:focus-visible{outline:none}\n.ugc:focus .ugp,.ugc:focus-visible .ugp{outline:4px solid #e50914;outline-offset:3px;transform:scale(1.04);transition:transform .15s ease}\n.ugc:focus .ugn,.ugc:focus-visible .ugn{color:#fff}\n.ugstate{padding:60px 20px;text-align:center;font:700 22px Cairo,sans-serif;color:#9c8d90}   /* sajo-cw1380 */"),
 ]
 
+STEPS['cw1381'] = [
+    ("guard",
+    "  const k=imdbKey(title);if(!k||IMDBC[k])return IMDBC[k]||null;",
+    "  const k=imdbKey(title);if(!k)return null;const cc=IMDBC[k];if(cc&&(cc.r||cc.tried))return cc;   /* sajo-cw1381 */"),
+    ("sugg",
+    "    let id=null;try{const j=JSON.parse(r1.body||'{}');const d=(j.d||[]).filter(x=>x&&x.id&&/^tt\\d+$/.test(x.id));if(d.length)id=d[0].id}catch(e){}\n    if(!id){IMDBC[k]={};return null}",
+    "    let id=null,poster='';try{const j=JSON.parse(r1.body||'{}');const d=(j.d||[]).filter(x=>x&&x.id&&/^tt\\d+$/.test(x.id));if(d.length){id=d[0].id;poster=(d[0].i&&d[0].i.imageUrl)||''}}catch(e){}\n    if(poster){IMDBC[k]=Object.assign(IMDBC[k]||{},{p:poster});try{localStorage.setItem('sajo-imdb',JSON.stringify(IMDBC))}catch(e){}}   /* sajo-cw1381 */\n    if(!id){IMDBC[k]=Object.assign(IMDBC[k]||{},{tried:1});return null}"),
+    ("save",
+    "    IMDBC[k]={r:rt,d:String(ds).slice(0,220)};",
+    "    IMDBC[k]={r:rt,d:String(ds).slice(0,220),p:poster||(IMDBC[k]&&IMDBC[k].p)||'',tried:1};   /* sajo-cw1381 */"),
+    ("card",
+    "  if(x.img){var i=document.createElement('img');i.src=x.img;i.alt='';p.appendChild(i)}\n  else{var l=document.createElement('div');l.className='ltr';l.textContent=String(x.t||'?').trim().charAt(0)||'?';p.appendChild(l)}\n  var r=document.createElement('div');r.className='ugr';r.innerHTML='<b>★</b> '+esc(im&&im.r?im.r:'—');p.appendChild(r);",
+    "  var src=(im&&im.p)||x.img||'';   /* sajo-cw1381: بوستر IMDb بالاسم الأول، وبعده صورة الموقع */\n  if(src){var i=document.createElement('img');i.src=src;i.alt='';i.dataset.p='1';p.appendChild(i)}\n  else{var l=document.createElement('div');l.className='ltr';l.textContent=String(x.t||'?').trim().charAt(0)||'?';p.appendChild(l)}\n  var r=document.createElement('div');r.className='ugr';r.innerHTML='<b>★</b> '+esc(im&&im.r?im.r:'…');p.appendChild(r);"),
+    ("paint",
+    "      var im=IMDBC[a.dataset.key];if(!im||!im.r)return;\n      var r=a.querySelector('.ugr');if(r)r.innerHTML='<b>★</b> '+esc(im.r);",
+    "      var im=IMDBC[a.dataset.key];if(!im)return;\n      if(im.r){var r=a.querySelector('.ugr');if(r)r.innerHTML='<b>★</b> '+esc(im.r)}\n      if(im.p){var p=a.querySelector('.ugp');var img=p&&p.querySelector('img');\n        if(p&&!img){var l=p.querySelector('.ltr');if(l)l.remove();img=document.createElement('img');img.dataset.p='1';p.insertBefore(img,p.firstChild)}\n        if(img&&img.getAttribute('src')!==im.p)img.src=im.p}   /* sajo-cw1381 */"),
+    ("warm",
+    "    var need=list.filter(function(x){try{return !IMDBC[imdbKey(x.t)]}catch(e){return false}}).slice(0,10);\n    var got=0;\n    for(var i=0;i<need.length;i++){\n      var im=await imdbInfo(need[i].t);\n      if(im&&im.r)got++;\n      if(got&&(i%3===2))ugPaint();\n    }",
+    "    var need=list.filter(function(x){try{var c=IMDBC[imdbKey(x.t)];return !(c&&(c.r||c.tried))}catch(e){return false}}).slice(0,16);\n    var got=0;\n    for(var i=0;i<need.length;i++){\n      var im=await imdbInfo(need[i].t);\n      if(im&&(im.r||im.p))got++;\n      ugPaint();   /* sajo-cw1381: الكارت بيتحدّث أول بأول بدل ما يستنى الآخر */\n    }"),
+]
+
 STEPS['cw1373'] = [
     ("menu",
     "    if(/akwam/i.test(String(s.url||'')))items.push(['\u25b6 \u0634\u063a\u0651\u0644 \u0641\u064a \u0645\u0634\u063a\u0644 \u0633\u0627\u062c\u0648',()=>{akPlay(s.url,s.title||s.name)}]);   /* sajo-cw1369 */\n",
@@ -830,9 +851,9 @@ STEPS['yt1368'] = [
 JAVA = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
 WEB = "web/index.html"
 PLAN = {
-    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB), ("cw1375", WEB), ("cw1376", WEB), ("cw1377", WEB), ("cw1378", WEB), ("cw1379", WEB), ("cw1380", WEB),
+    "apk": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB), ("cw1375", WEB), ("cw1376", WEB), ("cw1377", WEB), ("cw1378", WEB), ("cw1379", WEB), ("cw1380", WEB), ("cw1381", WEB),
             ("yt1355", JAVA), ("yt1356", JAVA), ("yt1357", JAVA), ("yt1359", JAVA), ("yt1360", JAVA), ("yt1362", JAVA), ("yt1366", JAVA), ("yt1368", JAVA), ("cw1375j", JAVA)],
-    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB), ("cw1375", WEB), ("cw1376", WEB), ("cw1377", WEB), ("cw1378", WEB), ("cw1379", WEB), ("cw1380", WEB)],
+    "pages": [("cw1355", WEB), ("cw1356", WEB), ("cw1357", WEB), ("hdr1357", WEB), ("cw1361", WEB), ("cw1362", WEB), ("cw1363", WEB), ("cw1364", WEB), ("cw1365", WEB), ("cw1366", WEB), ("cw1367", WEB), ("cw1368", WEB), ("cw1369", WEB), ("cw1370", WEB), ("cw1372", WEB), ("cw1373", WEB), ("cw1374", WEB), ("cw1375", WEB), ("cw1376", WEB), ("cw1377", WEB), ("cw1378", WEB), ("cw1379", WEB), ("cw1380", WEB), ("cw1381", WEB)],
 }
 
 def apply(step, path):
