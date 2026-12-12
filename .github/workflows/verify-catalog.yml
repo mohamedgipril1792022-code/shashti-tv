@@ -68,7 +68,10 @@ jobs:
           rows=[dict(t=t,u=origin+'/watch/'+str(1234+i),i=origin+'/fixture.svg',sid=site['id'],sn=site['name'],cat='sar') for i,t in enumerate(['Fixture episode one','Fixture episode two','Fixture episode three','Fixture episode four','Fixture episode five','Fixture episode six'])]
           print('doc',ev('location.href'),flush=True)
           ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+');localStorage.setItem("sajo-trend",'+json.dumps(json.dumps(dict(list=rows,at=int(time.time()*1000),stats={},v=3)))+')');cmd('Page.reload');time.sleep(4)
+          ev('try{render()}catch(e){}');time.sleep(1)
+          print('seeded items',ev('items.size'),'sites',ev('sites().length'),'trend',ev('(TR&&TR.list||[]).length'),'eligible',ev('trEligibleList().length'),flush=True)
           ev('ugOpen()');time.sleep(2)
+          print('grid cards',ev('document.querySelectorAll(".ugc").length'),'bgs',ev('document.querySelectorAll(".ugc .bg").length'),flush=True)
           # Same bytes must be requested and decoded by the app WebView, not a desktop probe.
           assert ev('new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalWidth===240);i.onerror=()=>r(false);i.src='+json.dumps(origin+'/fixture.svg')+'})')
           assert ev('document.querySelector(".ugc .bg").style.backgroundImage.includes("fixture.svg")')
