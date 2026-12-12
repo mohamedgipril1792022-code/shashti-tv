@@ -4,7 +4,7 @@ on:
   push:
     branches: [verify-catalog-tv]
 permissions:
-  contents: read
+  contents: write
 jobs:
   tv:
     runs-on: ubuntu-latest
@@ -17,9 +17,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Stamp this trial build
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode 13985/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '13985'/" android/app/build.gradle
+          python3 ci/stamp.py 1385 $(date +%s)
+          grep -E 'versionCode|versionName' android/app/build.gradle
       - name: Build test APK
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon
+      - name: Publish the trial APK (separate release, latest untouched)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sajo-trial
+          name: Sajo trial 1385
+          body: "نسخة تجربة للشبكة الجديدة — مش latest."
+          prerelease: true
+          make_latest: false
+          files: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare a local media and catalogue site
         run: |
           printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
