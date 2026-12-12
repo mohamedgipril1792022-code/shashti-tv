@@ -105,7 +105,11 @@ jobs:
           adb('shell','input','keyevent','19');time.sleep(.5);assert ev('document.activeElement.classList.contains("uglang")')
           adb('shell','input','keyevent','21');time.sleep(.5);assert ev('document.activeElement.classList.contains("uglang")')
           shot('catalog-focus.png')
-          ev('ugClose();document.getElementById("rndBtn").click()');time.sleep(1);assert ev('document.getElementById("rndName").textContent.startsWith("Fixture episode")');shot('catalog-random.png')
+          ev('ugClose();document.getElementById("rndBtn").click()');time.sleep(2)
+          print('random card',ev('(document.getElementById("rndName")||{}).textContent||"no card"'),'pool',ev('typeof rndPool==="function"?rndPool().length:-1'),flush=True)
+          assert ev('(document.getElementById("rndName")||{}).textContent||""')!='', 'the random card did not open'
+          assert ev('document.getElementById("rndName").textContent.startsWith("Fixture episode")'), 'the random pick was not from the catalogue'
+          shot('catalog-random.png')
           # The source test records media through the JavascriptInterface in the actual application.
           cmd('Page.navigate',url=url)
           for i in range(25):
@@ -156,3 +160,13 @@ jobs:
             catalog-*.png
             catalog-log.txt
             server.txt
+      - uses: softprops/action-gh-release@v2
+        if: always()
+        with:
+          tag_name: shots
+          name: emulator shots
+          prerelease: true
+          make_latest: false
+          files: |
+            catalog-focus.png
+            catalog-random.png
