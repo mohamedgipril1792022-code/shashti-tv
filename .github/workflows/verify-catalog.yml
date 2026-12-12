@@ -1,0 +1,116 @@
+name: Verify Sajo catalog on Android TV
+on:
+  push:
+    branches: [verify-catalog-tv]
+permissions:
+  contents: read
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build test APK
+        working-directory: android
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Prepare a local media and catalogue site
+        run: |
+          sudo sh -c 'echo '\''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'\'' > /etc/udev/rules.d/99-kvm4all.rules'
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --match-name=kvm
+          python3 -m pip install --user websocket-client
+          mkdir -p site
+          cat > site/fixture.svg <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"><rect width="240" height="360" fill="#14715e"/><circle cx="120" cy="115" r="70" fill="#f3c770"/></svg>
+          SVG
+          cat > verify.py <<'PY'
+          import json,os,subprocess,time,urllib.request
+          from websocket import create_connection
+          def adb(*a): return subprocess.check_output(['adb',*a],text=True).strip()
+          def connect():
+              for i in range(30):
+                  try:
+                      pid=adb('shell','pidof','com.shashti.tv').split()[0]
+                      adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid)
+                      rows=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=2))
+                      return create_connection(rows[0]['webSocketDebuggerUrl'],timeout=8,suppress_origin=True)
+                  except Exception: time.sleep(1)
+              raise RuntimeError('could not inspect actual WebView')
+          sock=connect(); idx=0
+          def cmd(method,**params):
+              global idx
+              idx+=1;sock.send(json.dumps(dict(id=idx,method=method,params=params)))
+              for result in iter(lambda: json.loads(sock.recv()),None):
+                  if result.get('id')==idx:
+                      if 'error' in result:raise RuntimeError(result['error'])
+                      return result['result']
+          def ev(js):
+              r=cmd('Runtime.evaluate',expression=js,awaitPromise=True,returnByValue=True)
+              if 'exceptionDetails' in r: raise RuntimeError(r['exceptionDetails'])
+              return r['result'].get('value')
+          def shot(path):
+              with open(path,'wb') as f: subprocess.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
+          origin='http://127.0.0.1:8769'
+          url=origin+'/watch/1234'
+          site=dict(id='test-catalog',kind='site',name='Test catalogue',url=origin+'/',tr=True)
+          rows=[dict(t=t,u=origin+'/watch/'+str(1234+i),i=origin+'/fixture.svg',sid=site['id'],sn=site['name'],cat='sar') for i,t in enumerate(['Fixture episode one','Fixture episode two','Fixture episode three','Fixture episode four','Fixture episode five','Fixture episode six'])]
+          ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+');localStorage.setItem("sajo-trend",'+json.dumps(json.dumps(dict(list=rows,at=int(time.time()*1000),stats={},v=3)))+')');cmd('Page.reload');time.sleep(4)
+          ev('ugOpen()');time.sleep(2)
+          # Same bytes must be requested and decoded by the app WebView, not a desktop probe.
+          assert ev('new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalWidth===240);i.onerror=()=>r(false);i.src='+json.dumps(origin+'/fixture.svg')+'})')
+          assert ev('document.querySelector(".ugc .bg").style.backgroundImage.includes("fixture.svg")')
+          assert ev('document.activeElement.classList.contains("ugc")')
+          adb('shell','input','keyevent','19');time.sleep(.5);assert ev('document.activeElement.classList.contains("uglang")')
+          adb('shell','input','keyevent','21');time.sleep(.5);assert ev('document.activeElement.classList.contains("uglang")')
+          shot('catalog-focus.png')
+          ev('ugClose();document.getElementById("rndBtn").click()');time.sleep(1);assert ev('document.getElementById("rndName").textContent.startsWith("Fixture episode")');shot('catalog-random.png')
+          # The source test records media through the JavascriptInterface in the actual application.
+          cmd('Page.navigate',url=url);time.sleep(3)
+          assert ev('location.pathname')=='/watch/1234'
+          ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:601},currentTime:{value:40}});v.dispatchEvent(new Event("pause"));return true})()')
+          time.sleep(1)
+          assert ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===40 && x.d===601)')
+          ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:599},currentTime:{value:43}});v.dispatchEvent(new Event("pause"));return true})()')
+          time.sleep(1)
+          assert not ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===43)')
+          adb('shell','am','force-stop','com.shashti.tv');adb('shell','monkey','-p','com.shashti.tv','-c','android.intent.category.LAUNCHER','1');time.sleep(5);sock=connect()
+          assert ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===40 && x.d===601)')
+          cmd('Page.navigate',url='https://appassets.androidplatform.net/assets/index.html');time.sleep(3)
+          assert not ev('document.getElementById("smartRows").textContent.includes("كمّل حاجة سبتها")')
+          print('PASS: WebView poster decoding, D-pad chip focus, site recommendation, 601s saved/599s rejected, progress survived restarting, duplicate row removed')
+          PY
+          mkdir -p site/watch
+          echo '<!doctype html><html><body><h1>Fixture episode one</h1></body></html>' > site/watch/1234
+          cp site/watch/1234 site/index.html
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb root
+            adb wait-for-device
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell setprop debug.shashti.tv 1
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS
+            adb shell wm size 1920x1080
+            adb shell wm density 320
+            adb reverse tcp:8769 tcp:8769
+            python3 -m http.server 8769 --directory site > server.txt 2>&1 &
+            adb shell monkey -p com.shashti.tv -c android.intent.category.LAUNCHER 1
+            python3 verify.py
+            adb logcat -d -s SajoCatalog:I > catalog-log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sajo-catalog-tv-proof
+          path: |
+            catalog-*.png
+            catalog-log.txt
+            server.txt
