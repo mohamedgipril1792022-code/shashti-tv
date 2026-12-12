@@ -81,6 +81,11 @@ jobs:
           url=origin+'/watch/1234'
           site=dict(id='test-catalog',kind='site',name='Test catalogue',url=origin+'/',tr=True)
           rows=[dict(t=t,u=origin+'/watch/'+str(1234+i),i=origin+'/fixture.svg',sid=site['id'],sn=site['name'],cat='sar') for i,t in enumerate(['Fixture episode one','Fixture episode two','Fixture episode three','Fixture episode four','Fixture episode five','Fixture episode six'])]
+          for i in range(40):
+              try:
+                  if ev('location.protocol')=='https:' and 'appassets' in ev('location.href'): break
+              except Exception: pass
+              time.sleep(1)
           print('doc',ev('location.href'),flush=True)
           ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+')');cmd('Page.reload');time.sleep(4)
           print('trend sources',ev('trSources().length'),'visible',ev('trSources().filter(s=>siteVisible(s)&&kidsOk(s)).length'),flush=True)
