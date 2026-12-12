@@ -39,7 +39,8 @@ jobs:
                       pid=adb('shell','pidof','com.shashti.tv').split()[0]
                       adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid)
                       rows=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=2))
-                      return create_connection(rows[0]['webSocketDebuggerUrl'],timeout=8,suppress_origin=True)
+                      row=next(r for r in rows if 'appassets' in (r.get('url') or ''))
+                      return create_connection(row['webSocketDebuggerUrl'],timeout=8,suppress_origin=True)
                   except Exception: time.sleep(1)
               raise RuntimeError('could not inspect actual WebView')
           sock=connect(); idx=0
