@@ -308,7 +308,7 @@ public class MainActivity extends Activity {
                     for (int ft : new int[]{250, 800, 1600, 3000, 5500}) web.postDelayed(MainActivity.this::fitPage, ft);
                 } catch (Exception ignored) { }
                 if (isTv) v.postDelayed(() -> uiDiag("loaded"), 1500);
-                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null); }
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null);  String wt = asset("watch.js"); if (wt != null) v.evaluateJavascript(wt, null); }
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
                 if (!v.hasFocus() && customView == null) v.requestFocus();
                 if (ytTvPage() && cursor != null) cursor.setVisibility(View.GONE);   // no mouse arrow over the YouTube TV page
@@ -1193,11 +1193,16 @@ public class MainActivity extends Activity {
     }
 
     private synchronized void saveWatch(String url, double t, double d, String title, String next) {
+        saveWatch(url, t, d, title, next, "");
+    }
+    private synchronized void saveWatch(String url, double t, double d, String title, String next, String kind) {
+        if (url == null || !Double.isFinite(t) || !Double.isFinite(d) || d < 600 || t < 1) return;
         try {
             org.json.JSONObject all = watchAll();
             org.json.JSONObject o = all.optJSONObject(url);
             if (o == null) o = new org.json.JSONObject();
             o.put("t", t); o.put("d", d); o.put("at", System.currentTimeMillis());
+            if ("music".equals(kind) || "clip".equals(kind)) o.put("contentType", kind);
             if (title != null && !title.isEmpty()) o.put("title", title);
             if (next != null && !next.isEmpty()) o.put("next", next);
             all.put(url, o);
@@ -1996,7 +2001,8 @@ public class MainActivity extends Activity {
         @Override public void run() {
             try {
                 if (pageUrl != null && !atHome()) {
-                    web.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return '';var d=v.duration;if(!isFinite(d)||d<60)return '';if(!(v.currentTime>5))return '';return Math.round(v.currentTime*1000)+'|'+Math.round(d*1000)})()", r -> {
+                    final String recUrl = pageUrl, recTitle = pageTitle;
+                    web.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return '';var d=v.duration;if(!isFinite(d)||d<600)return '';if(!(v.currentTime>5))return '';return Math.round(v.currentTime*1000)+'|'+Math.round(d*1000)})()", r -> {
                         try {
                             if (r == null) return;
                             String t = r.replace("\"", "").trim();
@@ -2004,7 +2010,7 @@ public class MainActivity extends Activity {
                             String[] a = t.split("\\|");
                             if (a.length != 2) return;
                             double tt = Long.parseLong(a[0]) / 1000.0, dd = Long.parseLong(a[1]) / 1000.0;
-                            if (dd > 60 && tt > 5) saveWatch(pageUrl, tt, dd, pageTitle, null);
+                            if (dd >= 600 && tt > 5 && recUrl.equals(pageUrl)) saveWatch(recUrl, tt, dd, recTitle, null);
                         } catch (Exception ignored) { }
                     });
                 }
@@ -3743,10 +3749,13 @@ public class MainActivity extends Activity {
         public void adClosed() { adClosedInFrame = true; }
         /** a video on the page is at t of d seconds (sent every few seconds while it plays) */
         @JavascriptInterface
-        public void progress(double t, double d) {
+        public void progress(double t, double d) { catalogProgress(t, d, ""); }
+        @JavascriptInterface
+        public void catalogProgress(double t, double d, String kind) {
             final String url = pageUrl, title = pageTitle;
-            if (url == null || !(d > 60)) return;
-            saveWatch(url, t, d, title, null);
+            if (url == null || d < 600 || t < 1 || !Double.isFinite(t) || !Double.isFinite(d)) return;
+            saveWatch(url, t, d, title, null, kind);
+            if ("music".equals(kind) || "clip".equals(kind)) return;
             try {
                 org.json.JSONObject wo = MainActivity.this.watchAll().optJSONObject(url);
                 if (wo == null || wo.optString("img", "").isEmpty()) runOnUiThread(() -> web.evaluateJavascript(POSTER_JS, pv -> {
@@ -3778,7 +3787,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject o = watchAll().optJSONObject(url);
             if (o == null) return 0;
             double t = o.optDouble("t", 0), d = o.optDouble("d", 0);
-            if (t > 30 && d > 0 && t / d < 0.97) {
+            if (t > 30 && d >= 600 && o.optString("contentType", "").isEmpty() && t / d < 0.97) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "⏯ كمّلنا من " + hms(t), Toast.LENGTH_SHORT).show());
                 return t;
             }
@@ -3908,6 +3917,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setYtApp(boolean on) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("ytapp", on).apply(); }
 
+        /** Bounded catalogue diagnostics, also visible in Android logs. */
+        @JavascriptInterface
+        public void catalogDiag(String line) {
+            if (line == null || !(line.startsWith("GRID poster=") || line.startsWith("RND "))) return;
+            final String safe = line.replace('\n', ' ').replace('\r', ' ');
+            runOnUiThread(() -> { android.util.Log.i("SajoCatalog", safe); MainActivity.this.diag(safe); });
+        }
+
         @JavascriptInterface
         public String diag() { android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE); String k = sp.getString("k", ""); return sp.getString("d", "") + (k.isEmpty() ? "" : "\n" + k); }   /* sajo-yt1356 */
 
@@ -3931,4 +3948,4 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void goHome() { runOnUiThread(() -> web.loadUrl(HOME)); }
     }
-}
+            }
