@@ -35,15 +35,19 @@ jobs:
           from websocket import create_connection
           def adb(*a): return subprocess.check_output(['adb',*a],text=True).strip()
           def connect():
-              for i in range(30):
+              last=[]
+              for i in range(60):
                   try:
                       pid=adb('shell','pidof','com.shashti.tv').split()[0]
                       adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid)
                       rows=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=2))
-                      row=next(r for r in rows if 'appassets' in (r.get('url') or ''))
+                      last=[(r.get('type'),r.get('url')) for r in rows]
+                      print('targets',last,flush=True)
+                      row=next(r for r in rows if r.get('type')=='page' and 'appassets' in (r.get('url') or ''))
                       return create_connection(row['webSocketDebuggerUrl'],timeout=8,suppress_origin=True)
-                  except Exception: time.sleep(1)
-              raise RuntimeError('could not inspect actual WebView')
+                  except Exception as e:
+                      time.sleep(1)
+              raise RuntimeError('could not inspect the app page; last targets: %r' % (last,))
           sock=connect(); idx=0
           def cmd(method,**params):
               global idx
@@ -62,6 +66,7 @@ jobs:
           url=origin+'/watch/1234'
           site=dict(id='test-catalog',kind='site',name='Test catalogue',url=origin+'/',tr=True)
           rows=[dict(t=t,u=origin+'/watch/'+str(1234+i),i=origin+'/fixture.svg',sid=site['id'],sn=site['name'],cat='sar') for i,t in enumerate(['Fixture episode one','Fixture episode two','Fixture episode three','Fixture episode four','Fixture episode five','Fixture episode six'])]
+          print('doc',ev('location.href'),flush=True)
           ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+');localStorage.setItem("sajo-trend",'+json.dumps(json.dumps(dict(list=rows,at=int(time.time()*1000),stats={},v=3)))+')');cmd('Page.reload');time.sleep(4)
           ev('ugOpen()');time.sleep(2)
           # Same bytes must be requested and decoded by the app WebView, not a desktop probe.
