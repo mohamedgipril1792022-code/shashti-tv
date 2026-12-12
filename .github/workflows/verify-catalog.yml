@@ -90,8 +90,9 @@ jobs:
           ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+')');cmd('Page.reload');time.sleep(4)
           print('trend sources',ev('trSources().length'),'visible',ev('trSources().filter(s=>siteVisible(s)&&kidsOk(s)).length'),flush=True)
           sid=ev('(trSources().filter(s=>siteVisible(s)&&kidsOk(s))[0]||sites()[0]).id')
-          print('using site',sid,ev('siteById(sid)&&siteById(sid).name'),flush=True)
-          for r in rows: r['sid']=sid; r['sn']=ev('(siteById(sid)||{}).name||"test"')
+          sname=ev('(siteById(%s)||{}).name||"test"' % json.dumps(sid))
+          print('using site',sid,sname,flush=True)
+          for r in rows: r['sid']=sid; r['sn']=sname
           ev('localStorage.setItem("sajo-trend",'+json.dumps(json.dumps(dict(list=rows,at=int(time.time()*1000),stats={},v=3)))+')');cmd('Page.reload');time.sleep(4)
           ev('try{render()}catch(e){}');time.sleep(1)
           print('seeded items',ev('items.size'),'sites',ev('sites().length'),'trend',ev('(TR&&TR.list||[]).length'),'eligible',ev('trEligibleList().length'),flush=True)
