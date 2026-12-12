@@ -333,7 +333,6 @@ html.sajoLoad::before{content:'';position:fixed;top:0;left:0;height:4px;width:35
   <div class="logo" dir="ltr" style="text-align:right"><span style="color:#ff8a00">S</span><span style="color:#8b6cff">a</span><span style="color:#f0388c">j</span><span style="color:#8ccb1f">o</span> <b style="color:#1e90ff">T</b><b>V</b></div>
   <button class="hbtn red" data-nav id="addSite">＋<span class="t"> موقع</span></button>
   <button class="hbtn" data-nav id="addCont">▶<span class="t"> تكملة</span></button>
-  <button class="hbtn" data-nav id="addRm" hidden>🎮<span class="t"> ريموت</span></button>
   <button class="hbtn" data-nav id="editBtn">✎<span class="t"> تعديل</span></button>
   <button class="hbtn" data-nav id="kidsBtn">🧒<span class="t"> أطفال</span></button>
   <button class="hbtn" id="up" data-nav hidden>🔄<span class="t"> تحديث</span></button>
@@ -1376,31 +1375,9 @@ function closePlayer(){const v=$('#plyV');try{v.pause()}catch(e){}v.removeAttrib
 window.addEventListener('popstate',()=>{if(plOpen)closePlayer()});
 $('#plyX').onclick=()=>{if(plOpen)history.back();else closePlayer()};
 
-/* ---------- the phone is the TV's remote: commands travel on the same sync channel ---------- */
-function openRemote(){
-  if(!col){toast('الريموت محتاج المزامنة شغالة على الجهازين بنفس الحساب');return}
-  const ss=sites();
-  openModal(`<h3>🎮 ريموت التلفزيون</h3>
-   <label>افتح موقع على التلفزيون</label><select id="rms" data-nav><option value="">— اختار —</option>${ss.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('')}</select>
-   <div class="acts"><button class="fbtn" id="rmh" data-nav>🏠 الرئيسية</button><button class="fbtn" id="rmb" data-nav>⬅ رجوع</button><button class="fbtn" id="rmp" data-nav>⏯ تشغيل/إيقاف</button></div>
-   <div class="acts"><button class="fbtn" id="rmu" data-nav>⬆</button><button class="fbtn" id="rmd" data-nav>⬇</button><button class="fbtn" id="rml" data-nav>⬅</button><button class="fbtn" id="rmr" data-nav>➡</button><button class="fbtn red" id="rmo" data-nav>OK</button></div>
-   <label>اكتب للتلفزيون (للبحث مثلًا)</label><input id="rmt" placeholder="اكتب هنا وابعت" data-nav>
-   <div class="acts" style="margin-top:0"><button class="fbtn g" id="rmy" data-nav>⌨ ابعت النص</button></div>
-   <div class="hint">الأوامر بتوصل بالمزامنة السحابية: مفيش إعداد شبكة، وتشتغل حتى لو الموبايل والتلفزيون مش على نفس الواي فاي. بس الاتنين لازم يكونوا على نفس الحساب.</div>
-   <div class="acts"><button class="fbtn" id="cc" data-nav>إغلاق</button></div>`);
-  $('#cc').onclick=closeModal;
-  const send=(cmd,arg)=>{put({id:'remote',kind:'remote',cmd,arg:arg||'',from:DEV,sentAt:Date.now()});toast('🎮 اتبعت')};
-  $('#rms').onchange=()=>{const v=$('#rms').value;if(v==='')return;const s=ss[+v];if(s)send('open',s.url)};
-  $('#rmh').onclick=()=>send('home');$('#rmb').onclick=()=>send('back');$('#rmp').onclick=()=>send('play');
-  $('#rmu').onclick=()=>send('up');$('#rmd').onclick=()=>send('down');$('#rml').onclick=()=>send('left');$('#rmr').onclick=()=>send('right');$('#rmo').onclick=()=>send('ok');
-  $('#rmy').onclick=()=>{const t=$('#rmt').value.trim();if(t){send('type',t);$('#rmt').value=''}};
-}
-
 /* ---------- buttons ---------- */
 $('#addSite').onclick=()=>openSite();
 $('#addCont').onclick=()=>openCont();
-var _ar3=$('#addRm');if(_ar3)_ar3.onclick=openRemote;   /* sajo-cw1370 */
-var _ar4=$('#addRm');if(_ar4&&document.documentElement.classList.contains('phone'))_ar4.hidden=false;   /* sajo-cw1370 */
 let qT;$('#q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,120)});
 $('#editBtn').onclick=()=>{editMode=!editMode;render();toast(editMode?'دوس على أي أيقونة لتعديلها أو حذفها':'خلص التعديل')};
 $('#ver').onclick=()=>{openModal(`<h3>نسخة ${VERSION.n}</h3><p>تاريخ إنشاء النسخة دي: ${VERSION.created}</p><div class="acts">${window.Android&&Android.ytMode?`<div style="margin:8px 0;font-weight:800">يوتيوب بيفتح في:</div>${['تطبيق يوتيوب (فيه إعلانات)','مشغّل سجو (حجب إعلانات، ممكن يهنّج)','SmartTube (من غير إعلانات — لازم يكون منصّب)'].map((t,k)=>`<button class="fbtn ytm" data-m="${k}" data-nav>${Android.ytMode()===k?'✓ ':''}${t}</button>`).join('')}`:''}<button class="fbtn" id="dgt" data-nav>${localStorage.getItem('dbg')==='1'?'إخفاء صندوق التشخيص':'إظهار صندوق التشخيص'}</button><button class="fbtn" id="cc" data-nav>تمام</button></div>`);$('#cc').onclick=closeModal;document.querySelectorAll('.ytm').forEach(bt=>bt.onclick=()=>{const m=+bt.dataset.m;Android.setYtMode(m);closeModal();toast(m===2?'يوتيوب هيفتح في SmartTube (لو منصّب). التنصيب: نزّل تطبيق Downloader، افتحه، اكتب kutt.to/stn_stable ← نزّل وركّب':m===1?'يوتيوب هيفتح في مشغّل سجو':'يوتيوب هيفتح في تطبيق يوتيوب')});$('#dgt').onclick=()=>{localStorage.setItem('dbg',localStorage.getItem('dbg')==='1'?'0':'1');closeModal();toast('اتغيّر — يظهر/يختفي بعد ما ترجع للرئيسية')}};
@@ -1758,12 +1735,10 @@ function openRemoteTab(){
     +'<div style="font-size:1.8vh;opacity:.8">أو اكتب الرقم اللي على التلفزيون</div>'
     +'<div class="acts" style="justify-content:center;gap:1vw"><input id="rmPin" inputmode="numeric" maxlength="6" placeholder="123456" style="font-size:2.6vh;padding:1vh 2vw;border-radius:12px;border:1px solid #2a5d4e;background:#12241f;color:#fff;text-align:center;width:34vw" data-nav><button id="rmGo" class="fbtn" data-nav style="font-size:2.2vh;padding:1vh 3vw">اتصل</button></div>'
     +(saved?'<button id="rmSaved" class="fbtn" data-nav style="font-size:2vh;padding:1vh 3vw">▶ افتح آخر تلفزيون</button><div style="font-size:1.5vh;opacity:.55" dir="ltr">'+esc(saved)+'</div>':'')
-    +'<button id="rmCloud" class="fbtn" data-nav style="font-size:1.7vh;padding:.8vh 2.4vw;opacity:.8">🎮 ريموت السحابة</button>'
     +'<button id="rmClose" class="fbtn" data-nav style="font-size:2vh;padding:1vh 3vw">إغلاق</button>';
   document.body.appendChild(d);
   const close=()=>{try{d.remove()}catch(e){}};
   d.querySelector('#rmClose').onclick=close;
-  var rc=d.querySelector('#rmCloud');if(rc)rc.onclick=()=>{close();try{openRemote()}catch(e){}};
   d.querySelector('#rmScan').onclick=()=>{try{Android.tvScan()}catch(e){}close()};
   d.querySelector('#rmGo').onclick=()=>{const pin=(d.querySelector('#rmPin').value||'').trim();try{Android.tvConnect(pin)}catch(e){}close()};
   if(saved)d.querySelector('#rmSaved').onclick=()=>{try{Android.tvOpen()}catch(e){}close()};

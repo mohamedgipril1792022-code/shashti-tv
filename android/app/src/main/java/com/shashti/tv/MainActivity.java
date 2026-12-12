@@ -3171,7 +3171,6 @@ public class MainActivity extends Activity {
         activityPaused = false;
         CastContext cc = castContext();
         if (cc != null) { cc.getSessionManager().addSessionManagerListener(castListener, CastSession.class); castSession = cc.getSessionManager().getCurrentCastSession(); }
-        startCloudRemote();
         if (customView == null && !web.hasFocus()) web.requestFocus();
         if (!remoteTried) { remoteTried = true; if (remoteOn()) startRemote(); }
         stopKeeping();
@@ -3188,7 +3187,6 @@ public class MainActivity extends Activity {
     private boolean remoteTried = false;
     @Override protected void onDestroy() {
         PlayService.stop(this); holdCpu(false); stopRemote();
-        if (remoteReg != null) { remoteReg.remove(); remoteReg = null; }
         super.onDestroy();
     }
 
@@ -3507,49 +3505,6 @@ public class MainActivity extends Activity {
         if (castContext() != null) { try { castCtx.getSessionManager().endCurrentSession(true); } catch (Throwable ignored) { } }
         castSession = null;
         Toast.makeText(this, "📺 الكاست اتقفل", Toast.LENGTH_SHORT).show();
-    }
-
-    // ---- phone remote over the cloud: the phone writes a command doc, the TV runs it (same account, no pairing, works off-wifi)
-    private com.google.firebase.firestore.ListenerRegistration remoteReg = null;
-    private long remoteAt = 0;
-
-    private void startCloudRemote() {
-        if (remoteReg != null || !isTv) return;
-        try {
-            com.google.firebase.auth.FirebaseUser u = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
-            if (u == null) return;   // not signed in yet: the next onResume tries again
-            remoteAt = getSharedPreferences("adblock", MODE_PRIVATE).getLong("remoteAt", 0);
-            remoteReg = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                    .collection("data/users/" + u.getUid()).document("remote")
-                    .addSnapshotListener((snap, err) -> {
-                        if (err != null || snap == null || !snap.exists()) return;
-                        String cmd = snap.getString("cmd"), arg = snap.getString("arg"), from = snap.getString("from");
-                        Long at = snap.getLong("sentAt");
-                        if (cmd == null || at == null || at <= remoteAt) return;
-                        if (System.currentTimeMillis() - at > 120000) return;   // fired while the TV was off: ignore
-                        remoteAt = at;
-                        getSharedPreferences("adblock", MODE_PRIVATE).edit().putLong("remoteAt", at).apply();
-                        runCloudRemote(cmd, arg == null ? "" : arg);
-                    });
-        } catch (Throwable ignored) { }
-    }
-
-    private void runCloudRemote(final String cmd, final String arg) {
-        runOnUiThread(() -> {
-            try {
-                if ("open".equals(cmd)) {
-                    String url = arg.trim();
-                    if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
-                    if (url.length() <= 2000) web.loadUrl(url);
-                } else if ("type".equals(cmd)) {
-                    web.evaluateJavascript(
-                        "(function(t){var e=document.activeElement;if(!(e&&(e.tagName==='INPUT'||e.tagName==='TEXTAREA')))e=document.querySelector('input[type=search],input[type=text],input:not([type])');" +
-                        "if(!e)return '';e.readOnly=false;var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,t);else e.value=t;" +
-                        "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.focus();return 'ok'})(" +
-                        org.json.JSONObject.quote(arg) + ")", null);
-                } else remoteCmd(cmd);   // home / back / play / up / down / left / right / ok / menu / back10 / fwd10 / skip / volume
-            } catch (Throwable ignored) { }
-        });
     }
 
     private class Bridge {
