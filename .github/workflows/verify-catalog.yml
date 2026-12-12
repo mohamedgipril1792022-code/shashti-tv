@@ -58,7 +58,9 @@ jobs:
                       rows=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=2))
                       last=[(r.get('type'),r.get('url')) for r in rows]
                       print('targets',last,flush=True)
-                      row=next(r for r in rows if r.get('type')=='page' and 'appassets' in (r.get('url') or ''))
+                      pages=[r for r in rows if r.get('type')=='page']
+                      row=next((r for r in pages if 'appassets' in (r.get('url') or '')), pages[0] if pages else None)
+                      if row is None: raise RuntimeError('no page target yet')
                       return create_connection(row['webSocketDebuggerUrl'],timeout=8,suppress_origin=True)
                   except Exception as e:
                       time.sleep(1)
