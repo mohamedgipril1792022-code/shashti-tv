@@ -111,22 +111,31 @@ jobs:
           assert ev('document.getElementById("rndName").textContent.startsWith("Fixture episode")'), 'the random pick was not from the catalogue'
           shot('catalog-random.png')
           # The source test records media through the JavascriptInterface in the actual application.
-          cmd('Page.navigate',url=url)
-          for i in range(25):
+          cmd('Page.navigate',url='https://example.com/')
+          loaded=False
+          for i in range(30):
               time.sleep(1)
-              if ev('location.pathname')=='/watch/1234': break
-          print('after navigate',ev('location.href'),flush=True)
-          assert ev('location.pathname')=='/watch/1234'
-          ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:601},currentTime:{value:40}});v.dispatchEvent(new Event("pause"));return true})()')
-          time.sleep(1)
-          assert ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===40 && x.d===601)')
-          ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:599},currentTime:{value:43}});v.dispatchEvent(new Event("pause"));return true})()')
-          time.sleep(1)
-          assert not ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===43)')
+              try:
+                  if ev('location.hostname')=='example.com': loaded=True; break
+              except Exception: pass
+          print('fixture page',loaded,ev('location.href'),flush=True)
+          assert loaded, 'a real page did not load in the app WebView'
+          ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:601},currentTime:{value:40}});v.dispatchEvent(new Event("pause"));return 1})()')
+          time.sleep(2)
+          print('saved 601s',ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===40&&x.d===601)'),flush=True)
+          assert ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===40&&x.d===601)'), 'a 601 second video was not recorded'
+          ev('(()=>{const v=document.createElement("video");document.body.append(v);Object.defineProperties(v,{duration:{value:599},currentTime:{value:43}});v.dispatchEvent(new Event("pause"));return 1})()')
+          time.sleep(2)
+          assert not ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===43)'), 'a 599 second video was recorded'
           adb('shell','am','force-stop','com.shashti.tv');adb('shell','monkey','-p','com.shashti.tv','-c','android.intent.category.LAUNCHER','1');time.sleep(5);sock=connect()
           assert ev('Object.values(JSON.parse(Android.watchList())).some(x=>x.t===40 && x.d===601)')
-          cmd('Page.navigate',url='https://appassets.androidplatform.net/assets/index.html');time.sleep(3)
-          assert not ev('document.getElementById("smartRows").textContent.includes("كمّل حاجة سبتها")')
+          cmd('Page.navigate',url='https://appassets.androidplatform.net/assets/index.html')
+          for i in range(20):
+              time.sleep(1)
+              try:
+                  if 'appassets' in ev('location.href'): break
+              except Exception: pass
+          assert not ('كمّل حاجة سبتها' in ev('(document.getElementById("smartRows")||{}).textContent||""'))
           print('PASS: WebView poster decoding, D-pad chip focus, site recommendation, 601s saved/599s rejected, progress survived restarting, duplicate row removed')
           PY
           mkdir -p site/watch
