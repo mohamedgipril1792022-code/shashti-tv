@@ -262,6 +262,10 @@ html.sajoLoad::before{content:'';position:fixed;top:0;left:0;height:4px;width:35
 .ugc:focus .ugn,.ugc:focus-visible .ugn{color:#fff}
 .ugstate{padding:60px 20px;text-align:center;font:700 22px Cairo,sans-serif;color:#9c8d90}
 .ugmore{padding:18px 0 26px;text-align:center;font:700 17px Cairo,sans-serif;color:#9c8d90}
+.uglangs{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:2px 2px 6px}
+.uglab{font:700 15px Cairo,sans-serif;color:#9c8d90}
+.uglang{font:800 15px Cairo,sans-serif;padding:6px 16px;border-radius:999px;background:#161b19;border:1px solid #2a3a35;color:#cfc3c5}
+.uglang.on{background:#e50914;border-color:#e50914;color:#fff}
 .ugmore:empty{padding:0}   /* sajo-cw1380 */</style>
 <style>/* sajo-cw1372: اسم الزرار بيبان لما التركيز يقف عليه — ليفل عايم فوق المحتوى، مش بيزق حاجة */
 #sajoTip{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;display:none;font:800 clamp(18px,1.7vw,26px)/1.3 Cairo,sans-serif;color:#fff;background:#12100f;border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:7px 15px;box-shadow:0 8px 22px rgba(0,0,0,.65);white-space:nowrap;direction:rtl;text-align:center;opacity:0;transform:translateY(-2px);transition:opacity .12s ease}
@@ -1437,6 +1441,7 @@ async function imdbInfo(title){
     if(!id){IMDBC[k]=Object.assign(IMDBC[k]||{},{tried:1});return null}
     const r2=await fetchPage('https://www.imdb.com/title/'+id+'/');
     const b=String(r2.body||'');
+    if(!poster){const mi=b.match(/"image"\s*:\s*"(https:\/\/m\.media-amazon\.com[^"]+)"/);if(mi)poster=mi[1].replace(/\\\//g,'/')}   /* sajo-cw1383 */
     let rt=null,ds='';
     const m1=b.match(/"ratingValue"\s*:\s*"?([0-9.]+)/);if(m1)rt=parseFloat(m1[1]);
     const m2=b.match(/"description"\s*:\s*"((?:[^"\\]|\\.){20,400})"/);if(m2){try{ds=JSON.parse('"'+m2[1]+'"')}catch(e){ds=m2[1]}}
@@ -2547,7 +2552,7 @@ function rndPick(attempt){
 </script>
 <script>
 /* sajo-cw1379: الشبكة الموحّدة — صفحة جوه ساجو، مش بدل البلاطات */
-var UG={open:0,filter:'all',q:'',busy:0};
+var UG={open:0,filter:'all',q:'',busy:0,lang:'all'};   /* sajo-cw1383 */
 function ugCat(x){try{return trCatOf(x)}catch(e){return x&&x.cat||''}}
 function ugKind(cat){return (cat==='mar'||cat==='mfr')?'movie':'series'}
 function ugSrc(){
@@ -2613,15 +2618,33 @@ async function ugMore(){
   ugWarm(ugAll().slice(-40));
   try{if(window.Android&&Android.diag)Android.diag('GRID more +'+added+' total='+ugAll().length)}catch(e){}
 }
+var UGPL=0;
+function ugPosterLog(t,how){try{if(UGPL>=10)return;UGPL++;if(window.Android&&Android.diag)Android.diag('GRID poster='+how+' | '+String(t||'').slice(0,40))}catch(e){}}
+function ugLang(x){
+  var c=ugCat(x),t=String((x&&x.t)||''),u=String((x&&x.u)||'');
+  if(c==='str')return 'tr';
+  if(/تركي|تركى|turkish|torki/i.test(t+' '+u))return 'tr';
+  if(c==='sar'||c==='mar')return 'ar';
+  if(c==='sfr'||c==='mfr')return 'en';
+  if(/[\u0600-\u06FF]/.test(t))return 'ar';
+  return /[A-Za-z]{4}/.test(t)?'en':'ar';
+}
 function ugCard(x){
   var a=document.createElement('a');
   a.className='ugc';a.href=x.u;a.target='_blank';a.rel='noopener';a.setAttribute('data-nav','');
   var cat=ugCat(x),kind=ugKind(cat);
   var im=(function(){try{return IMDBC[imdbKey(x.t)]||null}catch(e){return null}})();
   var p=document.createElement('div');p.className='ugp';
-  var src=(im&&im.p)||x.img||'';   /* sajo-cw1381: بوستر IMDb بالاسم الأول، وبعده صورة الموقع */
-  if(src){var i=document.createElement('img');i.src=src;i.alt='';i.dataset.p='1';p.appendChild(i)}
-  else{var l=document.createElement('div');l.className='ltr';l.textContent=String(x.t||'?').trim().charAt(0)||'?';p.appendChild(l)}
+  /* sajo-cw1383: بوستر IMDb ← صورة الكارت عند الموقع ← كارت الحرف، والتبديل بيحصل لو الصورة نفسها فشلت */
+  var srcs=[];try{if(im&&im.p)srcs.push(String(im.p));if(x.i)srcs.push(String(x.i));if(x.img)srcs.push(String(x.img))}catch(e){}
+  var l=document.createElement('div');l.className='ltr';l.textContent=String(x.t||'?').trim().charAt(0)||'?';p.appendChild(l);
+  if(srcs.length){
+    var i=document.createElement('img');i.alt='';i.style.display='none';i.dataset.p='1';
+    var kk=0;
+    i.onload=function(){i.style.display='';if(l&&l.parentNode)l.parentNode.removeChild(l);ugPosterLog(x.t,'loaded:'+(kk===0?((im&&im.p)?'imdb':'site'):'fallback'))};
+    i.onerror=function(){kk++;if(kk<srcs.length){i.src=srcs[kk]}else{if(!l.parentNode)p.appendChild(l);if(i.parentNode)i.parentNode.removeChild(i);ugPosterLog(x.t,'none')}};
+    i.src=srcs[0];p.insertBefore(i,p.firstChild);
+  }else{ugPosterLog(x.t,'none')}
   var r=document.createElement('div');r.className='ugr';r.innerHTML='<b>★</b> '+esc(im&&im.r?im.r:'…');p.appendChild(r);
   var s=document.createElement('div');s.className='ugs';s.textContent=x.sn||hostOf(x.u);p.appendChild(s);
   var n=document.createElement('div');n.className='ugn';n.textContent=x.t;a.appendChild(p);a.appendChild(n);
@@ -2632,9 +2655,11 @@ function ugRender(keep){
   var host=document.getElementById('uniGrid');if(!host)return;
   var body=host.querySelector('.ugbody');if(!body)return;
   var act=document.activeElement,akey=(act&&act.classList&&act.classList.contains('ugc'))?String(act.getAttribute('href')||''):'';
+  UGPL=0;   /* sajo-cw1383: نبدأ عدّاد اللوج من أول كل رسم */
   var all=ugAll(),q=UG.q.trim().toLowerCase(),f=UG.filter;
   var list=all.filter(function(x){
     if(f!=='all'&&ugKind(ugCat(x))!==f)return false;
+    if(UG.lang!=='all'&&ugLang(x)!==UG.lang)return false;   /* sajo-cw1383 */
     if(q&&String(x.t||'').toLowerCase().indexOf(q)<0)return false;
     return true;
   });
@@ -2707,13 +2732,26 @@ function ugOpen(){
     +'<button class="fbtn" id="ugBack" data-nav style="font-size:1.9vh;padding:.8vh 1.6vw">✕ رجوع</button>'
     +'<div class="ugchips"><button class="ugchip on" data-f="all" data-nav>الكل</button><button class="ugchip" data-f="movie" data-nav>أفلام</button><button class="ugchip" data-f="series" data-nav>مسلسلات</button></div>'
     +'<div class="ugq"><span style="opacity:.7">🔍</span><input id="ugQ" type="search" placeholder="دور في كل مواقعك…" data-nav></div>'
-    +'</div><div class="ugbody"></div>';
+    +'</div>'
+    +'<div class="uglangs"><span class="uglab">اللغة:</span>'
+      +'<button class="uglang on" data-l="all" data-nav>الكل</button>'
+      +'<button class="uglang" data-l="ar" data-nav>عربي</button>'
+      +'<button class="uglang" data-l="en" data-nav>إنجليزي</button>'
+      +'<button class="uglang" data-l="tr" data-nav>تركي</button></div>'
+    +'<div class="ugbody"></div>';
   document.body.appendChild(d);
   d.querySelector('#ugBack').onclick=ugClose;
   [].forEach.call(d.querySelectorAll('.ugchip'),function(c){
     c.onclick=function(){
       UG.filter=c.dataset.f;
       [].forEach.call(d.querySelectorAll('.ugchip'),function(x){x.classList.toggle('on',x===c)});
+      ugRender();
+    };
+  });
+  [].forEach.call(d.querySelectorAll('.uglang'),function(c){
+    c.onclick=function(){
+      UG.lang=c.dataset.l;
+      [].forEach.call(d.querySelectorAll('.uglang'),function(x){x.classList.toggle('on',x===c)});
       ugRender();
     };
   });
@@ -2754,5 +2792,65 @@ document.addEventListener('keydown',function(e){
   b.onclick=function(){try{ugOpen()}catch(e){toast('مقدرتش أفتح الشبكة')}};
 })();
 </script>
+
+<script>
+/* sajo-cw1383b: تقديم زي نتفليكس — ضغط مستمر بيحرّك المؤشر وبيتسارع، ومؤشر على الشاشة، والتطبيق عند السيب */
+(function(){
+  if(window.__plHold)return;window.__plHold=1;
+  var box=null,tm=null,active=false,dir=0,base=0,delta=0,t0=0,spd=0;
+  function vid(){var v=document.getElementById('plyV');if(!v)return null;var p=document.getElementById('ply');if(p&&p.hidden)return null;return v}
+  function fmt(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;return (h?h+':':'')+(h?String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+  function show(){
+    if(!box){box=document.createElement('div');box.id='plSeek';
+      box.style.cssText='position:fixed;left:50%;bottom:11vh;transform:translateX(-50%);z-index:99999;background:rgba(10,10,10,.88);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:14px 26px;font:900 30px Cairo,sans-serif;color:#fff;direction:ltr;display:flex;align-items:center;gap:14px;box-shadow:0 12px 30px rgba(0,0,0,.6)';
+      document.body.appendChild(box)}
+    var v=vid();if(!v)return;
+    var tgt=Math.max(0,Math.min((v.duration||0)||1e9,base+delta));
+    box.innerHTML='<span style="opacity:.85">'+(dir>0?'⏩':'⏪')+'</span><span>'+fmt(tgt)+'</span><span style="font-size:20px;opacity:.75">'+(delta>=0?'+':'−')+fmt(Math.abs(delta))+'</span>';
+  }
+  function hide(){if(box){box.remove();box=null}}
+  function apply(){var v=vid();if(!v)return;try{v.currentTime=Math.max(0,Math.min((v.duration||0)-0.5,base+delta))}catch(e){}}
+  function stop(){if(tm){clearTimeout(tm);tm=null}}
+  function tick(){
+    var held=Date.now()-t0;
+    spd=Math.min(45,5+Math.floor(held/450)*5);   /* يتسارع كل نص ثانية: 5 ← 45 ثانية في التكة */
+    delta+=dir*spd;
+    show();
+    tm=setTimeout(tick,200);
+  }
+  function start(d){
+    var v=vid();if(!v)return;
+    if(!active){active=true;dir=d;base=v.currentTime||0;delta=0;t0=Date.now();show();tm=setTimeout(tick,320)}
+    else if(dir!==d){dir=d;show()}
+  }
+  function end(){
+    if(!active)return;
+    active=false;stop();
+    if(Date.now()-t0<220){var v=vid();if(v){try{v.currentTime=Math.max(0,Math.min((v.duration||0)-0.5,(v.currentTime||0)+dir*10))}catch(e){}}}   /* دوسة واحدة = ١٠ ثواني */
+    else apply();
+    show();setTimeout(hide,650);
+    try{if(window.Android&&Android.diag)Android.diag('SEEK '+(dir>0?'+':'-')+Math.round(delta)+'s')}catch(e){}
+  }
+  try{
+    var orig=window.playerKeys;
+    if(orig)document.removeEventListener('keydown',orig,true);
+    document.addEventListener('keydown',function(e){
+      var k=e.key;
+      if(k==='ArrowRight'||k==='ArrowLeft'){
+        if(!vid())return orig?orig.call(window,e):undefined;
+        e.preventDefault();e.stopImmediatePropagation();
+        start(k==='ArrowRight'?1:-1);
+        return;
+      }
+      if(active)end();
+      return orig?orig.call(window,e):undefined;
+    },true);
+    document.addEventListener('keyup',function(e){
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(active){e.preventDefault();e.stopImmediatePropagation();end()}}
+    },true);
+    document.addEventListener('visibilitychange',function(){if(document.hidden&&active){stop();hide();active=false}});
+  }catch(e){}
+})();
+</script>
 </body>
-</html>
+  </html>
