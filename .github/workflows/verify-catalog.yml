@@ -82,7 +82,11 @@ jobs:
           site=dict(id='test-catalog',kind='site',name='Test catalogue',url=origin+'/',tr=True)
           rows=[dict(t=t,u=origin+'/watch/'+str(1234+i),i=origin+'/fixture.svg',sid=site['id'],sn=site['name'],cat='sar') for i,t in enumerate(['Fixture episode one','Fixture episode two','Fixture episode three','Fixture episode four','Fixture episode five','Fixture episode six'])]
           print('doc',ev('location.href'),flush=True)
-          ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+');localStorage.setItem("sajo-trend",'+json.dumps(json.dumps(dict(list=rows,at=int(time.time()*1000),stats={},v=3)))+')');cmd('Page.reload');time.sleep(4)
+          ev('localStorage.setItem("shashti-v1",'+json.dumps(json.dumps([site]))+')');cmd('Page.reload');time.sleep(4)
+          sid=ev('sites()[0].id')
+          print('using site',sid,ev('sites()[0].name'),flush=True)
+          for r in rows: r['sid']=sid; r['sn']=ev('sites()[0].name')
+          ev('localStorage.setItem("sajo-trend",'+json.dumps(json.dumps(dict(list=rows,at=int(time.time()*1000),stats={},v=3)))+')');cmd('Page.reload');time.sleep(4)
           ev('try{render()}catch(e){}');time.sleep(1)
           print('seeded items',ev('items.size'),'sites',ev('sites().length'),'trend',ev('(TR&&TR.list||[]).length'),'eligible',ev('trEligibleList().length'),flush=True)
           ev('ugOpen()');time.sleep(2)
