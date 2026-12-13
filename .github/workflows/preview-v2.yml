@@ -81,13 +81,6 @@ jobs:
           sh("input", "tap", "540", "800")
           time.sleep(10)
           shot("v2-phone-back.png")
-          for (x, y) in [(544, 1740), (544, 1850), (544, 1650)]:
-              sh("input", "tap", str(x), str(y))
-              time.sleep(15)
-              if "sajo-play" in adb("logcat", "-d"):
-                  break
-          time.sleep(15)
-          shot("v2-phone-player.png")
           for (x, y) in [(200, 1740), (880, 1740)]:      # the download button on the fixed bottom bar
               sh("input", "tap", str(x), str(y))
               time.sleep(8)
@@ -102,6 +95,13 @@ jobs:
               open("out.txt", "a").write(sh("ls", "-l", "/sdcard/Android/data/com.shashti.tv/files/"))
           except Exception as e:
               open("out.txt", "a").write("ls failed: %r" % (e,))
+          for (x, y) in [(800, 1740), (800, 1790), (544, 1740)]:
+              sh("input", "tap", str(x), str(y))
+              time.sleep(15)
+              if "proxy code=" in adb("logcat", "-d"):
+                  break
+          time.sleep(15)
+          shot("v2-phone-player.png")
           try:
               sh("wm", "size", "1920x1080")     # landscape
               time.sleep(8)
