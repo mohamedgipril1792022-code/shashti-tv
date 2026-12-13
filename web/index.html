@@ -112,7 +112,7 @@
   .bar{position:absolute; inset-inline:0; bottom:0; height:6px; background:rgba(255,255,255,.16)}
   .bar i{display:block; height:100%; background:var(--accent)}
   .hint,.skel{padding:2px 34px 10px; color:var(--dim); font-size:15px}
-  .sheet{position:fixed; inset:0; z-index:50; background:rgba(4,7,10,.94); display:none; padding:36px 56px; overflow:auto}
+  .sheet{position:fixed; inset:0; z-index:50; background:rgba(4,7,10,.99); display:none; padding:36px 56px; overflow:auto}
   .sheet.on{display:block}
   .sheet h1{margin:0 0 10px; font-size:30px}
   .meta{color:var(--dim); font-size:17px; margin-bottom:16px}
@@ -443,6 +443,21 @@
     jset('v2follow', f.slice(0, 60));
     return i < 0;
   }
+  /* شارة «حلقة جديدة»: بنقارن عدد حلقات المسلسل آخر مرة اتفتح فيها */
+  function noteFollowEps(u, count){
+    if(!u || !count) return;
+    var f = follows(), ch = false;
+    f.forEach(function(x){
+      if(x.u !== u) return;
+      if(x.newBadge){ x.newBadge = ''; ch = true; }
+      if(x.eps === undefined){ x.eps = count; ch = true; }
+      else if(count > x.eps){
+        x.newBadge = '+' + (count - x.eps) + ' جديدة';
+        x.eps = count; ch = true;
+      }
+    });
+    if(ch) jset('v2follow', f);
+  }
 
   /* «زي اللي شوفته»: من عناوين اللي اتفرّج عليها للي في الكاش */
   function similarItems(){
@@ -760,18 +775,17 @@
     rows.push(HERO);
     siteOk();
 
-    var cw = continueItems();
-    var r1 = addRow('كمّل اللي بدأته');
-    r1.loaded = true;
-    fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
-
-
     var fl = follows();
     if(fl.length){
       var rf = addRow('بتتابع');
       rf.loaded = true;
       fillRow(rf, fl.map(function(f){ return { u:f.u, t:f.t, p:f.p, badge:f.newBadge || '' }; }));
     }
+
+    var cw = continueItems();
+    var r1 = addRow('كمّل اللي بدأته');
+    r1.loaded = true;
+    fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
 
     var ry = addRow('يوتيوب');
     ry.loaded = true;
@@ -882,6 +896,7 @@
       var q = (d && d.quals && d.quals.length) ? d.quals.sort().slice(-1)[0] : '';
       var res = (wd && +wd.t > 30) ? fmt(+wd.t) : '';
       log('item ' + t + ' watch=' + watch + ' quals=' + ((d && d.quals) || []).join(','));
+      try { if(it.eps && it.eps.length) noteFollowEps(it.u, it.eps.length); } catch(e){ log('followEps ERR ' + e); }
       sheet.innerHTML =
         '<button class="back foc">↩ رجوع</button>' +
         (poster ? '<div class="poster"><img src="' + esc(poster) + '"></div>' : '') +
