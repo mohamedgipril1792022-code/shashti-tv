@@ -58,22 +58,24 @@ jobs:
           def shot(name):
               with open(name, "wb") as f: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
           adb("install", "-r", "sajo-v2-preview.apk")
-          sh("wm", "size", "reset")             # keep the emulator's own resolution
-          sh("wm", "density", "420")            # 412dp wide: a real phone, portrait
-          sh("pm", "clear", PKG); time.sleep(2)
+          sh("wm", "size", "1080x1920")        # a real phone screen in pixels
+          sh("wm", "density", "420")           # 411dp wide
+          sh("pm", "clear", PKG)
+          time.sleep(10)                       # the wipe finishes late and kills the app if we start early
+          sh("am", "force-stop", PKG)
           adb("logcat", "-c")
-          sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-          time.sleep(45)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(25)
           shot("v2-phone-home.png")
-          sh("input", "tap", "337", "285")     # first card, top row (RTL: rightmost)
-          time.sleep(10)
-          shot("v2-phone-item.png")
-          sh("input", "keyevent", "4")         # hardware back
+          sh("input", "swipe", "540", "1500", "540", "700", "300")
           time.sleep(4)
+          shot("v2-phone-item.png")
+          sh("input", "tap", "540", "900")
+          time.sleep(8)
           shot("v2-phone-back.png")
           logs = adb("logcat", "-d")
           import re
-          keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView", l, re.I)]
+          keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView|sajo", l, re.I)]
           open("v2-phone-log.txt", "w").write("\n".join(keep[-600:]))
           try:
               open("out.txt", "a").write(adb("shell", "dumpsys", "activity", "activities")[:4000])
