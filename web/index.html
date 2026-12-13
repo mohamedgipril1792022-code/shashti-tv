@@ -54,7 +54,6 @@
   @keyframes breathe{
     0%,100%{ box-shadow:0 0 0 2px var(--gold), 0 0 16px rgba(255,213,79,.18) }
     50%{ box-shadow:0 0 0 2px var(--gold), 0 0 40px rgba(255,213,79,.42) } }
-  body:not(.phone) .card.focus{ animation:breathe 3.6s ease-in-out infinite }
   body.light .hero .shade{background:linear-gradient(to right, rgba(238,242,248,.97) 0%, rgba(238,242,248,.82) 44%, rgba(238,242,248,.04) 100%)}
   body.light .hero .ok{color:#fff}
   body:before{content:''; position:fixed; inset:-20%; z-index:-1; pointer-events:none;
@@ -107,7 +106,11 @@
   body.phone .mcard .mteams img{width:26px; height:26px}
   body.phone .mcard .msc{font-size:15px}
   .card .sub{padding:0 10px 8px; font-size:12.5px; line-height:1.35; opacity:.72; height:34px; overflow:hidden}
-  .card.focus{border-color:var(--gold); transform:scale(1.06); z-index:5; box-shadow:0 10px 28px rgba(0,0,0,.55)}
+  .card.focus{border-color:transparent; transform:scale(1.02); z-index:6;
+    outline:2px solid #ffcf40; outline-offset:4px;
+    box-shadow:0 10px 26px rgba(0,0,0,.5);
+    transition:transform .12s ease, box-shadow .12s ease, outline-color .12s ease}
+  body.light .card.focus{outline-color:#b8791a; box-shadow:0 10px 22px rgba(15,25,40,.22)}
   .card.plain img{display:none}
   .card.plain .cap{height:auto; font-size:17px; font-weight:700; padding:16px}
   .card .new{position:absolute; top:8px; inset-inline-start:8px; background:var(--accent); color:#fff;
@@ -390,15 +393,27 @@
     return data;
   }
   function continueItems(){
-    var data = watchData(), items = [];
+    var data = watchData(), byKey = {}, poster = {};
+    try { allCached().forEach(function(it){ if(it && it.t) poster[it.t] = it.p || ''; }); } catch(e){}
     Object.keys(data).forEach(function(u){
       var o = data[u] || {}, d = +o.d || 0, t = +o.t || 0;
       if(!(d >= 600)) return;
       if(o.contentType === 'music' || o.contentType === 'clip') return;
-      items.push({ u:u, t:(o.title || u), p:'', prog: d ? Math.min(1, t / d) : 0,
-                   resume:(t > 30 ? fmt(t) : '') });
+      var title = (o.title || u);
+      var m = title.match(/^(.*?)\s*(?:الحلقة|حلقة)\s*([0-9]+|[٠-٩]+)/);
+      var series = m ? m[1].trim() : title;
+      var ep = m ? m[2] : '';
+      var key = m ? ('s:' + series) : ('u:' + u);
+      var at = +o.at || 0;
+      var prev = byKey[key];
+      if(!prev || at > prev.at){
+        byKey[key] = { u:u, t:series, p:(o.poster || o.p || poster[series] || poster[title] || ''),
+                       ep:ep, at:at, prog: d ? Math.min(1, t / d) : 0,
+                       sub: ep ? ('الحلقة ' + ep) : '', resume:(t > 30 ? fmt(t) : '') };
+      }
     });
-    items.sort(function(a, b){ return (b.prog || 0) - (a.prog || 0); });
+    var items = Object.keys(byKey).map(function(k){ return byKey[k]; });
+    items.sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
     return items.slice(0, 20);
   }
   function fmt(s){ s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60); return m + ':' + ('0' + (s % 60)).slice(-2); }
