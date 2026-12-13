@@ -920,6 +920,13 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
+        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+            boolean hm = atHome();
+            keyDiagShow("K" + code + " A" + e.getAction() + " R" + e.getRepeatCount() + " home=" + (hm ? 1 : 0) + " ptr=" + (hm ? 0 : 1));
+            if (e.getAction() == KeyEvent.ACTION_DOWN) keyDiagPage(code);
+        }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP
                 || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
@@ -2043,6 +2050,40 @@ public class MainActivity extends Activity {
                 .setNegativeButton("افتح في المتصفح", (d, w) -> { diag("YT chooser=web " + url); web.loadUrl(url); })
                 .show();
         } catch (Exception ignored) { }
+    }
+    /* sajo-diag-strip: نسخة تشخيص. شريط صغير فوق الشمال بيقول آخر زرار وصل التطبيق،
+       وهل الصفحة استجابت، وإيه العنصر اللي عليه الفوكس. */
+    private android.widget.TextView keyDiag;
+    private String keyDiagLast = "";
+    private void keyDiagShow(final String s) {
+        keyDiagLast = s;
+        try {
+            if (keyDiag == null) {
+                keyDiag = new android.widget.TextView(this);
+                keyDiag.setTextColor(0xFFFFEB3B);
+                keyDiag.setTextSize(15);
+                keyDiag.setBackgroundColor(0xE6000000);
+                keyDiag.setPadding(18, 10, 18, 10);
+                keyDiag.setMaxLines(4);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                lp.topMargin = 8; lp.leftMargin = 8;
+                if (root != null) root.addView(keyDiag, lp);
+            }
+            runOnUiThread(() -> {
+                try { keyDiag.setText(s); keyDiag.bringToFront(); keyDiag.setVisibility(View.VISIBLE); } catch (Throwable t2) { }
+            });
+            android.util.Log.i("sajo-diag", s);
+        } catch (Throwable t2) { }
+    }
+    private void keyDiagPage(final int code) {
+        try {
+            web.postDelayed(() -> web.evaluateJavascript(
+                    "(function(){var e=document.querySelector('.focus');var y=Math.round(window.scrollY||0);"
+                    + "return (e?(e.className+'|'+(e.textContent||'').replace(/[\\s]+/g,' ').slice(0,16)):'none')+'|y'+y})()",
+                    r -> { try { keyDiagShow(keyDiagLast + " > " + (r == null ? "?" : r.replace("\"", ""))); } catch (Throwable t2) { } }), 600);
+        } catch (Throwable t2) { }
     }
     private void diag(String l) {
         /* v1345: the launcher page finished drawing - log how long the app took to get there */

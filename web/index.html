@@ -500,7 +500,7 @@
 
   /* ---------- حالة التركيز ---------- */
   var DL_URL = 'https://github.com/mohamedgipril1792022-code/shashti-tv/releases/tag/latest';
-  var rows = [], cur = { r:0, i:0 }, mode = 'rows';
+  var rows = [], cur = { r:0, i:0 }, mode = 'rows', goSeq = 0;   /* sajo-rows2 */
   var HERO = null, heroFilled = false;
 
   function fillHero(it){
@@ -547,12 +547,32 @@
       var l = el.offsetLeft, w = el.offsetWidth, sl = box.scrollLeft, sw = box.clientWidth;
       if(l - sl < 40) box.scrollLeft = l - 40;
       else if(l + w - sl > sw - 40) box.scrollLeft = l + w - sw + 40;
+      /* sajo-rows2: the row itself has to come into view, or the focus moves to a row nobody sees */
+      try {
+        var rowEl = box.closest('.row') || box;
+        var rr = rowEl.getBoundingClientRect();
+        if(rr.top < 70 || rr.bottom > window.innerHeight - 10) rowEl.scrollIntoView({ block:'center' });
+      } catch(e){}
     } else { try { el.scrollIntoView({ block:'nearest' }); } catch(e){} }
   }
   function go(r, i){
     if(mode === 'sheet'){ sheetMove(0, i); return; }
     var dir = r > cur.r ? 1 : (r < cur.r ? -1 : 0);
     var start = Math.max(0, Math.min(rows.length - 1, r));
+    /* sajo-rows2: rows below the fold are lazy. An empty row used to be skipped, so the focus
+       never left the second row. Ask the row we are heading to to load, then take the focus. */
+    var want = rows[start];
+    if(want && !want.items.length && want.pending && !want.loaded){
+      try { want.el.scrollIntoView({ block:'center' }); } catch(e){}
+      try { loadRow(want, want.pending); } catch(e){}
+      var tries = 0, me = ++goSeq;
+      var tick = setInterval(function(){
+        tries++;
+        if(me !== goSeq || tries > 40){ clearInterval(tick); return; }
+        if(want.items && want.items.length){ clearInterval(tick); go(start, i); }
+      }, 120);
+      return;
+    }
     var found = -1;
     if(rows[start] && rows[start].items.length) found = start;
     if(found < 0 && dir !== 0){
