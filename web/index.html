@@ -127,6 +127,30 @@
   body.phone #playBar{display:flex}
   #playBar{display:none; position:fixed; inset-inline:0; bottom:0; z-index:60; padding:10px 14px;
     background:linear-gradient(0deg,#04070a 70%,rgba(4,7,10,.6))}
+
+  /* شكل متفرد: خلفية حية، هيرو، كروت بتتنفس */
+  body::before{content:''; position:fixed; inset:-20%; z-index:-1; pointer-events:none;
+    background:
+      radial-gradient(40% 40% at 20% 15%, rgba(229,9,20,.22), transparent 70%),
+      radial-gradient(45% 45% at 80% 25%, rgba(0,120,255,.16), transparent 70%),
+      radial-gradient(50% 50% at 60% 90%, rgba(255,180,0,.12), transparent 70%);
+    filter:blur(46px); animation:aurora 30s ease-in-out infinite alternate}
+  @keyframes aurora{0%{transform:translate3d(-3%,-2%,0) scale(1)}50%{transform:translate3d(2%,3%,0) scale(1.08)}100%{transform:translate3d(-2%,2%,0) scale(1.03)}}
+  .card{transition:transform .25s ease, box-shadow .25s ease}
+  .card.foc, .card:focus, .card:hover{animation:breathe 3.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(1); box-shadow:0 0 0 0 rgba(255,255,255,0)}50%{transform:scale(1.035); box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 3px var(--accent)}}
+  @media (prefers-reduced-motion: reduce){body::before{animation:none}.card{animation:none !important}}
+  #hero{position:relative; border-radius:22px; overflow:hidden; margin:0 0 26px; min-height:300px; display:flex; align-items:flex-end;
+    background:#0b0f14; box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  #hero .hbg{position:absolute; inset:0; background-size:cover; background-position:center 20%}
+  #hero .hbg::after{content:''; position:absolute; inset:0;
+    background:linear-gradient(90deg, rgba(4,7,10,.96), rgba(4,7,10,.35) 55%, rgba(4,7,10,.9))}
+  #hero .hinfo{position:relative; padding:26px 30px; display:flex; flex-direction:column; gap:14px; align-items:flex-start}
+  #hero .hk{font-size:13px; letter-spacing:.16em; color:#ffd24a}
+  #hero .ht{font-size:34px; font-weight:800; line-height:1.2; max-width:62%}
+  body.phone #hero{min-height:230px}
+  body.phone #hero .ht{font-size:23px; max-width:100%}
+  body.phone #hero .hinfo{padding:18px 18px}
 </style>
 </head>
 <body>
@@ -621,6 +645,17 @@
     log('row items=' + items.length);
   }
 
+  function renderHero(it){
+    var h = document.createElement('div');
+    h.id = 'hero';
+    h.innerHTML = '<div class="hbg" style="background-image:url(' + esc(it.p || '') + ')"></div>' +
+      '<div class="hinfo"><div class="hk">مختار ليك</div><div class="ht">' + esc(it.t) + '</div>' +
+      '<button class="big" id="hplay">▶ شوفه</button></div>';
+    ROWS_EL.appendChild(h);
+    h.querySelector('#hplay').addEventListener('click', function(){ openItem(it); });
+    log('hero ' + it.t);
+  }
+
   function loadRow(row, url, opts){
     opts = opts || {};
     if(row.loaded) return;
@@ -655,6 +690,10 @@
     siteOk();
 
     var cw = continueItems();
+    try {
+      var heroIt = cw[0] || (follows()[0]) || allCached()[0] || null;
+      if(heroIt) renderHero(heroIt);
+    } catch(e){ log('hero ERR ' + e); }
     var r1 = addRow('كمّل اللي بدأته');
     r1.loaded = true;
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
