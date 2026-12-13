@@ -73,6 +73,12 @@ jobs:
           sh("input", "tap", "540", "900")
           time.sleep(8)
           shot("v2-phone-back.png")
+          sh("settings", "put", "system", "accelerometer_rotation", "0")
+          sh("settings", "put", "system", "user_rotation", "1")
+          time.sleep(5)
+          shot("v2-phone-land.png")
+          sh("settings", "put", "system", "user_rotation", "0")
+          time.sleep(2)
           logs = adb("logcat", "-d")
           import re
           keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView|sajo", l, re.I)]
@@ -89,6 +95,7 @@ jobs:
           api-level: 33
           target: google_apis
           arch: x86_64
+          profile: pixel_5
           script: |
             adb wait-for-device
             sh run.sh
@@ -100,6 +107,7 @@ jobs:
             v2-phone-home.png
             v2-phone-item.png
             v2-phone-back.png
+            v2-phone-land.png
             v2-phone-log.txt
             out.txt
       - uses: softprops/action-gh-release@v2
@@ -113,5 +121,6 @@ jobs:
             v2-phone-home.png
             v2-phone-item.png
             v2-phone-back.png
+            v2-phone-land.png
             v2-phone-log.txt
             out.txt
