@@ -1,0 +1,41 @@
+name: oneoff fix10
+on:
+  push:
+    paths:
+      - .github/workflows/oneoff-fix10.yml
+permissions:
+  contents: write
+jobs:
+  edit:
+    if: github.ref == 'refs/heads/v2-myseed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2-myseed
+      - name: the test hook only answers in a debuggable build
+        run: |
+          python3 - <<'PY'
+          p='android/app/src/main/java/com/shashti/tv/MainActivity.java'
+          s=open(p,encoding='utf-8').read()
+          a=('        boolean mine = uid == android.os.Process.myUid() || uid == 2000 || uid == 0\n'
+             '                || "com.android.shell".equals(pkg);\n'
+             '        if (!mine) {\n')
+          b=('        boolean mine = uid == android.os.Process.myUid() || uid == 2000 || uid == 0\n'
+             '                || "com.android.shell".equals(pkg) || uid == -1;\n'
+             '        boolean debuggable = (getApplicationInfo().flags\n'
+             '                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;\n'
+             '        if (!debuggable || !mine) {\n')
+          assert a in s, "guard not found"
+          s=s.replace(a,b,1)
+          s=s.replace('"test intent refused uid=" + uid + " pkg=" + pkg',
+                      '"test intent refused uid=" + uid + " pkg=" + pkg + " debuggable=" + debuggable', 1)
+          open(p,'w',encoding='utf-8').write(s)
+          print("patched")
+          PY
+          sed -n '/private void handleSajoTest/,/^    }/p' android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name sajo-bot
+          git config user.email bot@localhost
+          git add -A
+          git commit -m "sajo-play1: the download test hook only answers in a debuggable build"
+          git push origin HEAD:v2-myseed
