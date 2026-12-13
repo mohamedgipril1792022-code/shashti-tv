@@ -1,0 +1,23 @@
+name: patch19
+on:
+  push:
+    paths:
+      - '.github/workflows/patch19.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          python3 .github/patch19.py
+          git add web/index.html android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git rm -q --ignore-unmatch .github/workflows/patch19.yml .github/patch19.py || true
+          git commit -m 'phone: keep YouTube audio playing from our own player when the screen locks'
+          git push origin HEAD:main
