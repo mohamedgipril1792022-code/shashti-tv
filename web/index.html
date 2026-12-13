@@ -1072,6 +1072,18 @@
     });
     sheet.querySelector('#fplus').addEventListener('click', function(){ setFont(fontScale() + 0.1); });
     sheet.querySelector('#fminus').addEventListener('click', function(){ setFont(fontScale() - 0.1); });
+    [['thA','auto'],['thL','light'],['thD','dark']].forEach(function(p){
+      var el = sheet.querySelector('#' + p[0]);
+      if(!el) return;
+      el.classList.toggle('on', themePref() === p[1]);
+      el.addEventListener('click', function(){
+        LS.setItem('v2theme', p[1]);
+        applyTheme();
+        [['thA','auto'],['thL','light'],['thD','dark']].forEach(function(q){
+          var e2 = sheet.querySelector('#' + q[0]); if(e2) e2.classList.toggle('on', themePref() === q[1]);
+        });
+      });
+    });
     sheet.querySelector('#an').addEventListener('click', function(){
       var on = !this.classList.contains('on');
       this.classList.toggle('on', on); this.textContent = on ? 'شغّالة' : 'مقفولة';
@@ -1156,6 +1168,7 @@
     var pb = sh.querySelector('#play');
     if(pb) pb.click();
   }, true);
+  applyTheme();
   document.body.classList.toggle('phone', PHONE);
   setFont(fontScale());
   buildHome();
