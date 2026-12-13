@@ -152,10 +152,11 @@ public final class SajoPlay {
             s.setSoTimeout(8000);
             BufferedInputStream in = new BufferedInputStream(s.getInputStream());
             StringBuilder head = new StringBuilder();
-            int ch, nl = 0;
-            while ((ch = in.read()) != -1 && nl < 2 && head.length() < 8192) {
+            int ch;
+            while ((ch = in.read()) != -1 && head.length() < 8192) {
                 head.append((char) ch);
-                nl = (ch == '\n') ? nl + 1 : 0;
+                String hs = head.toString();
+                if (hs.endsWith("\r\n\r\n") || hs.endsWith("\n\n")) break;
             }
             String req = head.toString();
             String range = "";
