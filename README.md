@@ -13,6 +13,8 @@
 
 <!-- rows2: scroll + key strip -->
 
+<!-- back stays inside the app -->
+
 <!-- spatial nav -->
 
 <!-- five tv fixes -->
