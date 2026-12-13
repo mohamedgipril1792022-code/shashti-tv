@@ -244,12 +244,12 @@ public final class SajoPlay {
                     InputStream in = c.getInputStream();
                     FileOutputStream fo = new FileOutputStream(f);
                     byte[] b = new byte[32768];
-                    long tot = 0;
+                    long tot = 0, lastLog = 0;
                     int n;
                     while ((n = in.read(b)) > 0) {
                         fo.write(b, 0, n);
                         tot += n;
-                        if (tot % (20L * 1024 * 1024) < 32768) Log.i("sajo-play", "download bytes=" + tot);
+                        if (tot - lastLog >= 20L * 1024 * 1024) { lastLog = tot; Log.i("sajo-play", "download bytes=" + tot); }
                     }
                     fo.close();
                     in.close();
