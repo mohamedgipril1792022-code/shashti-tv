@@ -1,0 +1,28 @@
+name: patch7
+on:
+  push:
+    paths:
+      - '.github/workflows/patch7.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/patch7.py
+      - name: push main
+        run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git rm -q .github/workflows/patch7.yml .github/patch7.py
+          git add web/index.html
+          git commit -m 'hero: shorter banner, gradient on the text side'
+          git push
+      - name: push preview branch
+        run: |
+          git fetch origin v2-myseed
+          git checkout -B v2-myseed origin/v2-myseed
+          git checkout main -- web/index.html
+          git commit -am 'preview: hero tweak' || echo nothing
+          git push origin v2-myseed
