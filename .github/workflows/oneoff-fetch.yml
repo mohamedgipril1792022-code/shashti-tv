@@ -1,10 +1,13 @@
 name: oneoff fetch edit
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - ci/oneoff-trigger.txt
 permissions:
   contents: write
 jobs:
   edit:
+    if: github.ref == 'refs/heads/v2-myseed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,4 +22,4 @@ jobs:
           git config user.email bot@localhost
           git add "$f"
           git commit -m "sajo-fetch1: fetchPage uses SajoNet.fetch (timeouts, retry, any 2xx, log)"
-          git push
+          git push origin HEAD:v2-myseed
