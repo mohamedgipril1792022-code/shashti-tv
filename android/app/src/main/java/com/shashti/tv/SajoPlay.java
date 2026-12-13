@@ -246,7 +246,11 @@ public final class SajoPlay {
                     byte[] b = new byte[32768];
                     long tot = 0;
                     int n;
-                    while ((n = in.read(b)) > 0) { fo.write(b, 0, n); tot += n; }
+                    while ((n = in.read(b)) > 0) {
+                        fo.write(b, 0, n);
+                        tot += n;
+                        if (tot % (20L * 1024 * 1024) < 32768) Log.i("sajo-play", "download bytes=" + tot);
+                    }
                     fo.close();
                     in.close();
                     Log.i("sajo-play", "download done bytes=" + tot + " " + f.getAbsolutePath());
