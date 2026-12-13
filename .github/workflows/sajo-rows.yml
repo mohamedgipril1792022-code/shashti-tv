@@ -1,0 +1,62 @@
+name: Sajo home - hand UP/DOWN to the page so the focus leaves the first row
+on:
+  push:
+    branches: [sajo-rows]
+    paths:
+      - .github/workflows/sajo-rows.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the D-pad routing in MainActivity
+        run: |
+          python3 - <<'PY'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-rows" in s:
+              print("already patched"); raise SystemExit(0)
+          old = (
+          '        if (!pointer) {\n'
+          '            // the launcher speaks D-pad directly: on some boxes the first press is spent giving the page\n'
+          '            // the view focus and dies in the framework — hand the key straight to the page instead\n'
+          '            if (!web.hasFocus()) web.requestFocus();\n'
+          '            return web.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);\n'
+          '        }\n'
+          )
+          new = (
+          '        if (!pointer) {\n'
+          '            // the launcher speaks D-pad directly: on some boxes the first press is spent giving the page\n'
+          '            // the view focus and dies in the framework — hand the key straight to the page instead\n'
+          '            if (!web.hasFocus()) web.requestFocus();\n'
+          '            // sajo-rows: the page is a full D-pad app. The WebView took UP/DOWN as page scrolling before the\n'
+          '            // page\'s own handler saw them, so on the TV the focus never left the first row. Those two go to\n'
+          '            // the page as DOM key events; left/right/OK keep the native path that already worked.\n'
+          '            if ((code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)\n'
+          '                    && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {\n'
+          '                android.util.Log.i("sajo-rows", "js " + code);\n'
+          '                ytJsKey(code);\n'
+          '                return true;\n'
+          '            }\n'
+          '            return web.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);\n'
+          '        }\n'
+          )
+          if s.count(old) != 1:
+              raise SystemExit("anchor found %d times" % s.count(old))
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched MainActivity")
+          PY
+          grep -c "sajo-rows" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add android/app/src/main/java/com/shashti/tv/MainActivity.java
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "The remote moves the focus between rows: UP/DOWN reach the page (sajo-rows)"; git push origin HEAD:main; fi
+          git log --oneline -1
