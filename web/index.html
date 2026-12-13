@@ -14,6 +14,10 @@
   body.light #playBar{ background:linear-gradient(0deg,#eef2f8 70%,rgba(238,242,248,.6)) }
   .sect{margin:26px 0 8px; font-size:15px; letter-spacing:.12em; color:var(--dim)}
   .about{color:var(--dim); font-size:14px; margin-top:26px}
+  #toast{position:fixed; left:50%; bottom:60px; transform:translate(-50%,20px); background:rgba(20,28,40,.95); color:#fff;
+    padding:14px 22px; border-radius:14px; font-size:18px; opacity:0; pointer-events:none; transition:.2s; z-index:99}
+  #toast.on{opacity:1; transform:translate(-50%,0)}
+  body.light #toast{background:rgba(20,28,40,.92)}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
     font-family:"Cairo","Noto Naskh Arabic",system-ui,sans-serif; direction:rtl;
@@ -163,6 +167,13 @@
     return window.matchMedia('(max-width: 900px)').matches;
   })();
   function log(m){ try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){} try{ console.log('v2 ' + m); }catch(e){} }
+  function say(m){
+    var d = document.getElementById('toast');
+    if(!d){ d = document.createElement('div'); d.id = 'toast'; document.body.appendChild(d); }
+    d.textContent = m; d.classList.add('on');
+    clearTimeout(d._t); d._t = setTimeout(function(){ d.classList.remove('on'); }, 2600);
+    log('toast ' + m);
+  }
   function base(){ return (LS.getItem('v2base') || 'https://myseed.tv').replace(/\/+$/, ''); }
   function fontScale(){ return parseFloat(LS.getItem('v2font') || '1') || 1; }
   function jget(k, d){ try { return JSON.parse(LS.getItem(k) || 'null') || d; } catch(e){ return d; } }
@@ -798,9 +809,12 @@
             return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
           }).join('') + '</div>' : '');
       sheet.querySelector('.back').addEventListener('click', closeSheet);
-      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)) location.href = watch; });
+      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)) say(u'مش قادر أشغّل دلوقتي، جرّب تاني'); });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
-        b.addEventListener('click', function(){ location.href = b.dataset.w; });
+        b.addEventListener('click', function(){
+          var lbl = b.textContent || '';
+          if(!playWatch(b.dataset.w, t + (lbl ? u' · ' + lbl : u''))) say(u'مش قادر أشغّل الحلقة دي دلوقتي');
+        });
       });
       sheet.querySelector('#fav').addEventListener('click', function(){
         var on = toggleFollow({ u:it.u, t:t, p:poster });
@@ -817,7 +831,7 @@
           try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
         });
         document.body.appendChild(bar);
-        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) location.href = watch; });
+        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) say(u'مش قادر أشغّل دلوقتي، جرّب تاني'); });
         sheet.style.paddingBottom = '120px';
       }
       setFocus(sheet.querySelector('.back'));
