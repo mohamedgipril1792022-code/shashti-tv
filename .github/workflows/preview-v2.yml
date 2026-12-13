@@ -95,6 +95,8 @@ jobs:
                   break
           open("out.txt", "a").write("watch=" + w + "\n")
           if w:
+              sh("am", "force-stop", PKG)      # a fresh start so the caller (adb shell) is attributable
+              time.sleep(3)
               sh("am", "start", "-n", PKG + "/.MainActivity", "--es", "sajo_dl", w, "--es", "sajo_name", "ci-test.mp4")
               for i in range(9):
                   time.sleep(30)
