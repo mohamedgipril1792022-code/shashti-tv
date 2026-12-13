@@ -316,22 +316,34 @@
   function fmt(s){ s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60); return m + ':' + ('0' + (s % 60)).slice(-2); }
 
   /* ---------- مواقعي: قايمة المواقع اللي في التطبيق زي ما هي ---------- */
+  var OUR_SITES = [
+    ['يلا شوت', 'https://www.ysscores.com/ar/home'],
+    ['عرب سيد', 'https://m.myseed.tv/'],
+    ['ايجي ديد', 'https://egydeead.net/'],
+    ['توب سينما', 'https://topcinemaa.tv/'],
+    ['تكتك سينما', 'https://tuktukcinemas.com/'],
+    ['أكوام', 'https://akwam.ss/'],
+    ['برستيج', 'https://brsteej.cfd/home03'],
+    ['يوتيوب', 'https://www.youtube.com/tv']
+  ];
+  function hostOf2(u){ try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch(e){ return ''; } }
   function mySites(){
-    var out = [];
+    var out = OUR_SITES.map(function(p){ return { u:p[1], t:p[0], p:'', ext:true }; });
+    var seen = {};
+    out.forEach(function(x){ var h = hostOf2(x.u); if(h) seen[h] = 1; });
     try {
       var arr = JSON.parse(LS.getItem('shashti-v1') || '[]');
-      out = arr.filter(function(o){ return o && o.kind === 'site' && o.url; })
-               .sort(function(a, b){
-                 return (a.order || 0) - (b.order || 0) || (b.opens || 0) - (a.opens || 0) || (a.createdAt || 0) - (b.createdAt || 0);
-               })
-               .map(function(o){ return { u:o.url, t:(o.name || o.url), p:'', ext:true }; });
+      arr.filter(function(o){ return o && o.kind === 'site' && o.url; })
+         .sort(function(a, b){
+           return (a.order || 0) - (b.order || 0) || (b.opens || 0) - (a.opens || 0) || (a.createdAt || 0) - (b.createdAt || 0);
+         })
+         .forEach(function(o){
+           var h = hostOf2(o.url);
+           if(h && seen[h]) return;
+           if(h) seen[h] = 1;
+           out.push({ u:o.url, t:(o.name || o.url), p:'', ext:true });
+         });
     } catch(e){}
-    if(!out.length) out = [
-      { u:'https://www.ysscores.com/ar/home', t:'مباريات وأهداف اليوم', p:'', ext:true },
-      { u:'https://akwam.ss/', t:'أكوام', p:'', ext:true },
-      { u:'https://brsteej.cfd/home03', t:'برستيج', p:'', ext:true },
-      { u:'https://www.youtube.com/tv', t:'يوتيوب', p:'', ext:true }
-    ];
     return out;
   }
 
@@ -490,10 +502,22 @@
   function renderMatches(){
     var list = MATCH.list || [];
     if(!MROW){ MROW = addRow('مباريات اليوم'); MROW.loaded = true; }
-    if(!list.length){ MROW.el.hidden = true; return; }
     MROW.el.hidden = false;
     MROW.strip.innerHTML = '';
     MROW.items = [];
+
+    var ys = document.createElement('a');
+    ys.className = 'mcard';
+    ys.href = 'https://www.ysscores.com/ar/home';
+    ys.target = '_blank';
+    ys.rel = 'noopener';
+    ys.setAttribute('tabindex', '0');
+    ys.innerHTML = '<div class="mlg">كل المباريات والنتائج</div>' +
+      '<div class="mteams"><span class="msc">يلا شوت</span></div>' +
+      '<div class="mvs">ysscores.com</div>' +
+      '<div class="mst">افتح الموقع</div>';
+    MROW.strip.appendChild(ys);
+    MROW.items.push({ el:ys, data:{ u:ys.href, t:'يلا شوت' } });
     list.forEach(function(m){
       var a = document.createElement('a');
       a.className = 'mcard';
