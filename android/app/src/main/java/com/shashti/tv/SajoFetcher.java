@@ -2,6 +2,8 @@ package com.shashti.tv;
 
 import android.app.Activity;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -12,9 +14,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * sajo-fetch2: load the page in a real (hidden) WebView first, so the request looks like a
- * browser request and the site's bot protection does not answer 403. Plain HTTP stays as the
- * fallback for when the WebView is slow (10s) or fails.
+ * sajo-fetch2: load the page in a real WebView first, so the request looks like a browser
+ * request and the site's bot protection does not answer 403. The WebView is attached to the
+ * activity's content root at 1x1 and invisible, because a detached WebView returns an empty
+ * page immediately. Plain HTTP stays as the fallback for when the WebView is slow (10s) or fails.
  */
 public final class SajoFetcher {
 
@@ -35,8 +38,15 @@ public final class SajoFetcher {
         act.runOnUiThread(new Runnable() {
             @Override public void run() {
                 final WebView w;
+                final ViewGroup host;
                 try {
-                    w = new WebView(act.getApplicationContext());
+                    host = (ViewGroup) act.findViewById(android.R.id.content);
+                    w = new WebView(act);
+                    ViewGroup.LayoutParams lp = new ViewGroup.LayoutParams(1, 1);
+                    w.setLayoutParams(lp);
+                    w.setAlpha(0f);
+                    w.setVisibility(View.INVISIBLE);
+                    if (host != null) host.addView(w);
                 } catch (Throwable t) {
                     Log.i("sajo-fetch", "web ERR new " + t);
                     done.countDown();
@@ -62,12 +72,13 @@ public final class SajoFetcher {
                                         } catch (Throwable ignored) { }
                                         out.set(html);
                                         done.countDown();
-                                        try { w.destroy(); } catch (Throwable ignored) { }
+                                        cleanup(w, host);
                                     }
                                 });
                         } catch (Throwable t) {
                             Log.i("sajo-fetch", "web ERR eval " + t);
                             done.countDown();
+                            cleanup(w, host);
                         }
                     }
                 });
@@ -76,6 +87,7 @@ public final class SajoFetcher {
                 } catch (Throwable t) {
                     Log.i("sajo-fetch", "web ERR load " + t);
                     done.countDown();
+                    cleanup(w, host);
                 }
             }
         });
@@ -84,5 +96,12 @@ public final class SajoFetcher {
         if (html != null && html.length() > 500) Log.i("sajo-fetch", "web ok bytes=" + html.length() + " " + url);
         else Log.i("sajo-fetch", "web none " + url);
         return html;
+    }
+
+    private static void cleanup(final WebView w, final ViewGroup host) {
+        try {
+            if (host != null) host.removeView(w);
+            w.destroy();
+        } catch (Throwable ignored) { }
     }
 }
