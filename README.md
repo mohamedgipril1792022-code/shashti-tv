@@ -13,6 +13,8 @@
 
 <!-- rows2: scroll + key strip -->
 
+<!-- spatial nav -->
+
 <!-- five tv fixes -->
 
 <!-- no diag strip -->
