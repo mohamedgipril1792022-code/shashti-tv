@@ -79,6 +79,15 @@ jobs:
                   break
           time.sleep(12)
           shot("v2-phone-home.png")
+          sh("input", "tap", "540", "235")      # the search box at the top
+          time.sleep(2)
+          sh("input", "text", "7")
+          time.sleep(4)
+          shot("v2-phone-search.png")
+          sh("am", "force-stop", PKG)
+          time.sleep(2)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(15)
           sh("input", "swipe", "540", "1500", "540", "700", "300")
           time.sleep(6)
           shot("v2-phone-item.png")
@@ -147,6 +156,7 @@ jobs:
           name: v2-preview-proof
           path: |
             v2-phone-home.png
+            v2-phone-search.png
             v2-phone-item.png
             v2-phone-back.png
             v2-phone-land.png
@@ -163,6 +173,7 @@ jobs:
           make_latest: false
           files: |
             v2-phone-home.png
+            v2-phone-search.png
             v2-phone-item.png
             v2-phone-back.png
             v2-phone-land.png
