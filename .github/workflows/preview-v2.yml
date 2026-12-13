@@ -32,7 +32,7 @@ jobs:
           python3 ci/stamp.py "$code" "$at"
       - name: Build APK
         working-directory: android
-        run: gradle :app:assembleRelease --no-daemon
+        run: gradle :app:assembleRelease :app:assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk sajo-v2-preview.apk
       - name: Publish to the v2 preview release (never latest)
         uses: softprops/action-gh-release@v2
@@ -57,7 +57,11 @@ jobs:
           def sh(*a): return adb("shell", *a)
           def shot(name):
               with open(name, "wb") as f: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
-          adb("install", "-r", "sajo-v2-preview.apk")
+          try:
+              sh("pm", "uninstall", PKG)
+          except Exception as e:
+              pass
+          adb("install", "-r", "android/app/build/outputs/apk/debug/app-debug.apk")
           sh("wm", "size", "1080x1920")        # a real phone screen in pixels
           sh("wm", "density", "420")           # 411dp wide
           sh("pm", "clear", PKG)
