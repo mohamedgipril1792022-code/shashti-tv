@@ -994,10 +994,19 @@
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
         '</div>' +
-        (it.eps && it.eps.length ? '<h2 style="margin:26px 0 10px;font-size:22px">الحلقات (' + it.eps.length + ')</h2>' +
-          '<div class="acts" id="eps">' + it.eps.slice(0, 40).map(function(e){
-            return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
-          }).join('') + '</div>' : '');
+        /* sajo-ep2: a card with nothing on it is not shown at all, and an empty episodes row is
+           hidden with its counter. The focus list only takes what is really on screen. */
+        (function(){
+          var eps = (it.eps || []).slice(0, 40).map(function(e, i){
+            var lbl = e.ep ? ("حلقة " + e.ep) : (e.t || "");
+            return { e:e, lbl:lbl };
+          }).filter(function(x){ return x.lbl && x.lbl.trim() !== ""; });
+          if(!eps.length) return "";
+          return '<h2 style="margin:26px 0 10px;font-size:22px">الحلقات (' + eps.length + ')</h2>' +
+            '<div class="acts" id="eps">' + eps.map(function(x){
+              return '<button class="btn foc epbtn" data-w="' + esc(x.e.u.replace(/\/$/, '') + '/watch/') + '">▶ ' + esc(x.lbl) + '</button>';
+            }).join("") + "</div>";
+        })()
       sheet.querySelector('.back').addEventListener('click', closeSheet);
       try { setFocus(sheet.querySelector('#play')); } catch(e){}   /* sajo-five: the movie screen opens with شغّل selected */
       sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)){ log('play fallback page ' + watch); say('بفتح الصفحة…'); location.href = watch; } });
