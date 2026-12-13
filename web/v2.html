@@ -608,11 +608,6 @@
     r1.loaded = true;
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
 
-    MROW = addRow('مباريات اليوم');
-    MROW.loaded = true;
-    MROW.el.hidden = true;
-    try { renderMatches(); } catch(e){}
-    try { matchRefresh(false); } catch(e){}
 
     var fl = follows();
     if(fl.length){
@@ -642,7 +637,18 @@
     var arSecs = allSecs.filter(function(p){ return arRank(p[0]) >= 0; })
                        .sort(function(a, b){ return arRank(a[0]) - arRank(b[0]); });
     var restSecs = allSecs.filter(function(p){ return arRank(p[0]) < 0; });
-    arSecs.concat(restSecs).forEach(function(pair){
+    arSecs.forEach(function(pair){
+      var row = addRow(pair[0]);
+      row.pending = base() + pair[1];
+    });
+
+    MROW = addRow('مباريات اليوم');
+    MROW.loaded = true;
+    MROW.el.hidden = true;
+    try { renderMatches(); } catch(e){}
+    try { matchRefresh(false); } catch(e){}
+
+    restSecs.forEach(function(pair){
       var row = addRow(pair[0]);
       row.pending = base() + pair[1];
     });
