@@ -1,0 +1,25 @@
+name: v2carry
+on:
+  push:
+    paths:
+      - '.github/workflows/v2carry.yml'
+permissions:
+  contents: write
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git fetch origin main v2-myseed
+          git checkout -B v2-myseed origin/v2-myseed
+          git checkout a0f54b798f -- web/index.html
+          wc -c web/index.html
+          git rm -q --ignore-unmatch .github/workflows/v2carry.yml || true
+          git add web/index.html
+          git commit -m 'v2: carry the newest page (focus, series cards, player fallback) for testing'
+          git push origin v2-myseed
