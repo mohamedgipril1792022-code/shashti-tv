@@ -34,6 +34,9 @@ public final class SajoNet {
                 c.setInstanceFollowRedirects(true);
                 c.setRequestProperty("User-Agent", UA);
                 c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
+                if (url != null && url.indexOf("youtube.com") >= 0) {
+                    c.setRequestProperty("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+000");
+                }
                 code = c.getResponseCode();
                 if (code >= 200 && code < 300) {
                     InputStream in = c.getInputStream();
