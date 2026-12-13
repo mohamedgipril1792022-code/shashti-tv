@@ -96,6 +96,9 @@
   body.phone main{padding-bottom:40px}
   body.phone .row{padding:6px 0 2px}
   body.phone .row h2{font-size:18px; padding:0 14px 6px}
+  body.phone .strip.hstrip{display:flex; grid-template-columns:none; overflow-x:auto; gap:10px;
+    padding:0 14px 12px; scroll-snap-type:x proximity}
+  body.phone .strip.hstrip .mcard{flex:0 0 62vw; max-width:78vw; scroll-snap-align:start}
   body.phone .strip{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
     overflow:visible; padding:0 14px 12px; scroll-behavior:auto}
   body.phone .card{width:auto; min-width:0; border-radius:12px; border-width:0}
@@ -504,7 +507,7 @@
   var MROW = null;
   function renderMatches(){
     var list = MATCH.list || [];
-    if(!MROW){ MROW = addRow('مباريات اليوم'); MROW.loaded = true; }
+    if(!MROW){ MROW = addRow('مباريات اليوم'); MROW.loaded = true; MROW.strip.classList.add('hstrip'); }
     MROW.el.hidden = false;
     MROW.strip.innerHTML = '';
     MROW.items = [];
