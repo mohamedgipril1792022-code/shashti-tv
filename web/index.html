@@ -21,15 +21,19 @@
   /* ---------- الشكل المتفرد ---------- */
   body.light header{background:linear-gradient(180deg,#ffffff 62%,rgba(255,255,255,.92)); border-bottom:1px solid #e3eaf3}
   #heroWrap{margin:4px 0 6px}
-  .hero{position:relative; height:286px; border-radius:22px; overflow:hidden; background:var(--row);
+  .hero{position:relative; height:240px; border-radius:22px; overflow:hidden; background:var(--row);
     border:2px solid transparent; transition:transform .18s, border-color .18s}
   .hero img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.92}
   .hero .shade{position:absolute; inset:0;
-    background:linear-gradient(270deg, rgba(8,12,18,.95) 0%, rgba(8,12,18,.72) 44%, rgba(8,12,18,.04) 100%)}
-  .hero .hi{position:absolute; inset-inline-end:34px; bottom:24px; max-width:58%; z-index:2}
+    background:linear-gradient(to right, rgba(8,12,18,.95) 0%, rgba(8,12,18,.72) 44%, rgba(8,12,18,.04) 100%)}
+  .hero .hi{position:absolute; inset-inline-end:34px; bottom:22px; max-width:56%; z-index:2; text-shadow:0 2px 10px rgba(0,0,0,.35)}
   .hero .k{font-size:14px; letter-spacing:.16em; color:var(--gold); margin-bottom:8px}
-  .hero h1{margin:0 0 8px; font-size:36px; line-height:1.15}
+  .hero h1{margin:0 0 8px; font-size:33px; line-height:1.15}
   .hero .hm{font-size:16px; color:var(--dim)}
+  .heroHome{background:radial-gradient(120% 140% at 85% 10%, #24304a 0%, #131b28 55%, #0d141d 100%)}
+  .heroHome .shade{background:linear-gradient(270deg, rgba(8,12,18,.35) 0%, rgba(8,12,18,.05) 100%)}
+  body.light .heroHome{background:radial-gradient(120% 140% at 85% 10%, #dfe8f6 0%, #eef2f8 60%, #ffffff 100%)}
+  body.light .heroHome .shade{background:linear-gradient(270deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,.05) 100%)}
   .hero .ok{margin-top:14px; display:inline-block; background:var(--gold); color:#141a22; font-weight:700;
     padding:8px 20px; border-radius:999px; font-size:16px}
   .hero.focus{border-color:var(--gold); transform:scale(1.012); animation:breathe 3.6s ease-in-out infinite}
@@ -40,7 +44,7 @@
     0%,100%{ box-shadow:0 0 0 2px var(--gold), 0 0 16px rgba(255,213,79,.18) }
     50%{ box-shadow:0 0 0 2px var(--gold), 0 0 40px rgba(255,213,79,.42) } }
   body:not(.phone) .card.focus{ animation:breathe 3.6s ease-in-out infinite }
-  body.light .hero .shade{background:linear-gradient(270deg, rgba(238,242,248,.97) 0%, rgba(238,242,248,.82) 44%, rgba(238,242,248,.04) 100%)}
+  body.light .hero .shade{background:linear-gradient(to right, rgba(238,242,248,.97) 0%, rgba(238,242,248,.82) 44%, rgba(238,242,248,.04) 100%)}
   body.light .hero .ok{color:#fff}
   body:before{content:''; position:fixed; inset:-20%; z-index:-1; pointer-events:none;
     background:radial-gradient(40% 40% at 20% 12%, rgba(224,6,19,.15), transparent 62%),
@@ -471,7 +475,23 @@
     HERO.el.innerHTML = '';
     HERO.el.appendChild(h);
     HERO.items = [{ el:h, data:it }];
+    if(h && h.classList.contains('focus')) { /* keep focus ring */ }
     log('hero ' + it.t);
+  }
+
+  function defaultHero(){
+    if(!HERO || heroFilled || HERO.items.length) return;
+    var h = document.createElement('div');
+    h.className = 'hero heroHome';
+    h.setAttribute('tabindex', '0');
+    h.innerHTML = '<div class="shade"></div>' +
+      '<div class="hi"><div class="k">ساجو TV</div><h1>أفلام ومسلسلات ومباريات</h1>' +
+      '<div class="hm">اختار صف من تحت، أو ابحث فوق</div><div class="ok">▶ ابدأ</div></div>';
+    h.addEventListener('click', function(){ var q = document.getElementById('q'); if(q) q.focus(); });
+    HERO.el.innerHTML = '';
+    HERO.el.appendChild(h);
+    HERO.items = [{ el:h, data:null }];
+    log('hero default');
   }
 
   function setFocus(el){
@@ -755,6 +775,7 @@
     MROW.el.hidden = true;
     try { renderMatches(); } catch(e){}
     try { matchRefresh(false); } catch(e){}
+    try { defaultHero(); } catch(e){ log('heroDefault ERR ' + e); }
 
     var sim = similarItems();
     if(sim.length){
