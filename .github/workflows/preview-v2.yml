@@ -88,6 +88,19 @@ jobs:
           time.sleep(2)
           sh("am", "start", "-n", PKG + "/.MainActivity")
           time.sleep(15)
+          sh("input", "tap", "881", "967")      # the youtube tile on the home
+          time.sleep(4)
+          sh("input", "tap", "540", "520")      # the search field inside the youtube sheet
+          time.sleep(2)
+          sh("input", "text", "quran")
+          time.sleep(1)
+          sh("input", "keyevent", "66")
+          time.sleep(10)
+          shot("v2-phone-youtube.png")
+          sh("am", "force-stop", PKG)
+          time.sleep(2)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(15)
           sh("input", "swipe", "540", "1500", "540", "700", "300")
           time.sleep(6)
           shot("v2-phone-item.png")
@@ -157,6 +170,7 @@ jobs:
           path: |
             v2-phone-home.png
             v2-phone-search.png
+            v2-phone-youtube.png
             v2-phone-item.png
             v2-phone-back.png
             v2-phone-land.png
@@ -174,6 +188,7 @@ jobs:
           files: |
             v2-phone-home.png
             v2-phone-search.png
+            v2-phone-youtube.png
             v2-phone-item.png
             v2-phone-back.png
             v2-phone-land.png
