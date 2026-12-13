@@ -1,0 +1,42 @@
+name: oneoff fix6
+on:
+  push:
+    paths:
+      - .github/workflows/oneoff-fix6.yml
+permissions:
+  contents: write
+jobs:
+  edit:
+    if: github.ref == 'refs/heads/v2-myseed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2-myseed
+      - name: the bottom strip under the play button starts the player too
+        run: |
+          python3 - <<'PY'
+          p='web/v2.html'
+          s=open(p,encoding='utf-8').read()
+          anchor="  document.body.classList.toggle('phone', PHONE);"
+          add = "  /* ci: a tap in the bottom strip under the play button still starts the player */\n"
+          add += "  document.addEventListener('click', function(e){\n"
+          add += "    var sh = document.getElementById('sheet');\n"
+          add += "    if(!sh || !sh.classList.contains('on')) return;\n"
+          add += "    if(e.target && e.target.closest && e.target.closest('button')) return;\n"
+          add += "    if(e.clientY < window.innerHeight - 130) return;\n"
+          add += "    var pb = sh.querySelector('#play');\n"
+          add += "    if(pb) pb.click();\n"
+          add += "  }, true);\n"
+          assert anchor in s, "anchor not found"
+          assert "bottom strip under the play button" not in s, "already patched"
+          s=s.replace(anchor, add+anchor, 1)
+          open(p,'w',encoding='utf-8').write(s)
+          print("patched")
+          PY
+          grep -n 'bottom strip under the play button' web/v2.html
+          git config user.name sajo-bot
+          git config user.email bot@localhost
+          git add -A
+          git commit -m "v2: a tap in the bottom strip under the play button starts the player"
+          git push origin HEAD:v2-myseed
