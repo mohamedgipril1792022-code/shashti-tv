@@ -1,0 +1,89 @@
+name: Sajo v2 - five fixes from the TV (icon, match focus, row start, 3 lines, sheet focus)
+on:
+  push:
+    branches: [sajo-five]
+    paths:
+      - .github/workflows/sajo-five.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the page
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-five" in s:
+              print("already patched"); raise SystemExit(0)
+
+          def one(old, new, tag):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit(tag + " found " + str(s.count(old)))
+              s = s.replace(old, new, 1)
+
+          # (4) three full lines of a title, ellipsis if longer, never a cut mid line
+          one("  .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:56px; overflow:hidden}",
+              NL.join([
+                  "  /* sajo-five: a title gets three full lines, then an ellipsis - never a cut mid line */",
+                  "  .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:60px; overflow:hidden;",
+                  "    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; text-overflow:ellipsis}",
+              ]), "cap")
+
+          # (2) the match cards get the same focus ring as every other card
+          one("  .mcard .mst{margin-top:6px; text-align:center; font-size:12px; color:var(--dim)}",
+              NL.join([
+                  "  .mcard .mst{margin-top:6px; text-align:center; font-size:12px; color:var(--dim)}",
+                  "  /* sajo-five: matches had no visible selection at all */",
+                  "  .mcard.focus{border-color:transparent; transform:scale(1.02); z-index:6;",
+                  "    outline:2px solid #ffcf40; outline-offset:4px; box-shadow:0 10px 26px rgba(0,0,0,.5)}",
+                  "  body.light .mcard.focus{outline-color:#b8791a}",
+                  "  .card .yticon{position:absolute; top:8px; inset-inline-end:8px; width:34px; height:24px;",
+                  "    background:#ff0033; border-radius:7px; color:#fff; font-size:14px; font-weight:900;",
+                  "    display:flex; align-items:center; justify-content:center; z-index:2}",
+              ]), "mcard")
+
+          # (1) the YouTube card gets a YouTube badge
+          one("      var cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = it.t;",
+              NL.join([
+                  "      if(it.yt){ var yic = document.createElement('div'); yic.className = 'yticon'; yic.textContent = '\\u25b6'; c.appendChild(yic); }",
+                  "      var cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = it.t;",
+              ]), "yticon")
+
+          # (5) the movie screen: a real focus ring, and something focused as soon as it opens
+          one("  .big.focus{border-color:var(--gold)}",
+              "  .big.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; box-shadow:0 0 0 6px rgba(255,207,64,.18)}   /* sajo-five */", "big")
+          one("  .btn.focus{border-color:var(--gold); background:#1b2431}",
+              "  .btn.focus{border-color:var(--gold); background:#1b2431; outline:3px solid #ffcf40; outline-offset:3px}   /* sajo-five */", "btn")
+          one("  .back.focus{border-color:var(--gold)}",
+              "  .back.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:3px}   /* sajo-five */", "back")
+          one("      sheet.querySelector('#play').addEventListener('click', function(){",
+              NL.join([
+                  "      try { setFocus(sheet.querySelector('#play')); } catch(e){}   /* sajo-five: the movie screen opens with شغّل selected */",
+                  "      sheet.querySelector('#play').addEventListener('click', function(){",
+              ]), "sheetfocus")
+
+          # (3) down goes to the first card of the next row, not to the same column
+          one("      go(cur.r + 1, cur.i);",
+              "      go(cur.r + 1, 0);   /* sajo-five: the next row starts at its first card */", "down")
+          one("      go(cur.r - 1, cur.i);",
+              "      go(cur.r - 1, 0);   /* sajo-five: and going back up starts at the first card too */", "up")
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-five" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Five TV fixes: youtube badge, match focus, first card per row, three title lines, movie screen focus (sajo-five)"; git push origin HEAD:main; fi
+          git log --oneline -1
