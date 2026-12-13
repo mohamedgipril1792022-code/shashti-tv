@@ -1,0 +1,59 @@
+name: Sajo - no empty episode card, and no empty episodes row
+on:
+  push:
+    branches: [sajo-ep2]
+    paths:
+      - .github/workflows/sajo-ep2.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the episodes block
+        run: |
+          python3 - <<'PY'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-ep2" in s:
+              print("already patched"); raise SystemExit(0)
+          start_mark = '        (it.eps && it.eps.length ? '
+          i = s.find(start_mark)
+          if i < 0:
+              raise SystemExit("block start not found")
+          end_mark = "'</div>' : '');"
+          j = s.find(end_mark, i)
+          if j < 0:
+              raise SystemExit("block end not found")
+          j += len(end_mark)
+          new = (
+              '        /* sajo-ep2: a card with nothing on it is not shown at all, and an empty episodes row is\n'
+              '           hidden with its counter. The focus list only takes what is really on screen. */\n'
+              '        (function(){\n'
+              '          var eps = (it.eps || []).slice(0, 40).map(function(e, i){\n'
+              '            var lbl = e.ep ? ("\u062d\u0644\u0642\u0629 " + e.ep) : (e.t || "");\n'
+              '            return { e:e, lbl:lbl };\n'
+              '          }).filter(function(x){ return x.lbl && x.lbl.trim() !== ""; });\n'
+              '          if(!eps.length) return "";\n'
+              '          return \'<h2 style="margin:26px 0 10px;font-size:22px">\u0627\u0644\u062d\u0644\u0642\u0627\u062a (\' + eps.length + \')</h2>\' +\n'
+              '            \'<div class="acts" id="eps">\' + eps.map(function(x){\n'
+              '              return \'<button class="btn foc epbtn" data-w="\' + esc(x.e.u.replace(/\\/$/, \'\') + \'/watch/\') + \'">\u25b6 \' + esc(x.lbl) + \'</button>\';\n'
+              '            }).join("") + "</div>";\n'
+              '        })()'
+          )
+          s = s[:i] + new + s[j:]
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-ep2" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "No empty card and no empty episodes row on the movie screen (sajo-ep2)"; git push origin HEAD:main; fi
+          git log --oneline -1
