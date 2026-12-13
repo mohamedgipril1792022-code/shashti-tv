@@ -3712,7 +3712,7 @@ public class MainActivity extends Activity {
         public void fetchPage(final String url, final String id) {
             if (pageUrl != null || url == null || id == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
             new Thread(() -> {
-                String html = SajoNet.fetch(url);   /* sajo-fetch1: timeouts, one retry, any 2xx and a log line live in SajoNet */
+                String html = SajoFetcher.get(MainActivity.this, url);   /* sajo-fetch2: hidden WebView first, http fallback */
                 final String js = "window.__pageCb&&window.__pageCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(html) + ")";
                 runOnUiThread(() -> { if (pageUrl == null) web.evaluateJavascript(js, null); });
             }).start();
