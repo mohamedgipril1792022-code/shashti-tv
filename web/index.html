@@ -881,6 +881,7 @@
     return true;
   }
   function closePlayer(){
+    try { if(window.Android && Android.ytKeep) Android.ytKeep(0); } catch(e){}
     if(!PL) return;
     try { var v = PL.querySelector('video'); if(v){ v.pause(); v.src = ''; } } catch(e){}
     PL.remove(); PL = null;
@@ -1046,6 +1047,7 @@
     document.body.appendChild(p);
     PL = p;
     p.querySelector('#pclose').addEventListener('click', closePlayer);
+    try { if(window.Android && Android.ytKeep) Android.ytKeep(1); } catch(e){}
     log('yt play ' + id + ' ' + t);
   }
 
