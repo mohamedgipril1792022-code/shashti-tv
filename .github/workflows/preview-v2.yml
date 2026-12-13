@@ -1,0 +1,205 @@
+name: Sajo v2 preview - myseed home
+on:
+  push:
+    branches: [v2-myseed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: v2-preview
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: v2 becomes the launcher (latest is not touched)
+        run: |
+          test -s web/v2.html
+          cp web/v2.html web/index.html
+          code=$(( 2000 + ${{ github.run_number }} ))
+          at=$(date +%s)
+          sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+          python3 ci/stamp.py "$code" "$at"
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease :app:assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk sajo-v2-preview.apk
+      - name: Publish to the v2 preview release (never latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2
+          name: "Sajo v2 preview - myseed"
+          body: "تجربة الشكل الجديد: الرئيسية صفحة واحدة فيها «كمّل اللي بدأته» وبعده أقسام myseed بترتيبها، بحث واحد فوق، صفحة عمل ببوستر وقصة وزرار شغّل. مش نسخة latest."
+          prerelease: true
+          make_latest: false
+          files: sajo-v2-preview.apk
+      - name: Prepare the emulator
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the check
+        run: |
+          cat > v2check.py <<'PY'
+          import subprocess, time
+          PKG = "com.shashti.tv"
+          def adb(*a): return subprocess.check_output(["adb"] + list(a), text=True, errors="replace")
+          def sh(*a): return adb("shell", *a)
+          def shot(name):
+              with open(name, "wb") as f: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
+          try:
+              sh("pm", "uninstall", PKG)
+          except Exception as e:
+              pass
+          adb("install", "-r", "android/app/build/outputs/apk/debug/app-debug.apk")
+          sh("wm", "size", "1080x1920")        # a real phone screen in pixels
+          sh("wm", "density", "420")           # 411dp wide
+          sh("pm", "clear", PKG)
+          time.sleep(10)                       # the wipe finishes late and kills the app if we start early
+          sh("am", "force-stop", PKG)
+          try:
+              sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+          except Exception as e:
+              open("out.txt", "a").write("grant failed: %r" % (e,))
+          adb("logcat", "-c")
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          for i in range(10):
+              time.sleep(6)
+              if "sajo-fetch" in adb("logcat", "-d"):
+                  break
+          time.sleep(12)
+          shot("v2-phone-home.png")
+          sh("input", "tap", "540", "235")      # the search box at the top
+          time.sleep(2)
+          sh("input", "text", "7")
+          time.sleep(4)
+          shot("v2-phone-search.png")
+          sh("am", "force-stop", PKG)
+          time.sleep(2)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(15)
+          sh("input", "tap", "881", "967")      # the youtube tile on the home
+          time.sleep(4)
+          sh("input", "tap", "540", "520")      # the search field inside the youtube sheet
+          time.sleep(2)
+          sh("input", "text", "quran")
+          time.sleep(1)
+          sh("input", "keyevent", "66")
+          time.sleep(10)
+          shot("v2-phone-youtube.png")
+          sh("input", "keyevent", "4")
+          time.sleep(2)
+          sh("input", "tap", "195", "873")
+          time.sleep(14)
+          shot("v2-phone-ytplay.png")
+          sh("am", "force-stop", PKG)
+          time.sleep(2)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(15)
+          sh("input", "swipe", "540", "1500", "540", "700", "300")
+          time.sleep(6)
+          shot("v2-phone-item.png")
+          sh("input", "tap", "540", "800")
+          time.sleep(10)
+          shot("v2-phone-back.png")
+          for (x, y) in [(800, 1740), (800, 1790), (544, 1740)]:
+              sh("input", "tap", str(x), str(y))
+              time.sleep(15)
+              if "proxy code=" in adb("logcat", "-d"):
+                  break
+          time.sleep(15)
+          shot("v2-phone-player.png")
+          w = ""
+          for l in adb("logcat", "-d").splitlines():
+              if "sajo-play: get code=200 https://" in l and "/watch/" in l:
+                  w = l.split("get code=200 ")[1].strip()
+                  break
+          open("out.txt", "a").write("watch=" + w + "\n")
+          if w:
+              sh("am", "force-stop", PKG)      # a fresh start so the caller (adb shell) is attributable
+              time.sleep(3)
+              sh("am", "start", "-n", PKG + "/.MainActivity", "--es", "sajo_dl", w, "--es", "sajo_name", "ci-test.mp4")
+              for i in range(9):
+                  time.sleep(30)
+                  if "download done" in adb("logcat", "-d"):
+                      break
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(6)
+          shot("v2-phone-download.png")
+          try:
+              open("out.txt", "a").write(sh("ls", "-l", "/sdcard/Android/data/com.shashti.tv/files/"))
+          except Exception as e:
+              open("out.txt", "a").write("ls failed: %r" % (e,))
+          try:
+              sh("wm", "size", "1920x1080")     # landscape
+              time.sleep(8)
+              shot("v2-phone-land.png")
+              sh("wm", "size", "1080x1920")
+              time.sleep(2)
+          except Exception as e:
+              open("out.txt", "a").write("landscape failed: %r" % (e,))
+          logs = adb("logcat", "-d")
+          import re
+          keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView|sajo", l, re.I)]
+          open("v2-phone-log.txt", "w").write("\n".join(keep[-600:]))
+          try:
+              open("out.txt", "a").write(adb("shell", "dumpsys", "activity", "activities")[:4000])
+          except Exception as e:
+              open("out.txt", "a").write("dumpsys failed: %r" % (e,))
+          print("done", flush=True)
+          PY
+          printf '%s\n' 'python3 v2check.py > out.txt 2>&1' 'rc=$?' 'echo "::warning::$(tr "\n" "|" < out.txt | tail -c 1200)"' 'exit $rc' > run.sh
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          script: |
+            adb wait-for-device
+            sh run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v2-preview-proof
+          path: |
+            v2-phone-home.png
+            v2-phone-search.png
+            v2-phone-youtube.png
+            v2-phone-ytplay.png
+            v2-phone-item.png
+            v2-phone-back.png
+            v2-phone-land.png
+            v2-phone-player.png
+            v2-phone-download.png
+            v2-phone-log.txt
+            out.txt
+      - uses: softprops/action-gh-release@v2
+        if: always()
+        with:
+          tag_name: v2
+          name: "Sajo v2 preview - myseed"
+          prerelease: true
+          make_latest: false
+          files: |
+            v2-phone-home.png
+            v2-phone-search.png
+            v2-phone-youtube.png
+            v2-phone-ytplay.png
+            v2-phone-item.png
+            v2-phone-back.png
+            v2-phone-land.png
+            v2-phone-player.png
+            v2-phone-download.png
+            v2-phone-log.txt
+            out.txt

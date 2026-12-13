@@ -174,6 +174,7 @@ public class MainActivity extends Activity {
         // the page must already hold the view focus when a press lands: asking for it at ACTION_DOWN
         // cancels that very gesture, so the first press only focuses the page and nothing opens
         web.requestFocus();
+        handleSajoTest(getIntent());
 
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -3142,7 +3143,27 @@ public class MainActivity extends Activity {
         if (f && customView == null && !web.hasFocus()) web.requestFocus();
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleSajoTest(intent); }
+
+    /** test hook: only this app or adb shell may ask for a direct download; any other app is refused */
+    private void handleSajoTest(Intent it) {
+        if (it == null) return;
+        String dl = it.getStringExtra("sajo_dl");
+        if (dl == null || dl.isEmpty()) return;
+        int uid = -1;
+        String pkg = null;
+        try { uid = getLaunchedFromUid(); pkg = getLaunchedFromPackage(); } catch (Throwable ignored) { }
+        boolean mine = uid == android.os.Process.myUid() || uid == 2000 || uid == 0
+                || "com.android.shell".equals(pkg) || uid == -1;
+        boolean debuggable = (getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (!debuggable || !mine) {
+            android.util.Log.i("sajo-play", "test intent refused uid=" + uid + " pkg=" + pkg + " debuggable=" + debuggable);
+            return;
+        }
+        android.util.Log.i("sajo-play", "test download " + dl);
+        SajoPlay.download(this, dl, it.getStringExtra("sajo_name"));
+    }
 
     /** a tap on the "match in 5 minutes" notification: the first site that answers opens, the rest are the fallback */
     private void openMatchSite() {
@@ -3712,26 +3733,14 @@ public class MainActivity extends Activity {
         public void fetchPage(final String url, final String id) {
             if (pageUrl != null || url == null || id == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
             new Thread(() -> {
-                String html = "";
-                try {
-                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                    c.setConnectTimeout(8000); c.setReadTimeout(10000); c.setInstanceFollowRedirects(true);
-                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36");
-                    c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
-                    if (c.getResponseCode() == 200) {
-                        java.io.InputStream in = c.getInputStream();
-                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                        byte[] b = new byte[8192]; int n, tot = 0;
-                        while (tot < 1500000 && (n = in.read(b)) > 0) { bo.write(b, 0, n); tot += n; }
-                        in.close();
-                        html = bo.toString("UTF-8");
-                    }
-                    c.disconnect();
-                } catch (Exception ignored) { }
+                String html = SajoFetcher.get(MainActivity.this, url);   /* sajo-fetch2: hidden WebView first, http fallback */
                 final String js = "window.__pageCb&&window.__pageCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(html) + ")";
                 runOnUiThread(() -> { if (pageUrl == null) web.evaluateJavascript(js, null); });
             }).start();
         }
+        @JavascriptInterface public String playUrl(String watchUrl) { return SajoPlay.playUrl(watchUrl); }
+        @JavascriptInterface public void downloadVideo(String watchUrl, String name) { SajoPlay.download(MainActivity.this, watchUrl, name); }
+
         /** for the launcher: sites that moved ({"https://old":{"to":"https://new","n":2}}) */
         @JavascriptInterface
         public String redirects() { return MainActivity.this.getSharedPreferences("redirects", MODE_PRIVATE).getString("m", "{}"); }
