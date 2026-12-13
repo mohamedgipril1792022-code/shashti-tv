@@ -959,6 +959,15 @@
   });
   document.getElementById('searchBox').addEventListener('click', function(){ document.getElementById('q').focus(); });
 
+  /* ci: a tap in the bottom strip under the play button still starts the player */
+  document.addEventListener('click', function(e){
+    var sh = document.getElementById('sheet');
+    if(!sh || !sh.classList.contains('on')) return;
+    if(e.target && e.target.closest && e.target.closest('button')) return;
+    if(e.clientY < window.innerHeight - 130) return;
+    var pb = sh.querySelector('#play');
+    if(pb) pb.click();
+  }, true);
   document.body.classList.toggle('phone', PHONE);
   setFont(fontScale());
   buildHome();
