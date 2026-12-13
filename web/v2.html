@@ -614,7 +614,7 @@
         var f = document.createElement('i'); f.style.width = Math.round(it.prog * 100) + '%';
         b.appendChild(f); c.appendChild(b);
       }
-      c.addEventListener('click', function(){ if(it.ext){ location.href = it.u; } else { openItem(it); } });
+      c.addEventListener('click', function(){ if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; } else { openItem(it); } });
       row.strip.appendChild(c);
       row.items.push({ el:c, data:it });
     });
@@ -666,6 +666,10 @@
       rf.loaded = true;
       fillRow(rf, fl.map(function(f){ return { u:f.u, t:f.t, p:f.p, badge:f.newBadge || '' }; }));
     }
+
+    var ry = addRow('يوتيوب');
+    ry.loaded = true;
+    fillRow(ry, [{ u:'#yt', t:'ابحث في يوتيوب', p:'', yt:1 }]);
 
     MROW = addRow('مباريات اليوم');
     MROW.loaded = true;
@@ -844,6 +848,74 @@
     });
     setFocus(sheet.querySelector('.back'));
     cur = { r:0, i:0 };
+  }
+
+  /* ---------- يوتيوب جوه التطبيق ---------- */
+  var YT = { seq:0 };
+  function ytParse(html){
+    if(!html) return [];
+    var ids = [], tits = [], seen = {}, out = [], m;
+    var ri = /videoId(?:\\x22|"):(?:\\x22|")([A-Za-z0-9_-]{11})/g;
+    while((m = ri.exec(html))){ if(!seen[m[1]]){ seen[m[1]] = 1; ids.push(m[1]); } }
+    var rt = /title(?:\\x22|"):\{(?:\\x22|")runs(?:\\x22|"):\[(?:\\x22|")text(?:\\x22|"):(?:\\x22|")((?:\\.|[^"\\])*)/g;
+    while((m = rt.exec(html))){ tits.push(m[1].replace(/\\u0026/g, '&').replace(/\\(.)/g, '$1')); }
+    for(var i = 0; i < ids.length; i++) out.push({ id:ids[i], t:tits[i] || ids[i] });
+    return out;
+  }
+  function ytScreen(q){
+    var sheet = document.getElementById('sheet');
+    mode = 'sheet'; sheet.classList.add('on');
+    if(PHONE){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
+    sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>يوتيوب</h1>' +
+      '<div class="search"><input id="yq" placeholder="ابحث في يوتيوب وادوس Enter…" autocomplete="off" value="' + esc(q || '') + '"></div>' +
+      '<div id="yres"><div class="meta">اكتب كلمة وادوس Enter</div></div>';
+    sheet.querySelector('.back').addEventListener('click', closeSheet);
+    var inp = sheet.querySelector('#yq');
+    setFocus(inp);
+    inp.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' || e.keyCode === 13){ e.preventDefault(); ytGo(this.value); }
+    });
+    if(q) ytGo(q);
+  }
+  function ytGo(q){
+    q = (q || '').trim();
+    if(!q) return;
+    var host = document.getElementById('yres');
+    if(!host) return;
+    host.innerHTML = '<div class="meta">بيدوّر في يوتيوب…</div>';
+    var seq = ++YT.seq;
+    var url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&hl=ar&gl=EG';
+    get(url).then(function(html){
+      var h = document.getElementById('yres');
+      if(seq !== YT.seq || !h) return;
+      var items = ytParse(html);
+      log('yt q=' + q + ' n=' + items.length);
+      if(!items.length){ h.innerHTML = '<div class="empty">يوتيوب مرجّعش نتايج — جرّب تاني</div>'; return; }
+      var g = items.slice(0, 40).map(function(it){
+        return '<div class="card foc" data-v="' + it.id + '">' +
+          '<img src="https://i.ytimg.com/vi/' + it.id + '/hqdefault.jpg" loading="lazy">' +
+          '<div class="cap">' + esc(it.t) + '</div></div>';
+      }).join('');
+      h.innerHTML = '<div class="meta">' + items.length + ' نتيجة</div><div class="grid">' + g + '</div>';
+      [].slice.call(h.querySelectorAll('.card')).forEach(function(c){
+        c.addEventListener('click', function(){
+          var cap = c.querySelector('.cap');
+          ytPlay(c.getAttribute('data-v'), cap ? cap.textContent : '');
+        });
+      });
+    });
+  }
+  function ytPlay(id, t){
+    closeSheet();
+    var p = document.createElement('div');
+    p.id = 'player';
+    p.innerHTML = '<iframe src="https://www.youtube.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0" ' +
+      'allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="flex:1;width:100%;border:0;background:#000"></iframe>' +
+      '<div class="pbar"><button id="pclose">✕ قفل</button></div>';
+    document.body.appendChild(p);
+    PL = p;
+    p.querySelector('#pclose').addEventListener('click', closePlayer);
+    log('yt play ' + id + ' ' + t);
   }
 
   /* ---------- البحث الموحّد: نفس الخانة اللي فوق، النتايج بتظهر وأنت بتكتب ---------- */
