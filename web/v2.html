@@ -94,6 +94,7 @@
   const VERSION={n:'٠',date:'٠',created:''};
   var LS = window.localStorage;
 
+  function log(m){ try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){} try{ console.log('v2 ' + m); }catch(e){} }
   function base(){ return (LS.getItem('v2base') || 'https://myseed.tv').replace(/\/+$/, ''); }
   function fontScale(){ return parseFloat(LS.getItem('v2font') || '1') || 1; }
   function jget(k, d){ try { return JSON.parse(LS.getItem(k) || 'null') || d; } catch(e){ return d; } }
@@ -355,7 +356,7 @@
       row.strip.appendChild(c);
       row.items.push({ el:c, data:it });
     });
-    try { console.log('v2 row items=' + items.length); } catch(e){}
+    log('row items=' + items.length);
   }
 
   function loadRow(row, url, opts){
@@ -428,7 +429,7 @@
 
     setFocus(document.getElementById('q').closest('.search'));
     cur = { r:0, i:0 };
-    try { console.log('v2 home rows=' + rows.length + ' cont=' + cw.length + ' follow=' + fl.length + ' similar=' + sim.length); } catch(e){}
+    log('home rows=' + rows.length + ' cont=' + cw.length + ' follow=' + fl.length + ' similar=' + sim.length);
   }
 
   /* ---------- صفحة العمل ---------- */
@@ -446,7 +447,7 @@
       var watch = (d && d.watch) || (it.u.replace(/\/$/, '') + '/watch/');
       var q = (d && d.quals && d.quals.length) ? d.quals.sort().slice(-1)[0] : '';
       var res = (wd && +wd.t > 30) ? fmt(+wd.t) : '';
-      try { console.log('v2 item ' + t + ' watch=' + watch + ' quals=' + ((d && d.quals) || []).join(',')); } catch(e){}
+      log('item ' + t + ' watch=' + watch + ' quals=' + ((d && d.quals) || []).join(','));
       sheet.innerHTML =
         '<button class="back foc">↩ رجوع</button>' +
         (poster ? '<div class="poster"><img src="' + esc(poster) + '"></div>' : '') +
