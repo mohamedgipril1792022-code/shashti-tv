@@ -1,0 +1,23 @@
+name: patch22
+on:
+  push:
+    paths:
+      - '.github/workflows/patch22.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          python3 .github/patch22.py
+          git add web/index.html
+          git rm -q --ignore-unmatch .github/workflows/patch22.yml .github/patch22.py || true
+          git commit -m 'tv: thin gold focus ring, one card per series in continue row, posters'
+          git push origin HEAD:main
