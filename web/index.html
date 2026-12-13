@@ -463,9 +463,9 @@
     h.className = 'hero';
     h.setAttribute('tabindex', '0');
     h.innerHTML = '<img src="' + esc(it.p) + '"><div class="shade"></div>' +
-      '<div class="hi"><div class="k">' + u'مختار لك' + '</div><h1>' + esc(it.t) + '</h1>' +
+      '<div class="hi"><div class="k">' + 'مختار لك' + '</div><h1>' + esc(it.t) + '</h1>' +
       (it.sub ? '<div class="hm">' + esc(it.sub) + '</div>' : '') +
-      '<div class="ok">' + u'▶ شغّل' + '</div></div>';
+      '<div class="ok">' + '▶ شغّل' + '</div></div>';
     h.addEventListener('click', function(){ openItem(it); });
     HERO.el.innerHTML = '';
     HERO.el.appendChild(h);
@@ -868,11 +868,11 @@
             return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
           }).join('') + '</div>' : '');
       sheet.querySelector('.back').addEventListener('click', closeSheet);
-      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)) say(u'مش قادر أشغّل دلوقتي، جرّب تاني'); });
+      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)) say('مش قادر أشغّل دلوقتي، جرّب تاني'); });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
         b.addEventListener('click', function(){
           var lbl = b.textContent || '';
-          if(!playWatch(b.dataset.w, t + (lbl ? u' · ' + lbl : u''))) say(u'مش قادر أشغّل الحلقة دي دلوقتي');
+          if(!playWatch(b.dataset.w, t + (lbl ? ' · ' + lbl : ''))) say('مش قادر أشغّل الحلقة دي دلوقتي');
         });
       });
       sheet.querySelector('#fav').addEventListener('click', function(){
@@ -890,7 +890,7 @@
           try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
         });
         document.body.appendChild(bar);
-        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) say(u'مش قادر أشغّل دلوقتي، جرّب تاني'); });
+        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) say('مش قادر أشغّل دلوقتي، جرّب تاني'); });
         sheet.style.paddingBottom = '120px';
       }
       setFocus(sheet.querySelector('.back'));
