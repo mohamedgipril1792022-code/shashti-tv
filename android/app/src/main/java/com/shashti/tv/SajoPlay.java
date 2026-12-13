@@ -118,13 +118,21 @@ public final class SajoPlay {
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     while (true) {
-                        Socket s = null;
                         try {
-                            s = proxy.accept();
-                            handle(s);
+                            final Socket s = proxy.accept();
+                            Thread h = new Thread(new Runnable() {
+                                @Override public void run() {
+                                    try {
+                                        handle(s);
+                                    } catch (Throwable ignored) {
+                                    } finally {
+                                        try { s.close(); } catch (Throwable ignored) { }
+                                    }
+                                }
+                            });
+                            h.setDaemon(true);
+                            h.start();
                         } catch (Throwable ignored) {
-                        } finally {
-                            try { if (s != null) s.close(); } catch (Throwable ignored) { }
                         }
                     }
                 }
@@ -141,7 +149,7 @@ public final class SajoPlay {
 
     private static void handle(Socket s) {
         try {
-            s.setSoTimeout(20000);
+            s.setSoTimeout(8000);
             BufferedInputStream in = new BufferedInputStream(s.getInputStream());
             StringBuilder head = new StringBuilder();
             int ch, nl = 0;
@@ -155,6 +163,7 @@ public final class SajoPlay {
                 if (line.toLowerCase().startsWith("range:")) range = line.substring(6).trim();
             }
             String first = req.split("\r?\n")[0];
+            Log.i("sajo-play", "req " + first + " range=" + range);
             String path = first.split(" ").length > 1 ? first.split(" ")[1] : "";
             String u = param(path, "u"), r = param(path, "r");
             if (u.isEmpty()) { write(s.getOutputStream(), "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", null); return; }
