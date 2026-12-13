@@ -69,16 +69,24 @@ jobs:
               open("out.txt", "a").write("grant failed: %r" % (e,))
           adb("logcat", "-c")
           sh("am", "start", "-n", PKG + "/.MainActivity")
-          time.sleep(25)
+          for i in range(10):
+              time.sleep(6)
+              if "sajo-fetch" in adb("logcat", "-d"):
+                  break
+          time.sleep(12)
           shot("v2-phone-home.png")
           sh("input", "swipe", "540", "1500", "540", "700", "300")
-          time.sleep(4)
+          time.sleep(6)
           shot("v2-phone-item.png")
           sh("input", "tap", "540", "800")
-          time.sleep(8)
+          time.sleep(10)
           shot("v2-phone-back.png")
-          sh("input", "tap", "540", "1850")     # the fixed play bar on the title sheet
-          time.sleep(25)
+          for (x, y) in [(544, 1740), (544, 1850), (544, 1650)]:
+              sh("input", "tap", str(x), str(y))
+              time.sleep(15)
+              if "sajo-play" in adb("logcat", "-d"):
+                  break
+          time.sleep(15)
           shot("v2-phone-player.png")
           try:
               sh("wm", "size", "1920x1080")     # landscape
