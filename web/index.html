@@ -1374,9 +1374,12 @@
       return;
     }
     if(k === 'Escape' || code === 4 || code === 27){ if(mode === 'sheet'){ e.preventDefault(); closeSheet(); } return; }
+    /* sajo-sheet-nav: the movie screen used to answer up/down only, so left/right did nothing there */
     if(mode === 'sheet'){
-      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); sheetMove(0, 1); }
-      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); sheetMove(0, -1); }
+      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); spatial('down'); }
+      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); spatial('up'); }
+      else if(k === 'ArrowLeft' || code === 21){ e.preventDefault(); spatial('left'); }
+      else if(k === 'ArrowRight' || code === 22){ e.preventDefault(); spatial('right'); }
       return;
     }
     /* sajo-spatial: the arrow moves to the nearest thing in that direction, whatever the DOM order is */
