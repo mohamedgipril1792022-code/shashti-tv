@@ -88,6 +88,18 @@ jobs:
                   break
           time.sleep(15)
           shot("v2-phone-player.png")
+          sh("input", "tap", "540", "960")      # show the player controls
+          time.sleep(2)
+          sh("input", "tap", "877", "1827")     # the download button on the player
+          for i in range(8):
+              time.sleep(30)
+              if "download done" in adb("logcat", "-d"):
+                  break
+          shot("v2-phone-download.png")
+          try:
+              open("out.txt", "a").write(sh("ls", "-l", "/sdcard/Android/data/com.shashti.tv/files/"))
+          except Exception as e:
+              open("out.txt", "a").write("ls failed: %r" % (e,))
           try:
               sh("wm", "size", "1920x1080")     # landscape
               time.sleep(8)
