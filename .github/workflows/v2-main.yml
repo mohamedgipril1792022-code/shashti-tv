@@ -1,0 +1,40 @@
+name: Put the v2 page on main as index.html
+on:
+  push:
+    branches: [v2-main]
+    paths:
+      - .github/workflows/v2-main.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  cp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Copy the tested v2 page over index.html
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/v2-myseed/web/v2.html" -o /tmp/v2.html
+          ls -l /tmp/v2.html
+          sha256sum /tmp/v2.html
+          python3 - <<'PY'
+          import io
+          s = io.open('/tmp/v2.html', encoding='utf-8').read()
+          print('bytes', len(s))
+          for m in ('fillHero', 'byKey', 'koraParse', 'coolkora', 'play fallback', 'outline:2px solid'):
+              print(m, s.count(m))
+          assert s.count('koraParse') >= 1, 'koraParse missing'
+          assert s.count('byKey') >= 1, 'byKey missing'
+          assert s.count('fillHero') >= 1, 'fillHero missing'
+          io.open('web/index.html', 'w', encoding='utf-8').write(s)
+          PY
+          grep -c "koraParse" web/index.html
+          sha256sum web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already the v2 page"; else git commit -m "The v2 page becomes the latest page (index.html)"; git push origin HEAD:main; fi
+          git log --oneline -1
