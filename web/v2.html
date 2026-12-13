@@ -191,6 +191,33 @@
       if(!u || !t || seen[u]) continue;
       seen[u] = 1; out.push({ u:u, t:t, p:p });
     }
+    return groupSeries(out);
+  }
+
+  /* سلسلة واحدة = كارت واحد. الحلقات بتتجمع جوه العمل، مش صف كامل لكل حلقة. */
+  function seriesOf(title){
+    var m = String(title || '').match(/^(.*?)\s*(?:الحلقة|حلقة)\s*([0-9]+|[٠-٩]+)/);
+    if(!m) return null;
+    return { name: m[1].trim(), ep: parseInt(m[2].replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }), 10) || 0 };
+  }
+  function groupSeries(items){
+    var out = [], by = {};
+    items.forEach(function(it){
+      var s = seriesOf(it.t);
+      if(!s || !s.name){ out.push(it); return; }
+      var g = by[s.name];
+      if(!g){
+        g = by[s.name] = { u:it.u, t:s.name, p:it.p, eps:[], newest:0 };
+        out.push(g);
+      }
+      g.eps.push({ u:it.u, t:it.t, ep:s.ep, p:it.p });
+      if(s.ep >= g.newest){ g.newest = s.ep; g.u = it.u; if(it.p) g.p = it.p; }
+    });
+    out.forEach(function(g){
+      if(!g.eps) return;
+      g.eps.sort(function(a, b){ return b.ep - a.ep; });
+      g.badge = g.eps.length > 1 ? (g.eps.length + ' حلقة') : '';
+    });
     return out;
   }
 
@@ -458,9 +485,16 @@
         '<div class="acts">' +
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
-        '</div>';
+        '</div>' +
+        (it.eps && it.eps.length ? '<h2 style="margin:26px 0 10px;font-size:22px">الحلقات (' + it.eps.length + ')</h2>' +
+          '<div class="acts" id="eps">' + it.eps.slice(0, 40).map(function(e){
+            return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
+          }).join('') + '</div>' : '');
       sheet.querySelector('.back').addEventListener('click', closeSheet);
       sheet.querySelector('#play').addEventListener('click', function(){ location.href = watch; });
+      [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
+        b.addEventListener('click', function(){ location.href = b.dataset.w; });
+      });
       sheet.querySelector('#fav').addEventListener('click', function(){
         var on = toggleFollow({ u:it.u, t:t, p:poster });
         this.textContent = on ? '★ بتتابعه' : '☆ متابعة';
