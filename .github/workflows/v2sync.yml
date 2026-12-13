@@ -1,0 +1,26 @@
+name: v2sync
+on:
+  push:
+    paths:
+      - '.github/workflows/v2sync.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git fetch origin v2-myseed
+          git checkout -B v2-myseed origin/v2-myseed
+          cp web/index.html web/v2.html
+          wc -c web/v2.html
+          grep -c 'function koraParse' web/v2.html
+          git rm -q --ignore-unmatch .github/workflows/v2sync.yml || true
+          git add web/v2.html
+          git commit -m 'v2: the preview builds v2.html, so copy the new page there'
+          git push origin v2-myseed
