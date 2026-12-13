@@ -63,6 +63,10 @@ jobs:
           sh("pm", "clear", PKG)
           time.sleep(10)                       # the wipe finishes late and kills the app if we start early
           sh("am", "force-stop", PKG)
+          try:
+              sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+          except Exception as e:
+              open("out.txt", "a").write("grant failed: %r" % (e,))
           adb("logcat", "-c")
           sh("am", "start", "-n", PKG + "/.MainActivity")
           time.sleep(25)
