@@ -133,7 +133,7 @@
 <div id="app">
   <header>
     <div class="brand">ساجو<span>.</span></div>
-    <div class="search" id="searchBox"><input id="q" placeholder="ابحث في الموقع الأساسي…" autocomplete="off"></div>
+    <div class="search" id="searchBox"><input id="q" placeholder="ابحث في المحفوظ أو الموقع…" autocomplete="off"></div>
     <div class="gear" id="gear" title="الإعدادات">⚙</div>
   </header>
   <div id="banner"><span id="bannerText"></span><button class="btn foc" id="bannerBtn">بدّل الموقع الأساسي</button></div>
@@ -846,6 +846,41 @@
     cur = { r:0, i:0 };
   }
 
+  /* ---------- البحث الموحّد: نفس الخانة اللي فوق، النتايج بتظهر وأنت بتكتب ---------- */
+  var SQ = { q:'', seq:0 };
+  function searchHome(q){
+    q = (q || '').trim();
+    if(q === SQ.q) return;
+    SQ.q = q; SQ.seq++;
+    var seq = SQ.seq;
+    if(!q){ buildHome(); return; }
+    rows = [];
+    ROWS_EL.innerHTML = '';
+    siteOk();
+    var ql = q.toLowerCase();
+    var hits = allCached().filter(function(it){
+      return ((it.t || '') + ' ' + (it.u || '')).toLowerCase().indexOf(ql) >= 0;
+    });
+    var r = addRow('نتايج المحفوظ (' + hits.length + ')');
+    r.loaded = true;
+    fillRow(r, hits.slice(0, 80), { empty:'مفيش في المحفوظ — بيدوّر في الموقع…' });
+    setFocus(document.getElementById('q').closest('.search'));
+    cur = { r:0, i:0 };
+    log('search q=' + q + ' cached=' + hits.length);
+    if(hits.length) return;
+    var url = base() + '/find/?word=' + encodeURIComponent(q);
+    get(url).then(function(html){
+      if(seq !== SQ.seq) return;
+      var items = parseItems(html);
+      if(items.length) cachePut(url, items);
+      var r2 = addRow('من الموقع (' + items.length + ')');
+      r2.loaded = true;
+      fillRow(r2, items.slice(0, 80), { empty:'مفيش نتايج في الموقع برضه' });
+      cur = { r:1, i:0 };
+      log('search site q=' + q + ' n=' + items.length);
+    });
+  }
+
   function instantSearch(q){
     q = q.trim();
     if(q.length < 2) return;
@@ -954,12 +989,11 @@
   var qTimer = null;
   document.getElementById('q').addEventListener('input', function(){
     var v = this.value;
-    if(!PHONE) return;
     clearTimeout(qTimer);
-    qTimer = setTimeout(function(){ if(v.trim().length >= 3) instantSearch(v); }, 400);
+    qTimer = setTimeout(function(){ searchHome(v); }, 130);
   });
   document.getElementById('q').addEventListener('keydown', function(e){
-    if(e.key === 'Enter' || e.keyCode === 13){ e.preventDefault(); instantSearch(this.value); }
+    if(e.key === 'Enter' || e.keyCode === 13){ e.preventDefault(); searchHome(this.value); }
   });
   document.getElementById('searchBox').addEventListener('click', function(){ document.getElementById('q').focus(); });
 
