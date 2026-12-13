@@ -65,15 +65,18 @@ jobs:
           adb("logcat", "-c")
           sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
           rows = ""
-          for i in range(60):
+          for i in range(45):
               time.sleep(2)
-              rows = web()
+              rows = adb("logcat", "-d")
               if "v2 home rows=" in rows: break
-          print("== home\n" + rows[-3000:], flush=True)
+          print("== home\n" + "\n".join([l for l in rows.splitlines() if "v2 " in l or "diag" in l.lower()][-40:]), flush=True)
           open("v2-home.txt", "w").write(rows)
-          assert "v2 home rows=" in rows, "the v2 home never reported its rows"
-          time.sleep(14)
+          time.sleep(10)
           shot("v2-home.png")
+          focus = sh("dumpsys", "window")
+          open("v2-focus.txt", "w").write(focus)
+          print("focus:", [l for l in focus.splitlines() if "mCurrentFocus" in l], flush=True)
+          assert "v2 home rows=" in rows, "the v2 home never reported its rows"
           time.sleep(6)
           shot("v2-home2.png")
           # open the first card of the second row
@@ -83,8 +86,8 @@ jobs:
           time.sleep(1)
           sh("input", "keyevent", "23")
           time.sleep(10)
-          it = web()
-          print("== item\n" + it[-2000:], flush=True)
+          it = adb("logcat", "-d")
+          print("== item\n" + "\n".join([l for l in it.splitlines() if "v2 " in l][-20:]), flush=True)
           open("v2-item.txt", "w").write(it)
           shot("v2-item.png")
           assert "v2 item " in it, "the item sheet never opened"
@@ -109,6 +112,7 @@ jobs:
             v2-item.png
             v2-home.txt
             v2-item.txt
+            v2-focus.txt
             out.txt
       - uses: softprops/action-gh-release@v2
         if: always()
