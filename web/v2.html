@@ -648,6 +648,7 @@
 
     MROW = addRow('مباريات اليوم');
     MROW.loaded = true;
+    MROW.strip.classList.add('hstrip');
     MROW.el.hidden = true;
     try { renderMatches(); } catch(e){}
     try { matchRefresh(false); } catch(e){}
