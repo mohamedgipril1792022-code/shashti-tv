@@ -1,0 +1,123 @@
+name: Sajo v2 preview - myseed home
+on:
+  push:
+    branches: [v2-myseed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: v2-preview
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: v2 becomes the launcher (latest is not touched)
+        run: |
+          test -s web/v2.html
+          cp web/v2.html web/index.html
+          code=$(( 2000 + ${{ github.run_number }} ))
+          at=$(date +%s)
+          sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+          python3 ci/stamp.py "$code" "$at"
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk sajo-v2-preview.apk
+      - name: Publish to the v2 preview release (never latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2
+          name: "Sajo v2 preview - myseed"
+          body: "تجربة الشكل الجديد: الرئيسية صفحة واحدة فيها «كمّل اللي بدأته» وبعده أقسام myseed بترتيبها، بحث واحد فوق، صفحة عمل ببوستر وقصة وزرار شغّل. مش نسخة latest."
+          prerelease: true
+          make_latest: false
+          files: sajo-v2-preview.apk
+      - name: Prepare the emulator
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the check
+        run: |
+          cat > v2check.py <<'PY'
+          import subprocess, time
+          PKG = "com.shashti.tv"
+          def adb(*a): return subprocess.check_output(["adb"] + list(a), text=True, errors="replace")
+          def sh(*a): return adb("shell", *a)
+          def shot(name):
+              with open(name, "wb") as f: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
+          def web():
+              return adb("logcat", "-d", "-s", "chromium:I", "System.out:W")
+          adb("install", "-r", "shashti-tv.apk")
+          sh("wm", "size", "1280x720"); sh("wm", "density", "213")
+          sh("pm", "clear", PKG); time.sleep(2)
+          adb("logcat", "-c")
+          sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+          rows = ""
+          for i in range(60):
+              time.sleep(2)
+              rows = web()
+              if "v2 home rows=" in rows: break
+          print("== home\n" + rows[-3000:], flush=True)
+          open("v2-home.txt", "w").write(rows)
+          assert "v2 home rows=" in rows, "the v2 home never reported its rows"
+          time.sleep(14)
+          shot("v2-home.png")
+          time.sleep(6)
+          shot("v2-home2.png")
+          # open the first card of the second row
+          sh("input", "keyevent", "20")
+          time.sleep(1)
+          sh("input", "keyevent", "20")
+          time.sleep(1)
+          sh("input", "keyevent", "23")
+          time.sleep(10)
+          it = web()
+          print("== item\n" + it[-2000:], flush=True)
+          open("v2-item.txt", "w").write(it)
+          shot("v2-item.png")
+          assert "v2 item " in it, "the item sheet never opened"
+          print("PASS: v2 home built its rows and the item sheet opened", flush=True)
+          PY
+          printf '%s\n' 'python3 v2check.py > out.txt 2>&1' 'rc=$?' 'echo "::warning::$(tr "\n" "|" < out.txt | tail -c 1800)"' 'exit $rc' > run.sh
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb wait-for-device
+            sh run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v2-preview-proof
+          path: |
+            v2-home.png
+            v2-home2.png
+            v2-item.png
+            v2-home.txt
+            v2-item.txt
+            out.txt
+      - uses: softprops/action-gh-release@v2
+        if: always()
+        with:
+          tag_name: v2
+          name: "Sajo v2 preview - myseed"
+          prerelease: true
+          make_latest: false
+          files: |
+            v2-home.png
+            v2-home2.png
+            v2-item.png
