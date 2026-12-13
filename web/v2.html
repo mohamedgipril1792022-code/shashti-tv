@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ساجو</title>
+<style>
+  :root{
+    --bg:#0b0f14; --row:#111823; --ink:#f2f6fb; --dim:#93a3b8;
+    --accent:#e00613; --gold:#ffd54f; --card:150px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family:"Cairo","Noto Naskh Arabic",system-ui,sans-serif; direction:rtl}
+  body{overflow-x:hidden}
+  #app{min-height:100vh}
+  /* ---------- top bar ---------- */
+  header{position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:18px;
+    padding:14px 34px; background:linear-gradient(180deg,#0b0f14 60%,rgba(11,15,20,.86)); }
+  .brand{font-weight:900; font-size:26px; letter-spacing:.5px}
+  .brand span{color:var(--accent)}
+  .search{flex:1; max-width:640px; display:flex; align-items:center; gap:10px;
+    background:var(--row); border:2px solid transparent; border-radius:14px; padding:10px 16px}
+  .search.focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(255,213,79,.18)}
+  .search input{flex:1; background:transparent; border:0; outline:0; color:var(--ink);
+    font-family:inherit; font-size:19px; direction:rtl}
+  .search input::placeholder{color:var(--dim)}
+  .gear{width:52px; height:52px; border-radius:14px; background:var(--row); border:2px solid transparent;
+    color:var(--ink); font-size:22px; display:flex; align-items:center; justify-content:center; cursor:pointer}
+  .gear.focus{border-color:var(--gold); background:#1b2431}
+  /* ---------- rows ---------- */
+  main{padding:6px 0 80px}
+  .row{padding:10px 0 6px}
+  .row h2{margin:0; padding:0 34px 8px; font-size:22px; font-weight:800; color:var(--ink)}
+  .strip{display:flex; gap:14px; padding:6px 34px 14px; overflow-x:auto; overflow-y:hidden;
+    scroll-behavior:smooth; scrollbar-width:none}
+  .strip::-webkit-scrollbar{display:none}
+  .card{flex:0 0 auto; width:var(--card); border-radius:14px; overflow:hidden; background:var(--row);
+    border:3px solid transparent; cursor:pointer; position:relative; transition:transform .12s ease}
+  .card img{display:block; width:100%; height:calc(var(--card) * 1.5); object-fit:cover; background:#1b2431}
+  .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:56px; overflow:hidden}
+  .card.focus{border-color:var(--gold); transform:scale(1.06); z-index:5;
+    box-shadow:0 10px 28px rgba(0,0,0,.55)}
+  .card.plain img{display:none}
+  .card.plain .cap{height:auto; font-size:17px; font-weight:700; padding:16px}
+  .bar{position:absolute; left:0; right:0; bottom:0; height:6px; background:rgba(255,255,255,.16)}
+  .bar i{display:block; height:100%; background:var(--accent)}
+  .hint{padding:2px 34px 10px; color:var(--dim); font-size:15px}
+  .skel{padding:0 34px 14px; color:var(--dim); font-size:15px}
+  /* ---------- overlays ---------- */
+  .sheet{position:fixed; inset:0; z-index:50; background:rgba(4,7,10,.92); display:none;
+    padding:40px 60px; overflow:auto}
+  .sheet.on{display:block}
+  .sheet h1{margin:0 0 10px; font-size:30px}
+  .meta{color:var(--dim); font-size:17px; margin-bottom:16px}
+  .story{font-size:19px; line-height:1.9; max-width:1100px; color:#dbe6f3}
+  .big{margin-top:24px; display:inline-flex; align-items:center; gap:12px; background:var(--accent);
+    color:#fff; border:3px solid transparent; border-radius:16px; padding:16px 42px; font-size:24px;
+    font-weight:800; cursor:pointer}
+  .big.focus{border-color:var(--gold)}
+  .poster{float:left; width:230px; margin:0 0 18px 26px; border-radius:16px; overflow:hidden}
+  .poster img{width:100%; display:block}
+  .back{position:sticky; top:0; float:left; margin-left:10px; background:var(--row); color:var(--ink);
+    border:2px solid transparent; border-radius:12px; padding:10px 18px; font-size:18px; cursor:pointer; font-family:inherit}
+  .back.focus{border-color:var(--gold)}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; margin-top:18px}
+  .field{display:flex; align-items:center; gap:14px; margin:18px 0; font-size:19px}
+  .field input{flex:1; max-width:620px; background:var(--row); border:2px solid #24303f; border-radius:12px;
+    color:var(--ink); padding:12px 16px; font-size:18px; font-family:inherit; direction:ltr; text-align:left}
+  .field input.focus{border-color:var(--gold)}
+  .btn{background:var(--row); border:2px solid transparent; border-radius:12px; color:var(--ink);
+    padding:12px 22px; font-size:18px; font-family:inherit; cursor:pointer}
+  .btn.focus{border-color:var(--gold); background:#1b2431}
+  .btn.on{background:var(--accent)}
+  .empty{color:var(--dim); font-size:17px; padding:8px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">ساجو<span>.</span></div>
+    <div class="search" id="searchBox">
+      <input id="q" placeholder="ابحث في الموقع الأساسي…" autocomplete="off">
+    </div>
+    <div class="gear" id="gear" title="الإعدادات">⚙</div>
+  </header>
+  <main id="rows"></main>
+</div>
+
+<div class="sheet" id="sheet"></div>
+
+<script>
+/* ============================================================
+   ساجو ٢ — الرئيسية صفحة واحدة بتنزل لتحت: كمّل اللي بدأته،
+   وبعده أقسام الموقع الأساسي بترتيبها. كل حاجة بتتقري من الموقع
+   نفسه (نفس الدومين) عن طريق جسر التطبيق، مش تخمين.
+   ============================================================ */
+(function(){
+  'use strict';
+
+  const VERSION={n:'٠',date:'٠',created:''};
+  var LS = window.localStorage;
+  function base(){ return (LS.getItem('v2base') || 'https://myseed.tv').replace(/\/+$/, ''); }
+  function fontScale(){ return parseFloat(LS.getItem('v2font') || '1') || 1; }
+
+  /* أقسام myseed بترتيبها الحقيقي زي ما هي في منيو الموقع */
+  var SECTIONS = [
+    { g:'الأفلام', items:[
+      ['أفلام نتفليكس','/category/netflix/netflix-movies/'],
+      ['أفلام أجنبية','/category/foreign-movies/'],
+      ['أفلام آسيوية','/category/asian-movies/'],
+      ['أفلام تركية','/category/turkish-movies/'],
+      ['أفلام عربية','/category/arabic-movies/'],
+      ['أفلام كلاسيكية','/category/%d8%a7%d9%81%d9%84%d8%a7%d9%85-%d9%83%d9%84%d8%a7%d8%b3%d9%8a%d9%83%d9%8a%d9%87/'],
+      ['أفلام مدبلجة','/category/dubbed-movies/'],
+      ['أفلام هندية','/category/indian-movies/']
+    ]},
+    { g:'المسلسلات', items:[
+      ['مسلسلات نتفليكس','/category/netflix/netflix-series/'],
+      ['مسلسلات أجنبية','/category/foreign-series/'],
+      ['مسلسلات تركية','/category/turkish-series/'],
+      ['مسلسلات عربية','/category/arabic-series/'],
+      ['مسلسلات كرتون','/category/cartoon-series/'],
+      ['مسلسلات كورية','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%83%d9%88%d8%b1%d9%8a%d9%87/'],
+      ['مسلسلات مدبلجة','/category/dubbed-series/'],
+      ['مسلسلات مصرية','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%85%d8%b5%d8%b1%d9%8a%d9%87/'],
+      ['مسلسلات هندية','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%87%d9%86%d8%af%d9%8a%d9%87/']
+    ]},
+    { g:'رمضان', items:[
+      ['رمضان 2026','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d8%b1%d9%85%d8%b6%d8%a7%d9%86/ramadan-series-2026/'],
+      ['رمضان 2025','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d8%b1%d9%85%d8%b6%d8%a7%d9%86/ramadan-series-2025/'],
+      ['رمضان 2024','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d8%b1%d9%85%d8%b6%d8%a7%d9%86/ramadan-series-2024/'],
+      ['رمضان 2023','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d8%b1%d9%85%d8%b6%d8%a7%d9%86/ramadan-series-2023/']
+    ]},
+    { g:'المزيد', items:[
+      ['أفلام أنيميشن','/category/animation-movies/'],
+      ['مسلسلات كرتون','/category/cartoon-series/'],
+      ['مصارعة','/category/wwe-shows/'],
+      ['أغاني عربية','/category/arabic-songs/'],
+      ['برامج تلفزيونية','/category/%d8%a8%d8%b1%d8%a7%d9%85%d8%ac-%d8%aa%d9%84%d9%81%d8%b2%d9%8a%d9%88%d9%86%d9%8a%d8%a9/'],
+      ['مسرحيات عربية','/category/%d9%85%d8%b3%d8%b1%d8%ad%d9%8a%d8%a7%d8%aa-%d8%b9%d8%b1%d8%a8%d9%8a/']
+    ]}
+  ];
+
+  /* ---------- جسر التطبيق: تحميل صفحة من غير CORS ---------- */
+  var cbs = {};
+  window.__pageCb = function(id, html){ var f = cbs[id]; if(f){ delete cbs[id]; f(html || ''); } };
+  function get(url){
+    return new Promise(function(res){
+      if(!(window.Android && Android.fetchPage)){ res(''); return; }
+      var id = 'v' + Math.random().toString(36).slice(2);
+      var done = false;
+      cbs[id] = function(h){ if(!done){ done = true; res(h); } };
+      setTimeout(function(){ if(!done){ done = true; delete cbs[id]; res(''); } }, 25000);
+      try { Android.fetchPage(url, id); } catch(e){ if(!done){ done = true; delete cbs[id]; res(''); } }
+    });
+  }
+
+  /* ---------- قراءة كتالوج الموقع ---------- */
+  function parseItems(html){
+    if(!html) return [];
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    var out = [], seen = {};
+    var blocks = d.querySelectorAll('a.movie__block');
+    for(var i = 0; i < blocks.length; i++){
+      var a = blocks[i], img = a.querySelector('img');
+      var u = a.getAttribute('href') || '';
+      var t = (a.getAttribute('title') || (img && img.getAttribute('alt')) || '').trim();
+      var p = img ? (img.getAttribute('src') || img.getAttribute('data-src') || '') : '';
+      if(!u || !t || seen[u]) continue;
+      seen[u] = 1;
+      out.push({ u:u, t:t, p:p });
+    }
+    return out;
+  }
+
+  function parseTitle(html){
+    if(!html) return null;
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    function meta(sel){ var m = d.querySelector(sel); return m ? (m.getAttribute('content') || '') : ''; }
+    var h1 = d.querySelector('h1.post__name') || d.querySelector('h1');
+    var storyEl = d.querySelector('.post__story');
+    var watch = d.querySelector('a.watch__btn');
+    var poster = d.querySelector('.post__image img') || d.querySelector('.single__poster img');
+    return {
+      t: h1 ? h1.textContent.trim() : meta('meta[property="og:title"]'),
+      story: storyEl ? storyEl.textContent.trim() : meta('meta[property="og:description"]'),
+      poster: (poster && (poster.getAttribute('src') || poster.getAttribute('data-src'))) || meta('meta[property="og:image"]'),
+      watch: watch ? watch.getAttribute('href') : '',
+      cat: (function(){ var c = d.querySelector('.post__category a'); return c ? c.textContent.trim() : ''; })(),
+      date: (function(){ var s = d.querySelector('.as-info-value'); return s ? s.textContent.trim() : ''; })()
+    };
+  }
+
+  /* ---------- حالة التركيز ---------- */
+  var rows = [];          // [{el, items:[{el}], idx}]
+  var cur = { r:0, i:0 };
+  var mode = 'rows';      // rows | sheet
+
+  function focusables(){
+    if(mode === 'sheet'){
+      var s = document.getElementById('sheet');
+      return [].slice.call(s.querySelectorAll('.foc'));
+    }
+    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];
+    rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
+    return list;
+  }
+
+  function setFocus(el){
+    var prev = document.querySelector('.focus');
+    if(prev) prev.classList.remove('focus');
+    if(!el) return;
+    el.classList.add('focus');
+    var box = el.closest('.strip');
+    if(box){
+      var l = el.offsetLeft, w = el.offsetWidth, sl = box.scrollLeft, sw = box.clientWidth;
+      if(l - sl < 40) box.scrollLeft = l - 40;
+      else if(l + w - sl > sw - 40) box.scrollLeft = l + w - sw + 40;
+    } else {
+      try { el.scrollIntoView({ block:'nearest' }); } catch(e){}
+    }
+  }
+
+  function go(r, i){
+    if(mode === 'sheet'){ sheetMove(r, i); return; }
+    r = Math.max(0, Math.min(rows.length - 1, r));
+    // skip empty rows
+    var guard = 0;
+    while(rows[r] && rows[r].items.length === 0 && guard++ < rows.length){ r += (r > cur.r ? 1 : -1); }
+    if(!rows[r] || rows[r].items.length === 0) return;
+    cur.r = r;
+    cur.i = Math.max(0, Math.min(rows[r].items.length - 1, i));
+    setFocus(rows[r].items[cur.i].el);
+  }
+
+  /* ---------- بناء الصفحة ---------- */
+  var ROWS_EL = document.getElementById('rows');
+
+  function addRow(title){
+    var wrap = document.createElement('section');
+    wrap.className = 'row';
+    var h = document.createElement('h2');
+    h.textContent = title;
+    var strip = document.createElement('div');
+    strip.className = 'strip';
+    var skel = document.createElement('div');
+    skel.className = 'skel';
+    skel.textContent = 'بيحمّل…';
+    strip.appendChild(skel);
+    wrap.appendChild(h);
+    wrap.appendChild(strip);
+    ROWS_EL.appendChild(wrap);
+    var row = { el:wrap, strip:strip, items:[], loaded:false, url:'' };
+    rows.push(row);
+    return row;
+  }
+
+  function fillRow(row, items){
+    row.items = [];
+    row.strip.innerHTML = '';
+    if(!items.length){
+      var e = document.createElement('div');
+      e.className = 'skel';
+      e.textContent = 'مفيش حاجة ظاهرة هنا دلوقتي';
+      row.strip.appendChild(e);
+      return;
+    }
+    items.forEach(function(it){
+      var c = document.createElement('div');
+      c.className = 'card' + (it.p ? '' : ' plain');
+      c.setAttribute('tabindex', '0');
+      var img = document.createElement('img');
+      img.loading = 'lazy';
+      if(it.p) img.src = it.p;
+      var cap = document.createElement('div');
+      cap.className = 'cap';
+      cap.textContent = it.t;
+      c.appendChild(img);
+      c.appendChild(cap);
+      if(it.prog){
+        var b = document.createElement('div');
+        b.className = 'bar';
+        var f = document.createElement('i');
+        f.style.width = Math.round(it.prog * 100) + '%';
+        b.appendChild(f);
+        c.appendChild(b);
+      }
+      c.addEventListener('click', function(){ openItem(it); });
+      row.strip.appendChild(c);
+      row.items.push({ el:c, data:it });
+    });
+    try{console.log('v2 row items=' + items.length);}catch(e){}
+    var note = document.createElement('div');
+    note.className = 'hint';
+    row.el.appendChild(note);
+  }
+
+  function loadRow(row, url, label){
+    if(row.loaded) return;
+    row.loaded = true;
+    row.url = url;
+    get(url).then(function(html){
+      var items = parseItems(html);
+      fillRow(row, items);
+      if(!items.length && label) row.el.querySelector('.skel, .hint') && null;
+    });
+  }
+
+  /* كمّل اللي بدأته: من سجل التطبيق نفسه */
+  function continueRow(){
+    var row = addRow('كمّل اللي بدأته');
+    var raw = '{}';
+    try { raw = (window.Android && Android.watchList) ? (Android.watchList() || '{}') : '{}'; } catch(e){}
+    var data = {};
+    try { data = JSON.parse(raw) || {}; } catch(e){}
+    var items = [];
+    Object.keys(data).forEach(function(u){
+      var o = data[u] || {};
+      var d = +o.d || 0, t = +o.t || 0;
+      if(!(d >= 600)) return;                       // نفس قاعدة التطبيق: أقل من ١٠ دقايق مش «بدأته»
+      if(o.contentType === 'music' || o.contentType === 'clip') return;
+      items.push({ u:u, t:(o.title || u), p:'', prog: d ? Math.min(1, t / d) : 0 });
+    });
+    row.loaded = true;
+    fillRow(row, items.slice(0, 20));
+  }
+
+  function buildHome(){
+    rows = [];
+    ROWS_EL.innerHTML = '';
+    continueRow();
+    SECTIONS.forEach(function(group){
+      group.items.forEach(function(pair){
+        var row = addRow(pair[0]);
+        row.pending = base() + pair[1];
+        row.sectionName = group.g;
+      });
+    });
+    // lazy: load a row's content when it comes near the viewport
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          var row = rows.filter(function(r){ return r.el === en.target; })[0];
+          if(row && row.pending) loadRow(row, row.pending, row.sectionName);
+        }
+      });
+    }, { rootMargin:'600px' });
+    rows.forEach(function(r){ if(r.pending) io.observe(r.el); });
+    // first two rows now, so the screen is never empty
+    rows.slice(0, 3).forEach(function(r){ if(r.pending) loadRow(r, r.pending, r.sectionName); });
+    setFocus(document.getElementById('q').closest('.search'));
+    cur = { r:0, i:0 };
+    try{console.log('v2 home rows=' + rows.length);}catch(e){}
+  }
+
+  /* ---------- صفحة العمل ---------- */
+  function openItem(it){
+    var sheet = document.getElementById('sheet');
+    mode = 'sheet';
+    sheet.classList.add('on');
+    sheet.innerHTML = '<button class="back foc">↩ رجوع</button><div class="meta">بيحمّل…</div>';
+    sheet.querySelector('.back').addEventListener('click', closeSheet);
+    get(it.u).then(function(html){
+      var d = parseTitle(html);
+      var t = (d && d.t) || it.t;
+      var poster = (d && d.poster) || it.p;
+      var story = (d && d.story) || '';
+      var watch = (d && d.watch) || (it.u.replace(/\/$/, '') + '/watch/');
+      try{console.log('v2 item ' + t + ' watch=' + watch);}catch(e){}
+      sheet.innerHTML =
+        '<button class="back foc">↩ رجوع</button>' +
+        (poster ? '<div class="poster"><img src="' + poster + '"></div>' : '') +
+        '<h1>' + esc(t) + '</h1>' +
+        '<div class="meta">' + esc((d && d.cat) || '') + ((d && d.date) ? ' · ' + esc(d.date) : '') + '</div>' +
+        '<div class="story">' + esc(story) + '</div>' +
+        '<div><button class="big foc" id="play">▶ شغّل</button></div>';
+      sheet.querySelector('.back').addEventListener('click', closeSheet);
+      var play = sheet.querySelector('#play');
+      play.addEventListener('click', function(){ location.href = watch; });
+      setFocus(sheet.querySelector('.back'));
+      cur = { r:0, i:0 };
+    });
+  }
+
+  function closeSheet(){
+    mode = 'rows';
+    var sheet = document.getElementById('sheet');
+    sheet.classList.remove('on');
+    sheet.innerHTML = '';
+    go(cur.r, cur.i);
+  }
+
+  /* ---------- البحث ---------- */
+  function search(){
+    var q = document.getElementById('q').value.trim();
+    if(!q) return;
+    var sheet = document.getElementById('sheet');
+    mode = 'sheet';
+    sheet.classList.add('on');
+    sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>بحث: ' + esc(q) + '</h1><div class="meta">بيدوّر في الموقع…</div>';
+    sheet.querySelector('.back').addEventListener('click', closeSheet);
+    get(base() + '/find/?word=' + encodeURIComponent(q)).then(function(html){
+      var items = parseItems(html);
+      var g = '<div class="grid">';
+      items.slice(0, 60).forEach(function(it, k){
+        g += '<div class="card foc" data-u="' + esc(it.u) + '" data-t="' + esc(it.t) + '" data-p="' + esc(it.p) + '">' +
+             (it.p ? '<img src="' + esc(it.p) + '">' : '') + '<div class="cap">' + esc(it.t) + '</div></div>';
+      });
+      g += '</div>';
+      sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>بحث: ' + esc(q) + '</h1>' +
+        '<div class="meta">' + items.length + ' نتيجة</div>' + (items.length ? g : '<div class="empty">مفيش نتايج</div>');
+      sheet.querySelector('.back').addEventListener('click', closeSheet);
+      [].slice.call(sheet.querySelectorAll('.card')).forEach(function(c){
+        c.addEventListener('click', function(){
+          openItem({ u:c.dataset.u, t:c.dataset.t, p:c.dataset.p });
+        });
+      });
+      setFocus(sheet.querySelector('.back'));
+      cur = { r:0, i:0 };
+    });
+  }
+
+  /* ---------- الإعدادات ---------- */
+  function settings(){
+    var sheet = document.getElementById('sheet');
+    mode = 'sheet';
+    sheet.classList.add('on');
+    var an = false, intro = true;
+    try { an = !!(window.Android && Android.autoNext && Android.autoNext()); } catch(e){}
+    try { intro = !!(window.Android && Android.introAuto && Android.introAuto()); } catch(e){}
+    sheet.innerHTML =
+      '<button class="back foc">↩ رجوع</button>' +
+      '<h1>الإعدادات</h1>' +
+      '<div class="field"><span>الموقع الأساسي</span><input id="burl" class="foc" value="' + esc(base()) + '"></div>' +
+      '<div class="field"><span>حجم الخط</span>' +
+        '<button class="btn foc" id="fminus">A−</button><button class="btn foc" id="fplus">A+</button>' +
+        '<span class="meta" id="fpct">' + Math.round(fontScale() * 100) + '%</span></div>' +
+      '<div class="field"><span>الحلقة اللي بعدها</span>' +
+        '<button class="btn foc ' + (an ? 'on' : '') + '" id="an">' + (an ? 'شغّالة' : 'مقفولة') + '</button></div>' +
+      '<div class="field"><span>تخطي المقدمة</span>' +
+        '<button class="btn foc ' + (intro ? 'on' : '') + '" id="intro">' + (intro ? 'شغّال' : 'مقفول') + '</button></div>' +
+      '<div class="field"><span>الصوت</span><span class="meta">من ريموت التلفزيون (زر الصوت) — بيشتغل في أي وقت</span></div>';
+    sheet.querySelector('.back').addEventListener('click', closeSheet);
+    var inp = sheet.querySelector('#burl');
+    inp.addEventListener('change', function(){
+      var v = inp.value.trim();
+      if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      LS.setItem('v2base', v.replace(/\/+$/, ''));
+      buildHome();
+    });
+    sheet.querySelector('#fplus').addEventListener('click', function(){ setFont(fontScale() + 0.1); });
+    sheet.querySelector('#fminus').addEventListener('click', function(){ setFont(fontScale() - 0.1); });
+    sheet.querySelector('#an').addEventListener('click', function(){
+      var on = !(this.classList.contains('on'));
+      this.classList.toggle('on', on); this.textContent = on ? 'شغّالة' : 'مقفولة';
+      try { Android.setAutoNext(on); } catch(e){}
+    });
+    sheet.querySelector('#intro').addEventListener('click', function(){
+      var on = !(this.classList.contains('on'));
+      this.classList.toggle('on', on); this.textContent = on ? 'شغّال' : 'مقفول';
+      try { Android.setIntroAuto(on); } catch(e){}
+    });
+    setFocus(sheet.querySelector('.back'));
+    cur = { r:0, i:0 };
+  }
+
+  function setFont(v){
+    v = Math.max(0.8, Math.min(1.6, Math.round(v * 10) / 10));
+    LS.setItem('v2font', String(v));
+    document.documentElement.style.setProperty('--card', Math.round(150 * v) + 'px');
+    var p = document.getElementById('fpct');
+    if(p) p.textContent = Math.round(v * 100) + '%';
+  }
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ---------- التنقل بالريموت ---------- */
+  function sheetMove(r, i){
+    var list = focusables();
+    if(!list.length) return;
+    var at = list.indexOf(document.querySelector('.focus'));
+    if(at < 0) at = 0;
+    setFocus(list[Math.max(0, Math.min(list.length - 1, at + i))]);
+  }
+
+  document.addEventListener('keydown', function(e){
+    var k = e.key;
+    var code = e.keyCode;
+    if(k === 'Enter' || code === 13 || code === 23){
+      var f = document.querySelector('.focus');
+      if(f){
+        e.preventDefault();
+        if(f.tagName === 'INPUT'){ if(f.id === 'q') search(); return; }
+        f.click();
+      }
+      return;
+    }
+    if(k === 'Escape' || code === 4 || code === 27){ if(mode === 'sheet'){ e.preventDefault(); closeSheet(); } return; }
+
+    if(mode === 'sheet'){
+      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); sheetMove(0, 1); }
+      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); sheetMove(0, -1); }
+      return;
+    }
+
+    if(k === 'ArrowLeft' || code === 21){
+      e.preventDefault();
+      if(cur.r === 0 && cur.i === 0) { go(0, 0); return; }
+      go(cur.r, cur.i + 1);
+    } else if(k === 'ArrowRight' || code === 22){
+      e.preventDefault();
+      if(cur.r === 0 && cur.i === 0) return;
+      go(cur.r, cur.i - 1);
+    } else if(k === 'ArrowDown' || code === 20){
+      e.preventDefault();
+      if(cur.r === 0 && cur.i === 0){ go(1, 0); return; }
+      go(cur.r + 1, cur.i);
+    } else if(k === 'ArrowUp' || code === 19){
+      e.preventDefault();
+      if(cur.r === 0) { setFocus(document.getElementById('q').closest('.search')); cur = { r:0, i:0 }; return; }
+      go(cur.r - 1, cur.i);
+    }
+  }, true);
+
+  document.getElementById('gear').addEventListener('click', settings);
+  document.getElementById('q').addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.keyCode === 13){ e.preventDefault(); search(); }
+  });
+  document.getElementById('searchBox').addEventListener('click', function(){
+    var i = document.getElementById('q'); i.focus();
+  });
+
+  setFont(fontScale());
+  buildHome();
+})();
+</script>
+</body>
+</html>
