@@ -3153,10 +3153,10 @@ public class MainActivity extends Activity {
         int uid = -1;
         try { uid = getLaunchedFromUid(); } catch (Throwable ignored) { }
         if (uid != android.os.Process.myUid() && uid != 2000 && uid != 0) {
-            Log.i("sajo-play", "test intent refused uid=" + uid);
+            android.util.Log.i("sajo-play", "test intent refused uid=" + uid);
             return;
         }
-        Log.i("sajo-play", "test download " + dl);
+        android.util.Log.i("sajo-play", "test download " + dl);
         SajoPlay.download(this, dl, it.getStringExtra("sajo_name"));
     }
 
