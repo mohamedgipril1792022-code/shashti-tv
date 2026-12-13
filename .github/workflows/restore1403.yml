@@ -1,0 +1,29 @@
+name: restore1403
+on:
+  push:
+    paths:
+      - '.github/workflows/restore1403.yml'
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: take the working page out of v1403
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download v1403 -R "$GITHUB_REPOSITORY" -p '*.apk' -D out --clobber
+          cd out && unzip -o -q shashti-tv.apk assets/index.html && cd ..
+          wc -c out/assets/index.html
+          grep -c 'function applyTheme(' out/assets/index.html
+          cp out/assets/index.html web/index.html
+      - name: commit
+        run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git rm -q .github/workflows/restore1403.yml
+          git add web/index.html
+          git commit -m 'restore the working 1403 page'
+          git push
