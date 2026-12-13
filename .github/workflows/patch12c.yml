@@ -1,0 +1,30 @@
+name: patch12c
+on:
+  push:
+    paths:
+      - '.github/workflows/patch12c.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          for i in 1 2 3; do
+            git checkout -- . || true
+            git clean -fd .github || true
+            git pull --rebase origin main || true
+            python3 .github/patch12.py || exit 1
+            python3 .github/patch12b.py || exit 1
+            git add web/index.html .github/workflows/tvshot3.yml
+            git rm -q --ignore-unmatch .github/workflows/patch12c.yml .github/workflows/patch12.yml .github/patch12.py .github/patch12b.py
+            git commit -m 'about: download QR; settings sheet fully opaque; screenshots reach health and QR' || true
+            if git push; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
