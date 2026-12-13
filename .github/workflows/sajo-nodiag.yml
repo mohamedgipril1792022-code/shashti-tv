@@ -1,0 +1,49 @@
+name: Sajo - take the diagnostic strip out, keep the scrolling
+on:
+  push:
+    branches: [sajo-nodiag]
+    paths:
+      - .github/workflows/sajo-nodiag.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Remove the key strip
+        run: |
+          python3 - <<'PY'
+          import io, re
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-diag-strip" not in s:
+              print("already clean"); raise SystemExit(0)
+          pat = re.compile(
+              r"        if \(code == KeyEvent\.KEYCODE_DPAD_UP \|\| code == KeyEvent\.KEYCODE_DPAD_DOWN\n"
+              r"(?:.*\n)*?"
+              r"            if \(e\.getAction\(\) == KeyEvent\.ACTION_DOWN\) keyDiagPage\(code\);\n"
+              r"        \}\n")
+          s2, n = pat.subn("", s, count=1)
+          if n != 1:
+              raise SystemExit("key block not removed (%d)" % n)
+          s = s2
+          i = s.find("    /* sajo-diag-strip:")
+          j = s.find("    private void diag(String l) {", i)
+          if i < 0 or j < 0 or j <= i:
+              raise SystemExit("helper block not found")
+          s = s[:i] + s[j:]
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("strip removed")
+          PY
+          grep -c "sajo-diag-strip\|keyDiagShow\|keyDiagPage" android/app/src/main/java/com/shashti/tv/MainActivity.java || echo "0 (clean)"
+          grep -c "sajo-rows" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add android/app/src/main/java/com/shashti/tv/MainActivity.java
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Take the diagnostic key strip out (the scrolling fix stays)"; git push origin HEAD:main; fi
+          git log --oneline -1
