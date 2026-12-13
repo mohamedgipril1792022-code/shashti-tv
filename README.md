@@ -8,3 +8,5 @@
 كل push على main بيبني APK جديد وينشر صفحة الويب تلقائيًا.
 
 <!-- latest build: v2 page, 2094 content -->
+
+<!-- rows: UP/DOWN go to the page -->
