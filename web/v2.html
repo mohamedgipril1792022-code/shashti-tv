@@ -640,6 +640,12 @@
       fillRow(rf, fl.map(function(f){ return { u:f.u, t:f.t, p:f.p, badge:f.newBadge || '' }; }));
     }
 
+    MROW = addRow('مباريات اليوم');
+    MROW.loaded = true;
+    MROW.el.hidden = true;
+    try { renderMatches(); } catch(e){}
+    try { matchRefresh(false); } catch(e){}
+
     var sim = similarItems();
     if(sim.length){
       var rs = addRow('زي اللي شوفته');
@@ -647,32 +653,26 @@
       fillRow(rs, sim);
     }
 
-    /* الترتيب المطلوب: العربي الأول بعد الصفوف الشخصية، وبعدين باقي أقسام myseed بترتيبها */
-    var AR_FIRST = ['أفلام عربية', 'مسلسلات عربية', 'مسلسلات مصرية', 'رمضان'];
-    function arRank(n){
-      for(var i = 0; i < AR_FIRST.length; i++){
-        if(n === AR_FIRST[i]) return i;
-        if(AR_FIRST[i] === 'رمضان' && n.indexOf('رمضان') === 0) return i;
-      }
-      return -1;
-    }
+    /* ترتيب الرئيسية المتفق عليه: العربي الأول، وبعدين نتفليكس وتركي وأجنبي، وبعدين الباقي */
+    var ORDER = [
+      'أفلام عربية', 'مسلسلات عربية', 'مسلسلات مصرية',
+      'رمضان 2026', 'رمضان 2025', 'رمضان 2024', 'رمضان 2023',
+      'أفلام نتفليكس', 'مسلسلات نتفليكس', 'مسلسلات تركية',
+      'أفلام أجنبية', 'مسلسلات أجنبية'
+    ];
     var allSecs = [];
     SECTIONS.forEach(function(group){ group.items.forEach(function(pair){ allSecs.push(pair); }); });
-    var arSecs = allSecs.filter(function(p){ return arRank(p[0]) >= 0; })
-                       .sort(function(a, b){ return arRank(a[0]) - arRank(b[0]); });
-    var restSecs = allSecs.filter(function(p){ return arRank(p[0]) < 0; });
-    arSecs.forEach(function(pair){
+    var used = {};
+    ORDER.forEach(function(name){
+      var pair = allSecs.filter(function(x){ return x[0] === name; })[0];
+      if(!pair || used[name]) return;
+      used[name] = 1;
       var row = addRow(pair[0]);
       row.pending = base() + pair[1];
     });
-
-    MROW = addRow('مباريات اليوم');
-    MROW.loaded = true;
-    MROW.el.hidden = true;
-    try { renderMatches(); } catch(e){}
-    try { matchRefresh(false); } catch(e){}
-
-    restSecs.forEach(function(pair){
+    allSecs.forEach(function(pair){
+      if(used[pair[0]]) return;
+      used[pair[0]] = 1;
       var row = addRow(pair[0]);
       row.pending = base() + pair[1];
     });
