@@ -800,7 +800,11 @@
         var bar = document.createElement('div');
         bar.id = 'playBar';
         bar.className = 'on';
-        bar.innerHTML = '<button class="big" id="play2">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>';
+        bar.innerHTML = '<button class="big" id="play2">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
+          '<button class="big alt" id="dl2">⬇ تحميل</button>';
+        bar.querySelector('#dl2').addEventListener('click', function(){
+          try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
+        });
         document.body.appendChild(bar);
         bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) location.href = watch; });
         sheet.style.paddingBottom = '120px';
