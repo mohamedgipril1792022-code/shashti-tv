@@ -1,0 +1,22 @@
+name: oneoff fetch edit
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2-myseed
+      - name: point fetchPage at SajoNet.fetch
+        run: |
+          f=android/app/src/main/java/com/shashti/tv/MainActivity.java
+          perl -0777 -i -pe 's/String html = "";\n\s*try \{.*?catch \(Exception ignored\) \{ \}/String html = SajoNet.fetch(url);   \/* sajo-fetch1: timeouts, one retry, any 2xx and a log line live in SajoNet *\//s' "$f"
+          grep -n 'SajoNet.fetch' "$f"
+          git config user.name sajo-bot
+          git config user.email bot@localhost
+          git add "$f"
+          git commit -m "sajo-fetch1: fetchPage uses SajoNet.fetch (timeouts, retry, any 2xx, log)"
+          git push
