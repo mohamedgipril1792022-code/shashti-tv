@@ -9,34 +9,37 @@
          --gold:#ffd54f; --card:150px; }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
-    font-family:"Cairo","Noto Naskh Arabic",system-ui,sans-serif; direction:rtl}
+    font-family:"Cairo","Noto Naskh Arabic",system-ui,sans-serif; direction:rtl;
+    max-width:100%; overflow-x:hidden}
   #app{min-height:100vh}
   header{position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:18px;
-    padding:14px 34px; background:linear-gradient(180deg,#0b0f14 62%,rgba(11,15,20,.86))}
+    padding:14px 34px; background:linear-gradient(180deg,#0b0f14 62%,rgba(11,15,20,.86));
+    flex-wrap:wrap; min-width:0; max-width:100%}
   .brand{font-weight:900; font-size:26px} .brand span{color:var(--accent)}
-  .search{flex:1; max-width:640px; display:flex; align-items:center; gap:10px;
+  .search{flex:1 1 220px; min-width:0; max-width:640px; display:flex; align-items:center; gap:10px;
     background:var(--row); border:2px solid transparent; border-radius:14px; padding:10px 16px}
   .search.focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(255,213,79,.18)}
-  .search input{flex:1; background:transparent; border:0; outline:0; color:var(--ink);
+  .search input{flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--ink);
     font-family:inherit; font-size:19px}
   .search input::placeholder{color:var(--dim)}
   .gear{width:52px; height:52px; border-radius:14px; background:var(--row); border:2px solid transparent;
     color:var(--ink); font-size:22px; display:flex; align-items:center; justify-content:center; cursor:pointer}
   .gear.focus{border-color:var(--gold); background:#1b2431}
-  #banner{display:none; margin:10px 34px 0; padding:14px 18px; border-radius:14px;
+  #banner{display:none; margin:10px 34px 0; padding:14px 18px; border-radius:14px; max-width:calc(100% - 68px);
     background:#3a1d1d; border:2px solid #7a2b2b; font-size:18px}
-  #banner.on{display:flex; align-items:center; gap:16px; justify-content:space-between}
+  #banner.on{display:flex; align-items:center; gap:16px; justify-content:space-between; flex-wrap:wrap}
+  #bannerText{flex:1 1 200px; min-width:0; overflow-wrap:anywhere}
   main{padding:6px 0 90px}
   .row{padding:10px 0 6px}
   .row h2{margin:0; padding:0 34px 8px; font-size:22px; font-weight:800}
-  .strip{display:flex; gap:14px; padding:6px 34px 14px; overflow-x:auto; overflow-y:hidden;
+  .strip{display:flex; gap:14px; padding:6px 34px 14px; overflow-x:auto; overflow-y:hidden; max-width:100%;
     scroll-behavior:smooth; scrollbar-width:none}
   .strip::-webkit-scrollbar{display:none}
   .card{flex:0 0 auto; width:var(--card); border-radius:14px; overflow:hidden; background:var(--row);
     border:3px solid transparent; cursor:pointer; position:relative; transition:transform .12s ease}
   .card img{display:block; width:100%; height:calc(var(--card) * 1.5); object-fit:cover; background:#1b2431}
   .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:56px; overflow:hidden}
-  .mcard{position:relative; flex:0 0 190px; display:block; background:var(--row); border:1px solid #1d2634;
+  .mcard{position:relative; flex:0 0 190px; max-width:78vw; display:block; background:var(--row); border:1px solid #1d2634;
     border-radius:14px; padding:10px 12px; text-decoration:none; color:var(--ink)}
   .mcard .mlg{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .mcard .mteams{display:flex; align-items:center; justify-content:center; gap:12px; margin:8px 0 4px}
@@ -87,15 +90,15 @@
   /* ---------- الموبايل: عمودي، ٣ كروت في الصف، لمس ---------- */
   body.phone header{padding:10px 12px; gap:10px; flex-wrap:wrap}
   body.phone .brand{font-size:21px}
-  body.phone .search{max-width:none; flex:1 1 100%; order:3; padding:12px 14px; border-radius:14px}
+  body.phone .search{max-width:none; min-width:0; flex:1 1 100%; order:3; padding:12px 14px; border-radius:14px}
   body.phone .search input{font-size:17px}
   body.phone .gear{width:46px; height:46px}
   body.phone main{padding-bottom:40px}
   body.phone .row{padding:6px 0 2px}
   body.phone .row h2{font-size:18px; padding:0 14px 6px}
-  body.phone .strip{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+  body.phone .strip{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
     overflow:visible; padding:0 14px 12px; scroll-behavior:auto}
-  body.phone .card{width:auto; border-radius:12px; border-width:0}
+  body.phone .card{width:auto; min-width:0; border-radius:12px; border-width:0}
   body.phone .card img{height:auto; aspect-ratio:2/3}
   body.phone .card .cap{font-size:12.5px; height:44px; padding:6px 7px}
   body.phone .card .sub{font-size:11px; height:30px; padding:0 7px 6px}
@@ -196,8 +199,8 @@
       if(!(window.Android && Android.fetchPage)){ res(''); return; }
       var id = 'v' + Math.random().toString(36).slice(2), done = false;
       cbs[id] = function(h){ if(!done){ done = true; res(h); } };
-      setTimeout(function(){ if(!done){ done = true; delete cbs[id]; res(''); } }, 20000);
-      try { Android.fetchPage(url, id); } catch(e){ if(!done){ done = true; delete cbs[id]; res(''); } }
+      setTimeout(function(){ if(!done){ done = true; delete cbs[id]; log('fetchfail timeout ' + url); res(''); } }, 20000);
+      try { Android.fetchPage(url, id); } catch(e){ log('fetchfail throw ' + url + ' ' + e); if(!done){ done = true; delete cbs[id]; res(''); } }
     });
   }
 
