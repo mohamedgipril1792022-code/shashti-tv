@@ -157,6 +157,25 @@ jobs:
               time.sleep(2)
           except Exception as e:
               open("out.txt", "a").write("landscape failed: %r" % (e,))
+          sh("setprop", "debug.shashti.tv", "1")      # real TV mode: the remote is the only input
+          sh("am", "force-stop", PKG)
+          time.sleep(2)
+          sh("wm", "size", "1920x1080")
+          sh("wm", "density", "240")
+          time.sleep(2)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(22)
+          shot("v2-tv-home.png")
+          sh("input", "keyevent", "20")
+          time.sleep(2)
+          shot("v2-tv-down1.png")
+          sh("input", "keyevent", "22")
+          time.sleep(2)
+          shot("v2-tv-right.png")
+          sh("input", "keyevent", "20")
+          time.sleep(2)
+          shot("v2-tv-down2.png")
+          sh("setprop", "debug.shashti.tv", "0")
           logs = adb("logcat", "-d")
           import re
           keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView|sajo", l, re.I)]
@@ -194,6 +213,10 @@ jobs:
             v2-phone-land.png
             v2-phone-player.png
             v2-phone-download.png
+            v2-tv-home.png
+            v2-tv-down1.png
+            v2-tv-right.png
+            v2-tv-down2.png
             v2-phone-log.txt
             out.txt
       - uses: softprops/action-gh-release@v2
@@ -216,5 +239,9 @@ jobs:
             v2-phone-land.png
             v2-phone-player.png
             v2-phone-download.png
+            v2-tv-home.png
+            v2-tv-down1.png
+            v2-tv-right.png
+            v2-tv-down2.png
             v2-phone-log.txt
             out.txt
