@@ -1,0 +1,23 @@
+name: patch23
+on:
+  push:
+    paths:
+      - '.github/workflows/patch23.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          python3 .github/patch23.py
+          git add web/index.html
+          git rm -q --ignore-unmatch .github/workflows/patch23.yml .github/patch23.py || true
+          git commit -m 'player: fall back to the watch page inside the app when the stream cannot be resolved'
+          git push origin HEAD:main
