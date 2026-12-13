@@ -1,0 +1,151 @@
+name: Sajo rows - load the next row on demand, scroll it in, and show the key strip
+on:
+  push:
+    branches: [sajo-rows2]
+    paths:
+      - .github/workflows/sajo-rows2.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the page and the key strip
+        run: |
+          python3 - <<'PY'
+          import io
+          # ---------- the page: load the row we are heading to, and bring it into view ----------
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-rows2" not in s:
+              old_focus = """    var box = el.closest('.strip');
+    if(box){
+      var l = el.offsetLeft, w = el.offsetWidth, sl = box.scrollLeft, sw = box.clientWidth;
+      if(l - sl < 40) box.scrollLeft = l - 40;
+      else if(l + w - sl > sw - 40) box.scrollLeft = l + w - sw + 40;
+    } else { try { el.scrollIntoView({ block:'nearest' }); } catch(e){} }"""
+              new_focus = """    var box = el.closest('.strip');
+    if(box){
+      var l = el.offsetLeft, w = el.offsetWidth, sl = box.scrollLeft, sw = box.clientWidth;
+      if(l - sl < 40) box.scrollLeft = l - 40;
+      else if(l + w - sl > sw - 40) box.scrollLeft = l + w - sw + 40;
+      /* sajo-rows2: the row itself has to come into view, or the focus moves to a row nobody can see */
+      try {
+        var rowEl = box.closest('.row') || box;
+        var rr = rowEl.getBoundingClientRect();
+        if(rr.top < 70 || rr.bottom > window.innerHeight - 10) rowEl.scrollIntoView({ block:'center' });
+      } catch(e){}
+    } else { try { el.scrollIntoView({ block:'nearest' }); } catch(e){} }"""
+              if s.count(old_focus) != 1:
+                  raise SystemExit("focus anchor %d" % s.count(old_focus))
+              s = s.replace(old_focus, new_focus, 1)
+
+              old_go = """    var found = -1;
+    if(rows[start] && rows[start].items.length) found = start;"""
+              new_go = """    var found = -1;
+    /* sajo-rows2: rows below the fold are lazy (IntersectionObserver). An empty row used to be skipped,
+       so the focus never left the second row. Ask the row we are heading to to load, then take the focus. */
+    var want = rows[start];
+    if(want && !want.items.length && want.pending && !want.loaded){
+      try { want.el.scrollIntoView({ block:'center' }); } catch(e){}
+      try { loadRow(want, want.pending); } catch(e){}
+      var tries = 0, me = ++goSeq;
+      var tick = setInterval(function(){
+        tries++;
+        if(me !== goSeq || tries > 40){ clearInterval(tick); return; }
+        if(want.items && want.items.length){ clearInterval(tick); go(start, i); }
+      }, 120);
+      return;
+    }
+    if(rows[start] && rows[start].items.length) found = start;"""
+              if s.count(old_go) != 1:
+                  raise SystemExit("go anchor %d" % s.count(old_go))
+              s = s.replace(old_go, new_go, 1)
+
+              old_var = "  var rows = [], cur = { r:0, i:0 }, mode = 'rows';"
+              new_var = "  var rows = [], cur = { r:0, i:0 }, mode = 'rows', goSeq = 0;   /* sajo-rows2 */"
+              if s.count(old_var) != 1:
+                  raise SystemExit("var anchor %d" % s.count(old_var))
+              s = s.replace(old_var, new_var, 1)
+              io.open(p, "w", encoding="utf-8").write(s)
+              print("page patched")
+          else:
+              print("page already patched")
+
+          # ---------- the app: an on-screen strip with the last key and where the focus is ----------
+          j = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          t = io.open(j, encoding="utf-8").read()
+          if "sajo-diag-strip" not in t:
+              helper = '''    /* sajo-diag-strip: نسخة تشخيص. شريط صغير فوق الشمال بيقول آخر زرار وصل التطبيق،
+       ووصل للصفحة ولا لأ، وإيه العنصر اللي الصفحة حاطة عليه الفوكس. */
+    private android.widget.TextView keyDiag;
+    private String keyDiagLast = "";
+    private void keyDiagShow(final String s) {
+        keyDiagLast = s;
+        try {
+            if (keyDiag == null) {
+                keyDiag = new android.widget.TextView(this);
+                keyDiag.setTextColor(0xFFFFEB3B);
+                keyDiag.setTextSize(15);
+                keyDiag.setBackgroundColor(0xE6000000);
+                keyDiag.setPadding(18, 10, 18, 10);
+                keyDiag.setMaxLines(4);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                lp.topMargin = 8; lp.leftMargin = 8;
+                if (root != null) root.addView(keyDiag, lp);
+            }
+            runOnUiThread(() -> {
+                try { keyDiag.setText(s); keyDiag.bringToFront(); keyDiag.setVisibility(View.VISIBLE); } catch (Throwable t2) { }
+            });
+            android.util.Log.i("sajo-diag", s);
+        } catch (Throwable t2) { }
+    }
+    private void keyDiagPage(final int code) {
+        try {
+            web.postDelayed(() -> web.evaluateJavascript(
+                    "(function(){var e=document.querySelector('.focus');return (e?(e.className+'|'+(e.textContent||'').replace(/\\\\s+/g,' ').slice(0,18)):'none')})()",
+                    r -> { try { keyDiagShow(keyDiagLast + " | page " + (r == null ? "?" : r.replace("\\"", ""))); } catch (Throwable t2) { } }), 500);
+        } catch (Throwable t2) { }
+    }
+
+'''
+              anchor_helper = '    private void diag(String l) {'
+              if t.count(anchor_helper) != 1:
+                  raise SystemExit("helper anchor %d" % t.count(anchor_helper))
+              t = t.replace(anchor_helper, helper + anchor_helper, 1)
+
+              anchor_key = '''    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+'''
+              new_key = '''    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+            boolean hm = atHome();
+            keyDiagShow("K" + code + " A" + e.getAction() + " R" + e.getRepeatCount() + " home=" + (hm ? 1 : 0) + " ptr=" + (hm ? 0 : 1));
+            if (e.getAction() == KeyEvent.ACTION_DOWN) keyDiagPage(code);
+        }
+'''
+              if t.count(anchor_key) != 1:
+                  raise SystemExit("key anchor %d" % t.count(anchor_key))
+              t = t.replace(anchor_key, new_key, 1)
+              io.open(j, "w", encoding="utf-8").write(t)
+              print("app patched")
+          else:
+              print("app already patched")
+          PY
+          grep -c "sajo-rows2" web/index.html
+          grep -c "sajo-diag-strip" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html android/app/src/main/java/com/shashti/tv/MainActivity.java
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Down loads the next row and scrolls to it; the last key shows on screen (sajo-rows2)"; git push origin HEAD:main; fi
+          git log --oneline -1
