@@ -197,12 +197,27 @@
   /* ---------- جسر التطبيق ---------- */
   var cbs = {};
   window.__pageCb = function(id, html){ var f = cbs[id]; if(f){ delete cbs[id]; f(html || ''); } };
+  var BACKOFF = [2000, 6000, 15000];
   function get(url){
+    return new Promise(function(res){
+      var tries = 0;
+      (function once(){
+        raw(url).then(function(h){
+          if(h && h.length > 200){ res(h); return; }
+          if(tries >= BACKOFF.length){ res(''); return; }
+          var d = BACKOFF[tries++];
+          log('retry' + tries + ' in ' + d + 'ms ' + url);
+          setTimeout(once, d);
+        });
+      })();
+    });
+  }
+  function raw(url){
     return new Promise(function(res){
       if(!(window.Android && Android.fetchPage)){ res(''); return; }
       var id = 'v' + Math.random().toString(36).slice(2), done = false;
       cbs[id] = function(h){ if(!done){ done = true; res(h); } };
-      setTimeout(function(){ if(!done){ done = true; delete cbs[id]; log('fetchfail timeout ' + url); res(''); } }, 20000);
+      setTimeout(function(){ if(!done){ done = true; delete cbs[id]; log('fetchfail timeout ' + url); res(''); } }, 12000);
       try { Android.fetchPage(url, id); } catch(e){ log('fetchfail throw ' + url + ' ' + e); if(!done){ done = true; delete cbs[id]; res(''); } }
     });
   }
@@ -614,7 +629,7 @@
         fillRow(row, items, opts);
       } else if(!c){
         fillRow(row, [], { empty:(opts.empty || 'مفيش حاجة ظاهرة هنا دلوقتي') });
-        siteDown();
+        if(!anyCache()) siteDown();   /* keep the saved catalogue and stay quiet until every attempt failed */
       }
     });
   }
@@ -627,6 +642,7 @@
     b.classList.add('on');
   }
   function siteOk(){ document.getElementById('banner').classList.remove('on'); }
+  function anyCache(){ try { var c = jget('v2c', {}); for(var k in c){ if(c[k] && c[k].i && c[k].i.length) return true; } } catch(e){} return false; }
 
   function buildHome(){
     rows = [];
