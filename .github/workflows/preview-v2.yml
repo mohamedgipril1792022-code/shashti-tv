@@ -58,8 +58,8 @@ jobs:
           def shot(name):
               with open(name, "wb") as f: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
           adb("install", "-r", "sajo-v2-preview.apk")
-          sh("wm", "size", "412x915")          # phone, portrait
-          sh("wm", "density", "420")
+          sh("wm", "size", "reset")             # keep the emulator's own resolution
+          sh("wm", "density", "420")            # 412dp wide: a real phone, portrait
           sh("pm", "clear", PKG); time.sleep(2)
           adb("logcat", "-c")
           sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
