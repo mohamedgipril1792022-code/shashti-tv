@@ -79,6 +79,15 @@ jobs:
                   break
           time.sleep(12)
           shot("v2-phone-home.png")
+          sh("input", "keyevent", "20")     # dpad down: does the focus enter the rows?
+          time.sleep(2)
+          shot("v2-phone-arrow1.png")
+          sh("input", "keyevent", "22")     # dpad right
+          time.sleep(2)
+          shot("v2-phone-arrow2.png")
+          sh("input", "keyevent", "20")     # dpad down again
+          time.sleep(2)
+          shot("v2-phone-arrow3.png")
           sh("input", "tap", "540", "235")      # the search box at the top
           time.sleep(2)
           sh("input", "text", "7")
@@ -148,6 +157,31 @@ jobs:
               time.sleep(2)
           except Exception as e:
               open("out.txt", "a").write("landscape failed: %r" % (e,))
+          sh("setprop", "debug.shashti.tv", "1")      # real TV mode: the remote is the only input
+          sh("pm", "clear", PKG)
+          time.sleep(6)
+          try:
+              sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+          except Exception as e:
+              pass
+          adb("install", "-r", "android/app/build/outputs/apk/debug/app-debug.apk")
+          time.sleep(2)
+          sh("wm", "size", "1920x1080")
+          sh("wm", "density", "240")
+          time.sleep(2)
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(22)
+          shot("v2-tv-home.png")
+          sh("input", "keyevent", "20")
+          time.sleep(2)
+          shot("v2-tv-down1.png")
+          sh("input", "keyevent", "22")
+          time.sleep(2)
+          shot("v2-tv-right.png")
+          sh("input", "keyevent", "20")
+          time.sleep(2)
+          shot("v2-tv-down2.png")
+          sh("setprop", "debug.shashti.tv", "0")
           logs = adb("logcat", "-d")
           import re
           keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView|sajo", l, re.I)]
@@ -174,6 +208,9 @@ jobs:
           name: v2-preview-proof
           path: |
             v2-phone-home.png
+            v2-phone-arrow1.png
+            v2-phone-arrow2.png
+            v2-phone-arrow3.png
             v2-phone-search.png
             v2-phone-youtube.png
             v2-phone-ytplay.png
@@ -182,6 +219,10 @@ jobs:
             v2-phone-land.png
             v2-phone-player.png
             v2-phone-download.png
+            v2-tv-home.png
+            v2-tv-down1.png
+            v2-tv-right.png
+            v2-tv-down2.png
             v2-phone-log.txt
             out.txt
       - uses: softprops/action-gh-release@v2
@@ -193,6 +234,9 @@ jobs:
           make_latest: false
           files: |
             v2-phone-home.png
+            v2-phone-arrow1.png
+            v2-phone-arrow2.png
+            v2-phone-arrow3.png
             v2-phone-search.png
             v2-phone-youtube.png
             v2-phone-ytplay.png
@@ -201,5 +245,9 @@ jobs:
             v2-phone-land.png
             v2-phone-player.png
             v2-phone-download.png
+            v2-tv-home.png
+            v2-tv-down1.png
+            v2-tv-right.png
+            v2-tv-down2.png
             v2-phone-log.txt
             out.txt

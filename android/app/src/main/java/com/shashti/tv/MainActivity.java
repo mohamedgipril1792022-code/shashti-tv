@@ -62,6 +62,9 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
+    private int pageVersion = 0;
+    /** the page url carries the version number so a WebView cache can never serve an old build */
+    private String homeUrl() { return HOME + "?v=" + pageVersion; }
     private static final int FILE_REQ = 41;
 
     // ---- عدّاد الإعلانات: شريحة صغيرة بتقول كام إعلان اتمنع على الصفحة دي
@@ -175,6 +178,18 @@ public class MainActivity extends Activity {
         // cancels that very gesture, so the first press only focuses the page and nothing opens
         web.requestFocus();
 
+        try {
+            pageVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Throwable ignored) { }
+        try {
+            android.content.SharedPreferences pv = getSharedPreferences("sajo-page", 0);
+            if (pv.getInt("v", 0) != pageVersion) {
+                web.clearCache(true);
+                web.clearFormData();
+                pv.edit().putInt("v", pageVersion).apply();
+                android.util.Log.i("sajo-page", "cache cleared for " + pageVersion);
+            }
+        } catch (Throwable ignored) { }
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
@@ -497,7 +512,7 @@ public class MainActivity extends Activity {
                 String last = yp.getString("lasturl", "");
                 boolean lastOk = last != null && last.startsWith("http") && !isYt(Uri.parse(last).getHost());
                 if (lastOk) { diag("restore last " + last); web.loadUrl(last); }
-                else { diag("restore skipped -> home"); web.loadUrl(HOME); }
+                else { diag("restore skipped -> home"); web.loadUrl(homeUrl()); }
             }
         }
         try {   // v1332: a redirect record pointing at YouTube poisoned the «أكوام» tile — drop them once
@@ -863,7 +878,7 @@ public class MainActivity extends Activity {
         bl.setMargins((int) (30 * getResources().getDisplayMetrics().density), 0, 0, 0);
         root.addView(navBar, bl);
         backBtn.setOnClickListener(v -> goBackPage());
-        homeBtn.setOnClickListener(v -> web.loadUrl(HOME));
+        homeBtn.setOnClickListener(v -> web.loadUrl(homeUrl()));
     }
 
     private android.widget.TextView navButton(String text, int color) {
@@ -912,7 +927,7 @@ public class MainActivity extends Activity {
     }
 
     private void goBackPage() {
-        if (web.canGoBack()) web.goBack(); else web.loadUrl(HOME);
+        if (web.canGoBack()) web.goBack(); else web.loadUrl(homeUrl());
     }
 
     // ------------------------------------------------------------------ remote control
@@ -936,7 +951,7 @@ public class MainActivity extends Activity {
             stopGlide();
             if (code == KeyEvent.KEYCODE_BACK) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() >= 6 && !backLong) {
-                    backLong = true; web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
+                    backLong = true; web.loadUrl(homeUrl()); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
                 } else if (e.getAction() == KeyEvent.ACTION_UP) {
                     if (!backLong) ytBack();   // closes what the page has open, else returns to Sajo
                     backLong = false;
@@ -956,7 +971,7 @@ public class MainActivity extends Activity {
                 else if (!backLong && e.getRepeatCount() >= 6) {
                     backLong = true;
                     exitFullscreen();
-                    if (!atHome()) { web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show(); }
+                    if (!atHome()) { web.loadUrl(homeUrl()); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show(); }
                 }
             } else if (e.getAction() == KeyEvent.ACTION_UP) {
                 if (!backLong && !cancelAutoNext()) onBack();   // Back during the auto-next countdown cancels it
@@ -1676,7 +1691,7 @@ public class MainActivity extends Activity {
         }
         if (navBar.getVisibility() == View.VISIBLE) {
             if (onButton(backBtn)) { goBackPage(); return; }
-            if (onButton(homeBtn)) { web.loadUrl(HOME); return; }
+            if (onButton(homeBtn)) { web.loadUrl(homeUrl()); return; }
         }
         float d = getResources().getDisplayMetrics().density;
         web.evaluateJavascript("(function(x,y){var e=document.elementFromPoint(x,y);for(;e;e=e.parentElement){if(e.tagName==='IFRAME'||e.tagName==='VIDEO')return 'P'}return ''})("
@@ -2519,7 +2534,7 @@ public class MainActivity extends Activity {
             .setItems(items, (dlg, which) -> {
                 switch (which) {
                     case 0: goBackPage(); break;
-                    case 1: web.loadUrl(HOME); break;
+                    case 1: web.loadUrl(homeUrl()); break;
                     case 2: {
                         // the whole site (its home page) or exactly this page / tab
                         final String root = Uri.parse(url).getScheme() + "://" + Uri.parse(url).getHost() + "/";
@@ -2531,7 +2546,7 @@ public class MainActivity extends Activity {
                                     String icon = "";
                                     try { icon = ic == null || ic.equals("null") ? "" : (String) new org.json.JSONTokener(ic).nextValue(); } catch (Exception ignored) { }
                                     pendingAdd = "quickAdd('site'," + org.json.JSONObject.quote(target) + "," + org.json.JSONObject.quote(title) + "," + org.json.JSONObject.quote(icon) + ")";
-                                    web.loadUrl(HOME);
+                                    web.loadUrl(homeUrl());
                                 });
                             }).show();
                         break;
@@ -2540,7 +2555,7 @@ public class MainActivity extends Activity {
                         String kind = which == 2 ? "site" : "cont";
                         String target = which == 2 ? Uri.parse(url).getScheme() + "://" + Uri.parse(url).getHost() + "/" : url;
                         pendingAdd = "quickAdd(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(target) + "," + org.json.JSONObject.quote(title) + ")";
-                        web.loadUrl(HOME);
+                        web.loadUrl(homeUrl());
                         break;
                     }
                     case 4: {
@@ -2925,7 +2940,7 @@ public class MainActivity extends Activity {
                 if (ytBackAt != at) return;   // another BACK came in, it owns the outcome
                 web.evaluateJavascript(YT_SIG, after -> {
                     if (before != null && before.equals(after)) {
-                        web.loadUrl(HOME);
+                        web.loadUrl(homeUrl());
                         Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show();
                     }
                 });
@@ -3010,7 +3025,7 @@ public class MainActivity extends Activity {
             sleepAt = 0;
             web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})", null);
             stopKeeping();
-            web.loadUrl(HOME);
+            web.loadUrl(homeUrl());
             Toast.makeText(MainActivity.this, "😴 مؤقّت النوم: اتقفل", Toast.LENGTH_LONG).show();
         }
     };
@@ -3353,7 +3368,7 @@ public class MainActivity extends Activity {
             case "ok": sendKey(KeyEvent.KEYCODE_DPAD_CENTER); break;
             case "back": sendKey(KeyEvent.KEYCODE_BACK); break;
             case "menu": sendKey(KeyEvent.KEYCODE_MENU); break;
-            case "home": web.loadUrl(HOME); break;
+            case "home": web.loadUrl(homeUrl()); break;
             case "play": seekAct("toggle", 0); break;
             case "back10": seekAct("rel", -seekStep()); break;
             case "fwd10": seekAct("rel", seekStep()); break;
@@ -3946,6 +3961,6 @@ public class MainActivity extends Activity {
         public void setAdblock(boolean on) { adblock.setEnabled(on); }
 
         @JavascriptInterface
-        public void goHome() { runOnUiThread(() -> web.loadUrl(HOME)); }
+        public void goHome() { runOnUiThread(() -> web.loadUrl(homeUrl())); }
     }
             }
