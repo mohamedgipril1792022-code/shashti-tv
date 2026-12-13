@@ -1,0 +1,33 @@
+name: fixdup
+on:
+  push:
+    paths:
+      - '.github/workflows/fixdup.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: slice duplicate
+        run: |
+          python3 - <<'PY'
+          p='web/index.html'
+          t=open(p,encoding='utf-8').read()
+          i=t.find('<!DOCTYPE',1)
+          if i>0:
+              t=t[:i].rstrip()+'\n'
+              open(p,'w',encoding='utf-8').write(t)
+              print('sliced to',len(t))
+          else:
+              print('no duplicate')
+          PY
+      - name: commit
+        run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git rm -q .github/workflows/fixdup.yml
+          git add web/index.html
+          git commit -m 'fix duplicated index.html + remove oneoff workflow'
+          git push
