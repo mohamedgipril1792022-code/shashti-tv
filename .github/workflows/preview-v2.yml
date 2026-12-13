@@ -97,6 +97,11 @@ jobs:
           sh("input", "keyevent", "66")
           time.sleep(10)
           shot("v2-phone-youtube.png")
+          sh("input", "keyevent", "4")
+          time.sleep(2)
+          sh("input", "tap", "195", "873")
+          time.sleep(14)
+          shot("v2-phone-ytplay.png")
           sh("am", "force-stop", PKG)
           time.sleep(2)
           sh("am", "start", "-n", PKG + "/.MainActivity")
@@ -171,6 +176,7 @@ jobs:
             v2-phone-home.png
             v2-phone-search.png
             v2-phone-youtube.png
+            v2-phone-ytplay.png
             v2-phone-item.png
             v2-phone-back.png
             v2-phone-land.png
@@ -189,6 +195,7 @@ jobs:
             v2-phone-home.png
             v2-phone-search.png
             v2-phone-youtube.png
+            v2-phone-ytplay.png
             v2-phone-item.png
             v2-phone-back.png
             v2-phone-land.png
