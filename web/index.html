@@ -1393,6 +1393,14 @@
     }
   }, true);
 
+  /* sajo-back: زر الرجوع جوه التطبيق ما يخرجش منه - يقفل اللي مفتوح الأول */
+  window.__sajoBack = function(){
+    try {
+      if(mode === 'sheet'){ closeSheet(); return 1; }
+      if(SQ && SQ.q){ var qq = document.getElementById('q'); if(qq) qq.value = ''; searchHome(''); return 1; }
+    } catch(e){}
+    return 0;
+  };
   window.addEventListener('popstate', function(){
     if(mode === 'sheet'){ closeSheet(); }
   });
