@@ -1,0 +1,20 @@
+name: patch8
+on:
+  push:
+    paths:
+      - '.github/workflows/patch8.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/patch8.py
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git rm -q .github/workflows/patch8.yml .github/patch8.py
+          git add web/index.html
+          git commit -m 'settings: site health check (up/down + response time + recheck)'
+          git push
