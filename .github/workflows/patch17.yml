@@ -1,0 +1,23 @@
+name: patch17
+on:
+  push:
+    paths:
+      - '.github/workflows/patch17.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          python3 .github/patch17.py
+          git add web/index.html
+          git rm -q --ignore-unmatch .github/workflows/patch17.yml .github/patch17.py || true
+          git commit -m 'sites: point the built-in tiles at the current domains'
+          git push origin HEAD:main
