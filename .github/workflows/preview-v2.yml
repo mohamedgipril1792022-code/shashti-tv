@@ -59,7 +59,7 @@ jobs:
               with open(name, "wb") as f: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
           def web():
               return adb("logcat", "-d", "-s", "chromium:I", "System.out:W")
-          adb("install", "-r", "shashti-tv.apk")
+          adb("install", "-r", "sajo-v2-preview.apk")
           sh("wm", "size", "1280x720"); sh("wm", "density", "213")
           sh("pm", "clear", PKG); time.sleep(2)
           adb("logcat", "-c")
