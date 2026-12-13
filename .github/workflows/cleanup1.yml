@@ -1,0 +1,25 @@
+name: cleanup1
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup1.yml'
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            git rm -q --ignore-unmatch .github/workflows/tvshot.yml .github/workflows/tvshot2.yml .github/workflows/patch9.yml .github/workflows/patch9b.yml .github/patch9.py .github/patch9b.py .github/workflows/cleanup1.yml
+            git commit -m 'cleanup: one screenshot workflow only' || true
+            if git push; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
