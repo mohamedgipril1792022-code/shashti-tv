@@ -1,0 +1,27 @@
+name: patch9b
+on:
+  push:
+    paths:
+      - '.github/workflows/patch9b.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            python3 .github/patch9b.py || exit 1
+            git add .github/workflows/tvshot.yml
+            git rm -q --ignore-unmatch .github/workflows/patch9b.yml .github/patch9b.py .github/patch9.py .github/workflows/patch9.yml
+            git commit -m 'screenshots: open settings on the TV and capture it' || true
+            if git push; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
