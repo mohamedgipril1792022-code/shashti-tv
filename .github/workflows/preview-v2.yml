@@ -81,23 +81,6 @@ jobs:
           sh("input", "tap", "540", "800")
           time.sleep(10)
           shot("v2-phone-back.png")
-          for (x, y) in [(200, 1740), (880, 1740)]:      # the download button on the fixed bottom bar
-              sh("input", "tap", str(x), str(y))
-              time.sleep(8)
-              if "sajo-play: download" in adb("logcat", "-d"):
-                  break
-          sh("am", "start", "-n", PKG + "/.MainActivity")   # the app must be in front for the shot
-          time.sleep(6)
-          shot("v2-phone-download.png")
-          for i in range(8):
-              time.sleep(30)
-              if "download done" in adb("logcat", "-d"):
-                  break
-          shot("v2-phone-download.png")
-          try:
-              open("out.txt", "a").write(sh("ls", "-l", "/sdcard/Android/data/com.shashti.tv/files/"))
-          except Exception as e:
-              open("out.txt", "a").write("ls failed: %r" % (e,))
           for (x, y) in [(800, 1740), (800, 1790), (544, 1740)]:
               sh("input", "tap", str(x), str(y))
               time.sleep(15)
@@ -105,6 +88,25 @@ jobs:
                   break
           time.sleep(15)
           shot("v2-phone-player.png")
+          w = ""
+          for l in adb("logcat", "-d").splitlines():
+              if "sajo-play: get code=200 https://" in l and "/watch/" in l:
+                  w = l.split("get code=200 ")[1].strip()
+                  break
+          open("out.txt", "a").write("watch=" + w + "\n")
+          if w:
+              sh("am", "start", "-n", PKG + "/.MainActivity", "--es", "sajo_dl", w, "--es", "sajo_name", "ci-test.mp4")
+              for i in range(9):
+                  time.sleep(30)
+                  if "download done" in adb("logcat", "-d"):
+                      break
+          sh("am", "start", "-n", PKG + "/.MainActivity")
+          time.sleep(6)
+          shot("v2-phone-download.png")
+          try:
+              open("out.txt", "a").write(sh("ls", "-l", "/sdcard/Android/data/com.shashti.tv/files/"))
+          except Exception as e:
+              open("out.txt", "a").write("ls failed: %r" % (e,))
           try:
               sh("wm", "size", "1920x1080")     # landscape
               time.sleep(8)
