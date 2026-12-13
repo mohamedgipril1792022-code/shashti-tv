@@ -1324,6 +1324,47 @@
       .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
+  /* ---------- sajo-spatial: التنقل بالاتجاه المكاني، مش بترتيب العناصر ---------- */
+  function focusList(){
+    if(mode === 'sheet'){ var sh = document.getElementById('sheet'); return sh ? [].slice.call(sh.querySelectorAll('.foc')) : []; }
+    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];
+    rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
+    return list.filter(function(e){ return e && e.offsetParent !== null; });
+  }
+  function rectOf(e){ try { var r = e.getBoundingClientRect(); return (r.width > 2 && r.height > 2) ? r : null; } catch(x){ return null; } }
+  function spatialSync(el){
+    for(var r = 0; r < rows.length; r++){
+      for(var i = 0; i < rows[r].items.length; i++){
+        if(rows[r].items[i].el === el){ cur = { r:r, i:i }; return; }
+      }
+    }
+  }
+  function spatial(dir){
+    var curEl = document.querySelector('.focus');
+    var list = focusList();
+    if(!curEl){ if(list.length) setFocus(list[0]); return !!list.length; }
+    var cr = rectOf(curEl); if(!cr) return false;
+    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+    var best = null, bestScore = 1e9;
+    for(var i = 0; i < list.length; i++){
+      var el = list[i];
+      if(el === curEl) continue;
+      var r = rectOf(el); if(!r) continue;
+      var x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var dx = x - cx, dy = y - cy, primary, secondary;
+      if(dir === 'right'){ if(dx <= 8) continue; primary = dx; secondary = Math.abs(dy); }
+      else if(dir === 'left'){ if(dx >= -8) continue; primary = -dx; secondary = Math.abs(dy); }
+      else if(dir === 'down'){ if(dy <= 8) continue; primary = dy; secondary = Math.abs(dx); }
+      else { if(dy >= -8) continue; primary = -dy; secondary = Math.abs(dx); }
+      var score = primary + secondary * 2.5;
+      if(score < bestScore){ bestScore = score; best = el; }
+    }
+    if(!best) return false;
+    spatialSync(best);
+    setFocus(best);
+    log('spatial ' + dir + ' -> ' + ((best.textContent || '').replace(/[\s]+/g, ' ').slice(0, 24)));
+    return true;
+  }
   /* ---------- الريموت ---------- */
   document.addEventListener('keydown', function(e){
     var k = e.key, code = e.keyCode;
@@ -1338,22 +1379,17 @@
       else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); sheetMove(0, -1); }
       return;
     }
+    /* sajo-spatial: the arrow moves to the nearest thing in that direction, whatever the DOM order is */
     if(k === 'ArrowLeft' || code === 21){
-      e.preventDefault();
-      if(cur.r === 0 && cur.i === 0){ setFocus(document.getElementById('gear')); return; }
-      go(cur.r, cur.i + 1);
+      e.preventDefault(); spatial('left');
     } else if(k === 'ArrowRight' || code === 22){
-      e.preventDefault();
-      if(cur.r === 0 && cur.i === 0) return;
-      go(cur.r, cur.i - 1);
+      e.preventDefault(); spatial('right');
     } else if(k === 'ArrowDown' || code === 20){
       e.preventDefault();
-      if(cur.r === 0 && cur.i === 0){ go(1, 0); return; }
-      go(cur.r + 1, 0);   /* sajo-five: the next row starts at its first card */
+      if(!spatial('down')) go(cur.r + 1, 0);   /* nothing drawn below yet: the row loader fetches it */
     } else if(k === 'ArrowUp' || code === 19){
       e.preventDefault();
-      if(cur.r === 0){ setFocus(document.getElementById('q').closest('.search')); cur = { r:0, i:0 }; return; }
-      go(cur.r - 1, 0);   /* sajo-five: and going back up starts at the first card too */
+      if(!spatial('up')) go(cur.r - 1, 0);
     }
   }, true);
 
