@@ -174,6 +174,7 @@ public class MainActivity extends Activity {
         // the page must already hold the view focus when a press lands: asking for it at ACTION_DOWN
         // cancels that very gesture, so the first press only focuses the page and nothing opens
         web.requestFocus();
+        handleSajoTest(getIntent());
 
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -3142,7 +3143,22 @@ public class MainActivity extends Activity {
         if (f && customView == null && !web.hasFocus()) web.requestFocus();
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleSajoTest(intent); }
+
+    /** test hook: only this app or adb shell may ask for a direct download; any other app is refused */
+    private void handleSajoTest(Intent it) {
+        if (it == null) return;
+        String dl = it.getStringExtra("sajo_dl");
+        if (dl == null || dl.isEmpty()) return;
+        int uid = -1;
+        try { uid = getLaunchedFromUid(); } catch (Throwable ignored) { }
+        if (uid != android.os.Process.myUid() && uid != 2000 && uid != 0) {
+            Log.i("sajo-play", "test intent refused uid=" + uid);
+            return;
+        }
+        Log.i("sajo-play", "test download " + dl);
+        SajoPlay.download(this, dl, it.getStringExtra("sajo_name"));
+    }
 
     /** a tap on the "match in 5 minutes" notification: the first site that answers opens, the rest are the fallback */
     private void openMatchSite() {
