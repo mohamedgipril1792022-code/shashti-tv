@@ -7,6 +7,12 @@
 <style>
   :root{ --bg:#0b0f14; --row:#111823; --ink:#f2f6fb; --dim:#93a3b8; --accent:#e00613;
          --gold:#ffd54f; --card:150px; }
+  body.light{ --bg:#f2f5fa; --row:#ffffff; --ink:#0e1622; --dim:#5b6b80; --gold:#b8860b }
+  body.light .sheet{ background:rgba(248,250,253,.98); color:var(--ink) }
+  body.light .card{ box-shadow:0 6px 18px rgba(15,25,40,.10) }
+  body.light #playBar{ background:linear-gradient(0deg,#f2f5fa 70%,rgba(242,245,250,.6)) }
+  body.light #hero .hbg::after{ background:linear-gradient(90deg, rgba(242,245,250,.97), rgba(242,245,250,.45) 55%, rgba(242,245,250,.9)) }
+  body.light body::before{ opacity:.5 }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
     font-family:"Cairo","Noto Naskh Arabic",system-ui,sans-serif; direction:rtl;
@@ -674,6 +680,14 @@
     });
   }
 
+  window.addEventListener('error', function(e){
+    try {
+      var b = document.getElementById('banner'), t = document.getElementById('bannerText');
+      if(b && t){ t.textContent = 'خطأ في الصفحة: ' + ((e && e.message) || 'غير معروف'); b.classList.add('on'); }
+      log('JSERR ' + ((e && e.message) || ''));
+    } catch(_){ }
+  });
+
   function siteDown(){
     var b = document.getElementById('banner');
     if(b.classList.contains('on')) return;
@@ -689,7 +703,8 @@
     ROWS_EL.innerHTML = '';
     siteOk();
 
-    var cw = continueItems();
+    var cw = [];
+    try { cw = continueItems(); } catch(e){ log('continue ERR ' + e); }
     try {
       var heroIt = cw[0] || (follows()[0]) || allCached()[0] || null;
       if(heroIt) renderHero(heroIt);
@@ -699,7 +714,8 @@
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
 
 
-    var fl = follows();
+    var fl = [];
+    try { fl = follows(); } catch(e){ log('follows ERR ' + e); }
     if(fl.length){
       var rf = addRow('بتتابع');
       rf.loaded = true;
@@ -717,7 +733,8 @@
     try { renderMatches(); } catch(e){}
     try { matchRefresh(false); } catch(e){}
 
-    var sim = similarItems();
+    var sim = [];
+    try { sim = similarItems(); } catch(e){ log('similar ERR ' + e); }
     if(sim.length){
       var rs = addRow('زي اللي شوفته');
       rs.loaded = true;
@@ -748,7 +765,8 @@
       row.pending = base() + pair[1];
     });
 
-    var ms = mySites();
+    var ms = [];
+    try { ms = mySites(); } catch(e){ log('sites ERR ' + e); }
     if(ms.length){
       var rm = addRow('مواقعي');
       rm.loaded = true;
@@ -1005,6 +1023,23 @@
     });
   }
 
+  /* ---------- الوضع: فاتح / غامق / تلقائي ---------- */
+  function themePref(){ return LS.getItem('v2theme') || 'auto'; }
+  function themeNow(){
+    var p = themePref();
+    if(p === 'light' || p === 'dark') return p;
+    var h = new Date().getHours();
+    return (h >= 7 && h < 18) ? 'light' : 'dark';
+  }
+  function applyTheme(){
+    var t = themeNow();
+    document.body.classList.toggle('light', t === 'light');
+    document.body.setAttribute('data-theme', t);
+    var b = document.getElementById('themeColor');
+    if(b) b.setAttribute('content', t === 'light' ? '#f2f5fa' : '#0b0f14');
+    log('theme ' + themePref() + ' -> ' + t);
+  }
+
   /* ---------- الإعدادات ---------- */
   function settings(){
     var sheet = document.getElementById('sheet');
@@ -1016,6 +1051,10 @@
     sheet.innerHTML =
       '<button class="back foc">↩ رجوع</button><h1>الإعدادات</h1>' +
       '<div class="field"><span>الموقع الأساسي</span><input id="burl" class="foc" value="' + esc(base()) + '"></div>' +
+      '<div class="field"><span>الوضع</span>' +
+        '<button class="btn foc" id="thA">تلقائي</button>' +
+        '<button class="btn foc" id="thL">فاتح</button>' +
+        '<button class="btn foc" id="thD">غامق</button></div>' +
       '<div class="field"><span>حجم الخط</span><button class="btn foc" id="fminus">A−</button>' +
         '<button class="btn foc" id="fplus">A+</button><span class="meta" id="fpct">' + Math.round(fontScale() * 100) + '%</span></div>' +
       '<div class="field"><span>الحلقة اللي بعدها</span><button class="btn foc ' + (an ? 'on' : '') + '" id="an">' + (an ? 'شغّالة' : 'مقفولة') + '</button></div>' +
