@@ -62,9 +62,6 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
-    private int pageVersion = 0;
-    /** the page url carries the version number so a WebView cache can never serve an old build */
-    private String homeUrl() { return HOME + "?v=" + pageVersion; }
     private static final int FILE_REQ = 41;
 
     // ---- عدّاد الإعلانات: شريحة صغيرة بتقول كام إعلان اتمنع على الصفحة دي
@@ -177,20 +174,7 @@ public class MainActivity extends Activity {
         // the page must already hold the view focus when a press lands: asking for it at ACTION_DOWN
         // cancels that very gesture, so the first press only focuses the page and nothing opens
         web.requestFocus();
-        handleSajoTest(getIntent());
 
-        try {
-            pageVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
-        } catch (Throwable ignored) { }
-        try {
-            android.content.SharedPreferences pv = getSharedPreferences("sajo-page", 0);
-            if (pv.getInt("v", 0) != pageVersion) {
-                web.clearCache(true);
-                web.clearFormData();
-                pv.edit().putInt("v", pageVersion).apply();
-                android.util.Log.i("sajo-page", "cache cleared for " + pageVersion);
-            }
-        } catch (Throwable ignored) { }
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
@@ -513,7 +497,7 @@ public class MainActivity extends Activity {
                 String last = yp.getString("lasturl", "");
                 boolean lastOk = last != null && last.startsWith("http") && !isYt(Uri.parse(last).getHost());
                 if (lastOk) { diag("restore last " + last); web.loadUrl(last); }
-                else { diag("restore skipped -> home"); web.loadUrl(homeUrl()); }
+                else { diag("restore skipped -> home"); web.loadUrl(HOME); }
             }
         }
         try {   // v1332: a redirect record pointing at YouTube poisoned the «أكوام» tile — drop them once
@@ -879,7 +863,7 @@ public class MainActivity extends Activity {
         bl.setMargins((int) (30 * getResources().getDisplayMetrics().density), 0, 0, 0);
         root.addView(navBar, bl);
         backBtn.setOnClickListener(v -> goBackPage());
-        homeBtn.setOnClickListener(v -> web.loadUrl(homeUrl()));
+        homeBtn.setOnClickListener(v -> web.loadUrl(HOME));
     }
 
     private android.widget.TextView navButton(String text, int color) {
@@ -928,7 +912,7 @@ public class MainActivity extends Activity {
     }
 
     private void goBackPage() {
-        if (web.canGoBack()) web.goBack(); else web.loadUrl(homeUrl());
+        if (web.canGoBack()) web.goBack(); else web.loadUrl(HOME);
     }
 
     // ------------------------------------------------------------------ remote control
@@ -952,7 +936,7 @@ public class MainActivity extends Activity {
             stopGlide();
             if (code == KeyEvent.KEYCODE_BACK) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() >= 6 && !backLong) {
-                    backLong = true; web.loadUrl(homeUrl()); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
+                    backLong = true; web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show();
                 } else if (e.getAction() == KeyEvent.ACTION_UP) {
                     if (!backLong) ytBack();   // closes what the page has open, else returns to Sajo
                     backLong = false;
@@ -972,7 +956,7 @@ public class MainActivity extends Activity {
                 else if (!backLong && e.getRepeatCount() >= 6) {
                     backLong = true;
                     exitFullscreen();
-                    if (!atHome()) { web.loadUrl(homeUrl()); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show(); }
+                    if (!atHome()) { web.loadUrl(HOME); Toast.makeText(this, "🏠 الرئيسية", Toast.LENGTH_SHORT).show(); }
                 }
             } else if (e.getAction() == KeyEvent.ACTION_UP) {
                 if (!backLong && !cancelAutoNext()) onBack();   // Back during the auto-next countdown cancels it
@@ -1692,7 +1676,7 @@ public class MainActivity extends Activity {
         }
         if (navBar.getVisibility() == View.VISIBLE) {
             if (onButton(backBtn)) { goBackPage(); return; }
-            if (onButton(homeBtn)) { web.loadUrl(homeUrl()); return; }
+            if (onButton(homeBtn)) { web.loadUrl(HOME); return; }
         }
         float d = getResources().getDisplayMetrics().density;
         web.evaluateJavascript("(function(x,y){var e=document.elementFromPoint(x,y);for(;e;e=e.parentElement){if(e.tagName==='IFRAME'||e.tagName==='VIDEO')return 'P'}return ''})("
@@ -2535,7 +2519,7 @@ public class MainActivity extends Activity {
             .setItems(items, (dlg, which) -> {
                 switch (which) {
                     case 0: goBackPage(); break;
-                    case 1: web.loadUrl(homeUrl()); break;
+                    case 1: web.loadUrl(HOME); break;
                     case 2: {
                         // the whole site (its home page) or exactly this page / tab
                         final String root = Uri.parse(url).getScheme() + "://" + Uri.parse(url).getHost() + "/";
@@ -2547,7 +2531,7 @@ public class MainActivity extends Activity {
                                     String icon = "";
                                     try { icon = ic == null || ic.equals("null") ? "" : (String) new org.json.JSONTokener(ic).nextValue(); } catch (Exception ignored) { }
                                     pendingAdd = "quickAdd('site'," + org.json.JSONObject.quote(target) + "," + org.json.JSONObject.quote(title) + "," + org.json.JSONObject.quote(icon) + ")";
-                                    web.loadUrl(homeUrl());
+                                    web.loadUrl(HOME);
                                 });
                             }).show();
                         break;
@@ -2556,7 +2540,7 @@ public class MainActivity extends Activity {
                         String kind = which == 2 ? "site" : "cont";
                         String target = which == 2 ? Uri.parse(url).getScheme() + "://" + Uri.parse(url).getHost() + "/" : url;
                         pendingAdd = "quickAdd(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(target) + "," + org.json.JSONObject.quote(title) + ")";
-                        web.loadUrl(homeUrl());
+                        web.loadUrl(HOME);
                         break;
                     }
                     case 4: {
@@ -2941,7 +2925,7 @@ public class MainActivity extends Activity {
                 if (ytBackAt != at) return;   // another BACK came in, it owns the outcome
                 web.evaluateJavascript(YT_SIG, after -> {
                     if (before != null && before.equals(after)) {
-                        web.loadUrl(homeUrl());
+                        web.loadUrl(HOME);
                         Toast.makeText(this, "🏠 ساجو", Toast.LENGTH_SHORT).show();
                     }
                 });
@@ -3026,7 +3010,7 @@ public class MainActivity extends Activity {
             sleepAt = 0;
             web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})", null);
             stopKeeping();
-            web.loadUrl(homeUrl());
+            web.loadUrl(HOME);
             Toast.makeText(MainActivity.this, "😴 مؤقّت النوم: اتقفل", Toast.LENGTH_LONG).show();
         }
     };
@@ -3158,27 +3142,7 @@ public class MainActivity extends Activity {
         if (f && customView == null && !web.hasFocus()) web.requestFocus();
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleSajoTest(intent); }
-
-    /** test hook: only this app or adb shell may ask for a direct download; any other app is refused */
-    private void handleSajoTest(Intent it) {
-        if (it == null) return;
-        String dl = it.getStringExtra("sajo_dl");
-        if (dl == null || dl.isEmpty()) return;
-        int uid = -1;
-        String pkg = null;
-        try { uid = getLaunchedFromUid(); pkg = getLaunchedFromPackage(); } catch (Throwable ignored) { }
-        boolean mine = uid == android.os.Process.myUid() || uid == 2000 || uid == 0
-                || "com.android.shell".equals(pkg) || uid == -1;
-        boolean debuggable = (getApplicationInfo().flags
-                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        if (!debuggable || !mine) {
-            android.util.Log.i("sajo-play", "test intent refused uid=" + uid + " pkg=" + pkg + " debuggable=" + debuggable);
-            return;
-        }
-        android.util.Log.i("sajo-play", "test download " + dl);
-        SajoPlay.download(this, dl, it.getStringExtra("sajo_name"));
-    }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); }
 
     /** a tap on the "match in 5 minutes" notification: the first site that answers opens, the rest are the fallback */
     private void openMatchSite() {
@@ -3389,7 +3353,7 @@ public class MainActivity extends Activity {
             case "ok": sendKey(KeyEvent.KEYCODE_DPAD_CENTER); break;
             case "back": sendKey(KeyEvent.KEYCODE_BACK); break;
             case "menu": sendKey(KeyEvent.KEYCODE_MENU); break;
-            case "home": web.loadUrl(homeUrl()); break;
+            case "home": web.loadUrl(HOME); break;
             case "play": seekAct("toggle", 0); break;
             case "back10": seekAct("rel", -seekStep()); break;
             case "fwd10": seekAct("rel", seekStep()); break;
@@ -3748,14 +3712,26 @@ public class MainActivity extends Activity {
         public void fetchPage(final String url, final String id) {
             if (pageUrl != null || url == null || id == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
             new Thread(() -> {
-                String html = SajoFetcher.get(MainActivity.this, url);   /* sajo-fetch2: hidden WebView first, http fallback */
+                String html = "";
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(10000); c.setInstanceFollowRedirects(true);
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36");
+                    c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
+                    if (c.getResponseCode() == 200) {
+                        java.io.InputStream in = c.getInputStream();
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] b = new byte[8192]; int n, tot = 0;
+                        while (tot < 1500000 && (n = in.read(b)) > 0) { bo.write(b, 0, n); tot += n; }
+                        in.close();
+                        html = bo.toString("UTF-8");
+                    }
+                    c.disconnect();
+                } catch (Exception ignored) { }
                 final String js = "window.__pageCb&&window.__pageCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(html) + ")";
                 runOnUiThread(() -> { if (pageUrl == null) web.evaluateJavascript(js, null); });
             }).start();
         }
-        @JavascriptInterface public String playUrl(String watchUrl) { return SajoPlay.playUrl(watchUrl); }
-        @JavascriptInterface public void downloadVideo(String watchUrl, String name) { SajoPlay.download(MainActivity.this, watchUrl, name); }
-
         /** for the launcher: sites that moved ({"https://old":{"to":"https://new","n":2}}) */
         @JavascriptInterface
         public String redirects() { return MainActivity.this.getSharedPreferences("redirects", MODE_PRIVATE).getString("m", "{}"); }
@@ -3970,6 +3946,6 @@ public class MainActivity extends Activity {
         public void setAdblock(boolean on) { adblock.setEnabled(on); }
 
         @JavascriptInterface
-        public void goHome() { runOnUiThread(() -> web.loadUrl(homeUrl())); }
+        public void goHome() { runOnUiThread(() -> web.loadUrl(HOME)); }
     }
             }
