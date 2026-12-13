@@ -997,6 +997,15 @@ public class MainActivity extends Activity {
             // the launcher speaks D-pad directly: on some boxes the first press is spent giving the page
             // the view focus and dies in the framework — hand the key straight to the page instead
             if (!web.hasFocus()) web.requestFocus();
+            // sajo-rows: the page is a full D-pad app. The WebView took UP/DOWN as page scrolling before the
+            // page's own handler saw them, so on the TV the focus never left the first row. Those two go to
+            // the page as DOM key events; left/right/OK keep the native path that already worked.
+            if ((code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)
+                    && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                android.util.Log.i("sajo-rows", "js " + code);
+                ytJsKey(code);
+                return true;
+            }
             return web.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);
         }
         switch (code) {
