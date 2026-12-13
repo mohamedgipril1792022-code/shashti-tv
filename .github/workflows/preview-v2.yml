@@ -79,6 +79,15 @@ jobs:
                   break
           time.sleep(12)
           shot("v2-phone-home.png")
+          sh("input", "keyevent", "20")     # dpad down: does the focus enter the rows?
+          time.sleep(2)
+          shot("v2-phone-arrow1.png")
+          sh("input", "keyevent", "22")     # dpad right
+          time.sleep(2)
+          shot("v2-phone-arrow2.png")
+          sh("input", "keyevent", "20")     # dpad down again
+          time.sleep(2)
+          shot("v2-phone-arrow3.png")
           sh("input", "tap", "540", "235")      # the search box at the top
           time.sleep(2)
           sh("input", "text", "7")
@@ -174,6 +183,9 @@ jobs:
           name: v2-preview-proof
           path: |
             v2-phone-home.png
+            v2-phone-arrow1.png
+            v2-phone-arrow2.png
+            v2-phone-arrow3.png
             v2-phone-search.png
             v2-phone-youtube.png
             v2-phone-ytplay.png
@@ -193,6 +205,9 @@ jobs:
           make_latest: false
           files: |
             v2-phone-home.png
+            v2-phone-arrow1.png
+            v2-phone-arrow2.png
+            v2-phone-arrow3.png
             v2-phone-search.png
             v2-phone-youtube.png
             v2-phone-ytplay.png
