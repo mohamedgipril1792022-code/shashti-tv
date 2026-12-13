@@ -108,6 +108,11 @@
   body.phone .card.focus{transform:none; border-color:transparent; box-shadow:none}
   body.phone .card:active{transform:scale(.97)}
   body.phone .hint, body.phone .skel{font-size:13px; padding:2px 14px 10px}
+  #player{position:fixed; inset:0; z-index:80; background:#000; display:flex; flex-direction:column}
+  #player video{flex:1; width:100%; background:#000; object-fit:contain}
+  #player .pbar{display:flex; gap:12px; padding:10px 14px; background:#0b0f14; justify-content:space-between; align-items:center}
+  #player .pbar button{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
+    padding:10px 18px; font-size:16px; font-family:inherit; cursor:pointer}
   body.phone .sheet{padding:14px 14px 110px}
   body.phone .sheet h1{font-size:22px}
   body.phone .poster{float:none; width:44%; margin:0 0 10px 0}
@@ -723,6 +728,33 @@
   }
 
   /* ---------- صفحة العمل ---------- */
+  /* ---------- مشغلنا: بروكسي محلي بيحط Referer ويمرّر Range ---------- */
+  var PL = null;
+  function playWatch(watchUrl, title){
+    if(!(window.Android && Android.playUrl)) return false;
+    var u = '';
+    try { u = Android.playUrl(watchUrl); } catch(e){ log('play ERR ' + e); }
+    log('play url=' + (u ? 'yes' : 'no') + ' ' + watchUrl);
+    if(!u) return false;
+    closePlayer();
+    var p = document.createElement('div');
+    p.id = 'player';
+    p.innerHTML = '<video src="' + esc(u) + '" controls autoplay playsinline></video>' +
+      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>';
+    document.body.appendChild(p);
+    PL = p;
+    p.querySelector('#pclose').addEventListener('click', closePlayer);
+    p.querySelector('#pdl').addEventListener('click', function(){
+      try { Android.downloadVideo(watchUrl, title || 'episode'); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
+    });
+    return true;
+  }
+  function closePlayer(){
+    if(!PL) return;
+    try { var v = PL.querySelector('video'); if(v){ v.pause(); v.src = ''; } } catch(e){}
+    PL.remove(); PL = null;
+  }
+
   function openItem(it){
     var sheet = document.getElementById('sheet');
     mode = 'sheet'; sheet.classList.add('on');
@@ -755,7 +787,7 @@
             return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
           }).join('') + '</div>' : '');
       sheet.querySelector('.back').addEventListener('click', closeSheet);
-      sheet.querySelector('#play').addEventListener('click', function(){ location.href = watch; });
+      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)) location.href = watch; });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
         b.addEventListener('click', function(){ location.href = b.dataset.w; });
       });
@@ -770,7 +802,7 @@
         bar.className = 'on';
         bar.innerHTML = '<button class="big" id="play2">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>';
         document.body.appendChild(bar);
-        bar.querySelector('#play2').addEventListener('click', function(){ location.href = watch; });
+        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) location.href = watch; });
         sheet.style.paddingBottom = '120px';
       }
       setFocus(sheet.querySelector('.back'));
@@ -779,6 +811,7 @@
   }
 
   function closeSheet(){
+    if(PL){ closePlayer(); return; }
     mode = 'rows';
     var sheet = document.getElementById('sheet');
     sheet.classList.remove('on'); sheet.innerHTML = '';
