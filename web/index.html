@@ -8,7 +8,7 @@
   :root{ --bg:#0b0f14; --row:#111823; --ink:#f2f6fb; --dim:#93a3b8; --accent:#e00613;
          --gold:#ffd54f; --card:150px; }
   body.light{ --bg:#eef2f8; --row:#ffffff; --ink:#0d1622; --dim:#55657a; --gold:#b8860b }
-  body.light .sheet{ background:rgba(248,250,253,.99); color:var(--ink) }
+  body.light .sheet{ background:#f8fafd; color:var(--ink) }
   body.light .field{ border-color:#dbe3ee }
   body.light .card{ box-shadow:0 6px 18px rgba(15,25,40,.10) }
   body.light #playBar{ background:linear-gradient(0deg,#eef2f8 70%,rgba(238,242,248,.6)) }
@@ -22,6 +22,9 @@
   .hrow .hs b{font-weight:700}
   .hrow .hs b.ok{color:#37c46f}
   .hrow .hs b.bad{color:#ff6b6b}
+  .qrbox{display:flex; align-items:center; gap:18px; margin:6px 0 4px}
+  .qrbox img{width:180px; height:180px; background:#fff; padding:8px; border-radius:12px}
+  .qrh{color:var(--dim); font-size:15px; line-height:1.5; max-width:420px}
   #toast{position:fixed; left:50%; bottom:60px; transform:translate(-50%,20px); background:rgba(20,28,40,.95);
     color:#fff; padding:14px 22px; border-radius:14px; font-size:18px; opacity:0; pointer-events:none;
     transition:.2s; z-index:99}
@@ -112,7 +115,7 @@
   .bar{position:absolute; inset-inline:0; bottom:0; height:6px; background:rgba(255,255,255,.16)}
   .bar i{display:block; height:100%; background:var(--accent)}
   .hint,.skel{padding:2px 34px 10px; color:var(--dim); font-size:15px}
-  .sheet{position:fixed; inset:0; z-index:50; background:rgba(4,7,10,.99); display:none; padding:36px 56px; overflow:auto}
+  .sheet{position:fixed; inset:0; z-index:50; background:#04070a; display:none; padding:36px 56px; overflow:auto}
   .sheet.on{display:block}
   .sheet h1{margin:0 0 10px; font-size:30px}
   .meta{color:var(--dim); font-size:17px; margin-bottom:16px}
@@ -481,6 +484,7 @@
   }
 
   /* ---------- حالة التركيز ---------- */
+  var DL_URL = 'https://github.com/mohamedgipril1792022-code/shashti-tv/releases/tag/latest';
   var rows = [], cur = { r:0, i:0 }, mode = 'rows';
   var HERO = null, heroFilled = false;
 
@@ -1171,6 +1175,10 @@
       '<div class="field"><span>النسخة الحالية</span><span class="meta">' + esc(ver || '—') + '</span>' +
         '<button class="btn foc" id="reload">تحديث الصفحة</button></div>' +
 
+      '<div class="sect">عن التطبيق</div>' +
+      '<div class="qrbox"><img id="qr" alt="" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' +
+        encodeURIComponent(DL_URL) + '">' +
+        '<div class="qrh">امسح الكود بالموبايل عشان تفتح صفحة التحميل</div></div>' +
       '<div class="about">ساجو TV — ' + esc(ver || '') + '</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
     var inp = sheet.querySelector('#burl');
