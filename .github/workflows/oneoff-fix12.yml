@@ -1,0 +1,55 @@
+name: oneoff fix12
+on:
+  push:
+    paths:
+      - .github/workflows/oneoff-fix12.yml
+permissions:
+  contents: write
+jobs:
+  edit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: serve the page with the version number and clear the cache when it changes
+        run: |
+          python3 - <<'PY'
+          p='android/app/src/main/java/com/shashti/tv/MainActivity.java'
+          s=open(p,encoding='utf-8').read()
+          assert 'homeUrl()' not in s, 'already patched'
+          n = s.count('loadUrl(HOME)')
+          s = s.replace('loadUrl(HOME)', 'loadUrl(homeUrl())')
+          a = '        assets = new WebViewAssetLoader.Builder()'
+          b = ('        try {\n'
+               '            pageVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;\n'
+               '        } catch (Throwable ignored) { }\n'
+               '        try {\n'
+               '            android.content.SharedPreferences pv = getSharedPreferences("sajo-page", 0);\n'
+               '            if (pv.getInt("v", 0) != pageVersion) {\n'
+               '                web.clearCache(true);\n'
+               '                web.clearFormData();\n'
+               '                pv.edit().putInt("v", pageVersion).apply();\n'
+               '                android.util.Log.i("sajo-page", "cache cleared for " + pageVersion);\n'
+               '            }\n'
+               '        } catch (Throwable ignored) { }\n'
+               + a)
+          assert a in s, 'anchor missing'
+          s = s.replace(a, b, 1)
+          m = '    private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";'
+          m2 = (m + '\n'
+                '    private int pageVersion = 0;\n'
+                '    /** the page url carries the version number so a WebView cache can never serve an old build */\n'
+                '    private String homeUrl() { return HOME + "?v=" + pageVersion; }')
+          assert m in s, 'HOME missing'
+          s = s.replace(m, m2, 1)
+          open(p,'w',encoding='utf-8').write(s)
+          print('patched loadUrl sites:', n)
+          PY
+          grep -n 'homeUrl()\|pageVersion\|cache cleared' android/app/src/main/java/com/shashti/tv/MainActivity.java | head
+          git config user.name sajo-bot
+          git config user.email bot@localhost
+          git add -A
+          git commit -m "app: the page url carries the version number, and the webview cache clears when it changes"
+          git push origin HEAD:main
