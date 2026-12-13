@@ -951,17 +951,18 @@
             return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
           }).join('') + '</div>' : '');
       sheet.querySelector('.back').addEventListener('click', closeSheet);
-      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)) say('مش قادر أشغّل دلوقتي، جرّب تاني'); });
+      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)){ log('play fallback page ' + watch); say('بفتح الصفحة…'); location.href = watch; } });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
         b.addEventListener('click', function(){
           var lbl = b.textContent || '';
-          if(!playWatch(b.dataset.w, t + (lbl ? ' · ' + lbl : ''))) say('مش قادر أشغّل الحلقة دي دلوقتي');
+          if(!playWatch(b.dataset.w, t + (lbl ? ' · ' + lbl : ''))){ log('ep fallback page ' + b.dataset.w); say('بفتح الحلقة…'); location.href = b.dataset.w; }
         });
       });
       sheet.querySelector('#fav').addEventListener('click', function(){
         var on = toggleFollow({ u:it.u, t:t, p:poster });
         this.textContent = on ? '★ بتتابعه' : '☆ متابعة';
         this.classList.toggle('on', on);
+        say(on ? 'تمت الإضافة لبتتابع' : 'شلناه من بتتابع');
       });
       if(PHONE){
         var bar = document.createElement('div');
@@ -973,7 +974,7 @@
           try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
         });
         document.body.appendChild(bar);
-        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)) say('مش قادر أشغّل دلوقتي، جرّب تاني'); });
+        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)){ log('play fallback page ' + watch); say('بفتح الصفحة…'); location.href = watch; } });
         sheet.style.paddingBottom = '120px';
       }
       setFocus(sheet.querySelector('.back'));
