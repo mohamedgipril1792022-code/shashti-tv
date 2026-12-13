@@ -12,3 +12,5 @@
 <!-- rows: UP/DOWN go to the page -->
 
 <!-- rows2: scroll + key strip -->
+
+<!-- no diag strip -->
