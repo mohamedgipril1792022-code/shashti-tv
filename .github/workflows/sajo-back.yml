@@ -1,0 +1,68 @@
+name: Sajo - Back never leaves the app from an inner screen
+on:
+  push:
+    branches: [sajo-back]
+    paths:
+      - .github/workflows/sajo-back.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the page and the Back handling
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-back" in s:
+              print("page already patched")
+          else:
+              hook = NL.join([
+                  "  /* sajo-back: زر الرجوع جوه التطبيق ما يخرجش منه - يقفل اللي مفتوح الأول */",
+                  "  window.__sajoBack = function(){",
+                  "    try {",
+                  "      if(mode === 'sheet'){ closeSheet(); return 1; }",
+                  "      if(SQ && SQ.q){ var qq = document.getElementById('q'); if(qq) qq.value = ''; searchHome(''); return 1; }",
+                  "    } catch(e){}",
+                  "    return 0;",
+                  "  };",
+                  "",
+              ])
+              anchor = "  window.addEventListener('popstate', function(){"
+              if s.count(anchor) != 1:
+                  raise SystemExit("page anchor %d" % s.count(anchor))
+              s = s.replace(anchor, hook + anchor, 1)
+              io.open(p, "w", encoding="utf-8").write(s)
+              print("page patched")
+
+          j = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          t = io.open(j, encoding="utf-8").read()
+          if "sajo-back" in t:
+              print("app already patched")
+          else:
+              old = '            "if(window.endMove&&endMove())return 1;" +'
+              new = NL.join([
+                  '            "if(window.endMove&&endMove())return 1;" +',
+                  '            "if(window.__sajoBack&&__sajoBack())return 1;" +   /* sajo-back: the page closes its sheet first */',
+              ])
+              if t.count(old) != 1:
+                  raise SystemExit("java anchor %d" % t.count(old))
+              t = t.replace(old, new, 1)
+              io.open(j, "w", encoding="utf-8").write(t)
+              print("app patched")
+          PY
+          grep -c "sajo-back" web/index.html
+          grep -c "sajo-back" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html android/app/src/main/java/com/shashti/tv/MainActivity.java
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Back closes the movie screen or the search first, and only leaves from the home screen (sajo-back)"; git push origin HEAD:main; fi
+          git log --oneline -1
