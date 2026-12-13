@@ -1,0 +1,22 @@
+name: patch13
+on:
+  push:
+    paths:
+      - '.github/workflows/patch13.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          python3 .github/patch13.py
+          git add web/index.html .github/workflows/tvshot3.yml
+          git rm -q --ignore-unmatch .github/workflows/patch13.yml .github/patch13.py .github/workflows/patch12e.yml .github/workflows/patch12d.yml .github/workflows/patch12c.yml .github/workflows/patch12.yml .github/patch12.py .github/patch12b.py .github/dbg.txt
+          git commit -m 'about: download QR; opaque settings sheet; screenshots reach QR'
+          git push
