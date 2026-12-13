@@ -3717,6 +3717,9 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> { if (pageUrl == null) web.evaluateJavascript(js, null); });
             }).start();
         }
+        @JavascriptInterface public String playUrl(String watchUrl) { return SajoPlay.playUrl(watchUrl); }
+        @JavascriptInterface public void downloadVideo(String watchUrl, String name) { SajoPlay.download(MainActivity.this, watchUrl, name); }
+
         /** for the launcher: sites that moved ({"https://old":{"to":"https://new","n":2}}) */
         @JavascriptInterface
         public String redirects() { return MainActivity.this.getSharedPreferences("redirects", MODE_PRIVATE).getString("m", "{}"); }
