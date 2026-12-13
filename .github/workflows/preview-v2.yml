@@ -63,7 +63,7 @@ jobs:
           sh("pm", "clear", PKG); time.sleep(2)
           adb("logcat", "-c")
           sh("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-          time.sleep(30)
+          time.sleep(45)
           shot("v2-phone-home.png")
           sh("input", "tap", "337", "285")     # first card, top row (RTL: rightmost)
           time.sleep(10)
@@ -72,7 +72,13 @@ jobs:
           time.sleep(4)
           shot("v2-phone-back.png")
           logs = adb("logcat", "-d")
-          open("v2-phone-log.txt", "w").write(logs)
+          import re
+          keep = [l for l in logs.splitlines() if re.search(r"shashti|chromium|AndroidRuntime|diag|FATAL|console|WebView", l, re.I)]
+          open("v2-phone-log.txt", "w").write("\n".join(keep[-600:]))
+          try:
+              open("out.txt", "a").write(adb("shell", "dumpsys", "activity", "activities")[:4000])
+          except Exception as e:
+              open("out.txt", "a").write("dumpsys failed: %r" % (e,))
           print("done", flush=True)
           PY
           printf '%s\n' 'python3 v2check.py > out.txt 2>&1' 'rc=$?' 'echo "::warning::$(tr "\n" "|" < out.txt | tail -c 1200)"' 'exit $rc' > run.sh
@@ -105,3 +111,5 @@ jobs:
             v2-phone-home.png
             v2-phone-item.png
             v2-phone-back.png
+            v2-phone-log.txt
+            out.txt
