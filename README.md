@@ -10,3 +10,5 @@
 <!-- latest build: v2 page, 2094 content -->
 
 <!-- rows: UP/DOWN go to the page -->
+
+<!-- rows2: scroll + key strip -->
