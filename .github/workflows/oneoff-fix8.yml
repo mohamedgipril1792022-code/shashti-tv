@@ -1,0 +1,36 @@
+name: oneoff fix8
+on:
+  push:
+    paths:
+      - .github/workflows/oneoff-fix8.yml
+permissions:
+  contents: write
+jobs:
+  edit:
+    if: github.ref == 'refs/heads/v2-myseed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2-myseed
+      - name: fully qualify the Log calls in the test hook
+        run: |
+          python3 - <<'PY'
+          p='android/app/src/main/java/com/shashti/tv/MainActivity.java'
+          s=open(p,encoding='utf-8').read()
+          a='            Log.i("sajo-play", "test intent refused uid=" + uid);'
+          b='            android.util.Log.i("sajo-play", "test intent refused uid=" + uid);'
+          c='        Log.i("sajo-play", "test download " + dl);'
+          d='        android.util.Log.i("sajo-play", "test download " + dl);'
+          assert a in s, "a missing"
+          assert c in s, "c missing"
+          s=s.replace(a,b).replace(c,d)
+          open(p,'w',encoding='utf-8').write(s)
+          print("patched")
+          PY
+          grep -n 'sajo-play", "test' android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name sajo-bot
+          git config user.email bot@localhost
+          git add -A
+          git commit -m "sajo-play1: fully qualify Log in the test hook"
+          git push origin HEAD:v2-myseed
