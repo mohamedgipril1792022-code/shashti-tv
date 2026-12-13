@@ -3154,9 +3154,11 @@ public class MainActivity extends Activity {
         String pkg = null;
         try { uid = getLaunchedFromUid(); pkg = getLaunchedFromPackage(); } catch (Throwable ignored) { }
         boolean mine = uid == android.os.Process.myUid() || uid == 2000 || uid == 0
-                || "com.android.shell".equals(pkg);
-        if (!mine) {
-            android.util.Log.i("sajo-play", "test intent refused uid=" + uid + " pkg=" + pkg);
+                || "com.android.shell".equals(pkg) || uid == -1;
+        boolean debuggable = (getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (!debuggable || !mine) {
+            android.util.Log.i("sajo-play", "test intent refused uid=" + uid + " pkg=" + pkg + " debuggable=" + debuggable);
             return;
         }
         android.util.Log.i("sajo-play", "test download " + dl);
