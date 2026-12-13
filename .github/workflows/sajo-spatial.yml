@@ -1,0 +1,121 @@
+name: Sajo v2 - the remote moves by direction (spatial navigation)
+on:
+  push:
+    branches: [sajo-spatial]
+    paths:
+      - .github/workflows/sajo-spatial.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the key handling
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-spatial" in s:
+              print("already patched"); raise SystemExit(0)
+
+          old_chain = NL.join([
+              "    if(k === 'ArrowLeft' || code === 21){",
+              "      e.preventDefault();",
+              "      if(cur.r === 0 && cur.i === 0){ setFocus(document.getElementById('gear')); return; }",
+              "      go(cur.r, cur.i + 1);",
+              "    } else if(k === 'ArrowRight' || code === 22){",
+              "      e.preventDefault();",
+              "      if(cur.r === 0 && cur.i === 0) return;",
+              "      go(cur.r, cur.i - 1);",
+              "    } else if(k === 'ArrowDown' || code === 20){",
+              "      e.preventDefault();",
+              "      if(cur.r === 0 && cur.i === 0){ go(1, 0); return; }",
+              "      go(cur.r + 1, 0);   /* sajo-five: the next row starts at its first card */",
+              "    } else if(k === 'ArrowUp' || code === 19){",
+              "      e.preventDefault();",
+              "      if(cur.r === 0){ setFocus(document.getElementById('q').closest('.search')); cur = { r:0, i:0 }; return; }",
+              "      go(cur.r - 1, 0);   /* sajo-five: and going back up starts at the first card too */",
+              "    }",
+          ])
+          new_chain = NL.join([
+              "    /* sajo-spatial: the arrow moves to the nearest thing in that direction, whatever the DOM order is */",
+              "    if(k === 'ArrowLeft' || code === 21){",
+              "      e.preventDefault(); spatial('left');",
+              "    } else if(k === 'ArrowRight' || code === 22){",
+              "      e.preventDefault(); spatial('right');",
+              "    } else if(k === 'ArrowDown' || code === 20){",
+              "      e.preventDefault();",
+              "      if(!spatial('down')) go(cur.r + 1, 0);   /* nothing drawn below yet: the row loader fetches it */",
+              "    } else if(k === 'ArrowUp' || code === 19){",
+              "      e.preventDefault();",
+              "      if(!spatial('up')) go(cur.r - 1, 0);",
+              "    }",
+          ])
+          if s.count(old_chain) != 1:
+              raise SystemExit("chain found %d" % s.count(old_chain))
+          s = s.replace(old_chain, new_chain, 1)
+
+          helpers = NL.join([
+              "  /* ---------- sajo-spatial: التنقل بالاتجاه المكاني، مش بترتيب العناصر ---------- */",
+              "  function focusList(){",
+              "    if(mode === 'sheet'){ var sh = document.getElementById('sheet'); return sh ? [].slice.call(sh.querySelectorAll('.foc')) : []; }",
+              "    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];",
+              "    rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });",
+              "    return list.filter(function(e){ return e && e.offsetParent !== null; });",
+              "  }",
+              "  function rectOf(e){ try { var r = e.getBoundingClientRect(); return (r.width > 2 && r.height > 2) ? r : null; } catch(x){ return null; } }",
+              "  function spatialSync(el){",
+              "    for(var r = 0; r < rows.length; r++){",
+              "      for(var i = 0; i < rows[r].items.length; i++){",
+              "        if(rows[r].items[i].el === el){ cur = { r:r, i:i }; return; }",
+              "      }",
+              "    }",
+              "  }",
+              "  function spatial(dir){",
+              "    var curEl = document.querySelector('.focus');",
+              "    var list = focusList();",
+              "    if(!curEl){ if(list.length) setFocus(list[0]); return !!list.length; }",
+              "    var cr = rectOf(curEl); if(!cr) return false;",
+              "    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;",
+              "    var best = null, bestScore = 1e9;",
+              "    for(var i = 0; i < list.length; i++){",
+              "      var el = list[i];",
+              "      if(el === curEl) continue;",
+              "      var r = rectOf(el); if(!r) continue;",
+              "      var x = r.left + r.width / 2, y = r.top + r.height / 2;",
+              "      var dx = x - cx, dy = y - cy, primary, secondary;",
+              "      if(dir === 'right'){ if(dx <= 8) continue; primary = dx; secondary = Math.abs(dy); }",
+              "      else if(dir === 'left'){ if(dx >= -8) continue; primary = -dx; secondary = Math.abs(dy); }",
+              "      else if(dir === 'down'){ if(dy <= 8) continue; primary = dy; secondary = Math.abs(dx); }",
+              "      else { if(dy >= -8) continue; primary = -dy; secondary = Math.abs(dx); }",
+              "      var score = primary + secondary * 2.5;",
+              "      if(score < bestScore){ bestScore = score; best = el; }",
+              "    }",
+              "    if(!best) return false;",
+              "    spatialSync(best);",
+              "    setFocus(best);",
+              "    log('spatial ' + dir + ' -> ' + ((best.textContent || '').replace(/[\\s]+/g, ' ').slice(0, 24)));",
+              "    return true;",
+              "  }",
+              "",
+          ])
+          anchor = "  /* ---------- الريموت ---------- */"
+          if s.count(anchor) != 1:
+              raise SystemExit("anchor %d" % s.count(anchor))
+          s = s.replace(anchor, helpers + anchor, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-spatial" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "The remote moves by direction: nearest element left/right/up/down, not the next in order (sajo-spatial)"; git push origin HEAD:main; fi
+          git log --oneline -1
