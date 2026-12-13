@@ -86,6 +86,9 @@ jobs:
               time.sleep(8)
               if "sajo-play: download" in adb("logcat", "-d"):
                   break
+          sh("am", "start", "-n", PKG + "/.MainActivity")   # the app must be in front for the shot
+          time.sleep(6)
+          shot("v2-phone-download.png")
           for i in range(8):
               time.sleep(30)
               if "download done" in adb("logcat", "-d"):
