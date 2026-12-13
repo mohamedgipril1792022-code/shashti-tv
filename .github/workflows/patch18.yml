@@ -1,0 +1,23 @@
+name: patch18
+on:
+  push:
+    paths:
+      - '.github/workflows/patch18.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          python3 .github/patch18.py
+          git add web/index.html
+          git rm -q --ignore-unmatch .github/workflows/patch18.yml .github/patch18.py || true
+          git commit -m 'settings: site health rows above the recheck button so they scroll into view'
+          git push origin HEAD:main
