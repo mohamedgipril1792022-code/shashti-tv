@@ -1,0 +1,49 @@
+name: oneoff fix14
+on:
+  push:
+    paths:
+      - .github/workflows/oneoff-fix14.yml
+permissions:
+  contents: write
+jobs:
+  edit:
+    if: github.ref == 'refs/heads/v2-myseed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2-myseed
+      - name: page logs reach logcat, and the focus move is logged
+        run: |
+          python3 - <<'PY'
+          p='android/app/src/main/java/com/shashti/tv/MainActivity.java'
+          s=open(p,encoding='utf-8').read()
+          a='        @JavascriptInterface public String playUrl(String watchUrl) { return SajoPlay.playUrl(watchUrl); }'
+          b=('        @JavascriptInterface public void logcat(String m) { android.util.Log.i("sajo-page", m == null ? "" : m); }\n'
+             + a)
+          assert a in s, 'bridge anchor missing'
+          assert 'logcat(String m)' not in s, 'already patched'
+          s=s.replace(a,b,1)
+          open(p,'w',encoding='utf-8').write(s)
+
+          q='web/v2.html'
+          h=open(q,encoding='utf-8').read()
+          a2="  function log(m){ try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){} try{ console.log('v2 ' + m); }catch(e){} }"
+          b2="  function log(m){ try{ if(window.Android && Android.logcat) Android.logcat(String(m)); }catch(e){} try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){} try{ console.log('v2 ' + m); }catch(e){} }"
+          assert a2 in h, 'log anchor missing'
+          h=h.replace(a2,b2,1)
+          a3="""  function go(r, i){"""
+          b3="""  function go(r, i){
+    try { log('focus ' + r + ',' + i + ' rows=' + rows.length); } catch(e){}"""
+          assert a3 in h, 'go anchor missing'
+          h=h.replace(a3,b3,1)
+          open(q,'w',encoding='utf-8').write(h)
+          print('patched')
+          PY
+          grep -n 'logcat(String m)' android/app/src/main/java/com/shashti/tv/MainActivity.java
+          grep -n "log('focus '" web/v2.html
+          git config user.name sajo-bot
+          git config user.email bot@localhost
+          git add -A
+          git commit -m "v2: the page can write to logcat, and every focus move is logged"
+          git push origin HEAD:v2-myseed
