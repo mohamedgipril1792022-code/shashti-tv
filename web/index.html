@@ -92,7 +92,9 @@
   .card{flex:0 0 auto; width:var(--card); border-radius:14px; overflow:hidden; background:var(--row);
     border:3px solid transparent; cursor:pointer; position:relative; transition:transform .12s ease}
   .card img{display:block; width:100%; height:calc(var(--card) * 1.5); object-fit:cover; background:#1b2431}
-  .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:56px; overflow:hidden}
+  /* sajo-five: a title gets three full lines, then an ellipsis - never a cut mid line */
+  .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:60px; overflow:hidden;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; text-overflow:ellipsis}
   .mcard{position:relative; flex:0 0 190px; max-width:78vw; display:block; background:var(--row); border:1px solid #1d2634;
     border-radius:14px; padding:10px 12px; text-decoration:none; color:var(--ink)}
   .mcard .mlg{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -101,6 +103,13 @@
   .mcard .msc{font-weight:900; font-size:17px; white-space:nowrap}
   .mcard .mvs{font-size:13px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .mcard .mst{margin-top:6px; text-align:center; font-size:12px; color:var(--dim)}
+  /* sajo-five: matches had no visible selection at all */
+  .mcard.focus{border-color:transparent; transform:scale(1.02); z-index:6;
+    outline:2px solid #ffcf40; outline-offset:4px; box-shadow:0 10px 26px rgba(0,0,0,.5)}
+  body.light .mcard.focus{outline-color:#b8791a}
+  .card .yticon{position:absolute; top:8px; inset-inline-end:8px; width:34px; height:24px;
+    background:#ff0033; border-radius:7px; color:#fff; font-size:14px; font-weight:900;
+    display:flex; align-items:center; justify-content:center; z-index:2}
   .mcard .mst b.live{color:#fff; background:var(--accent); border-radius:8px; padding:1px 10px; font-weight:900}
   body.phone .mcard{flex:0 0 46vw; border-radius:12px}
   body.phone .mcard .mteams img{width:26px; height:26px}
@@ -128,12 +137,12 @@
     border:3px solid transparent; border-radius:16px; padding:16px 40px; font-size:24px; font-weight:800;
     cursor:pointer; font-family:inherit}
   .big.alt{background:#1d6b5a}
-  .big.focus{border-color:var(--gold)}
+  .big.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; box-shadow:0 0 0 6px rgba(255,207,64,.18)}   /* sajo-five */
   .poster{float:left; width:230px; margin:0 0 18px 26px; border-radius:16px; overflow:hidden}
   .poster img{width:100%; display:block}
   .back{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
     padding:10px 18px; font-size:18px; cursor:pointer; font-family:inherit; margin-bottom:14px}
-  .back.focus{border-color:var(--gold)}
+  .back.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:3px}   /* sajo-five */
   .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; margin-top:18px}
   .field{display:flex; align-items:center; gap:14px; margin:18px 0; font-size:19px; flex-wrap:wrap}
   .field input{flex:1; max-width:620px; background:var(--row); border:2px solid #24303f; border-radius:12px;
@@ -141,7 +150,7 @@
   .field input.focus{border-color:var(--gold)}
   .btn{background:var(--row); border:2px solid transparent; border-radius:12px; color:var(--ink);
     padding:12px 22px; font-size:18px; font-family:inherit; cursor:pointer}
-  .btn.focus{border-color:var(--gold); background:#1b2431}
+  .btn.focus{border-color:var(--gold); background:#1b2431; outline:3px solid #ffcf40; outline-offset:3px}   /* sajo-five */
   .btn.on{background:var(--accent)}
   .empty{color:var(--dim); font-size:17px; padding:8px 0}
 
@@ -782,6 +791,7 @@
       img.referrerPolicy = 'no-referrer';
       img.addEventListener('error', function(){ c.classList.add('plain'); });
       if(it.p) img.src = it.p;
+      if(it.yt){ var yic = document.createElement('div'); yic.className = 'yticon'; yic.textContent = '\u25b6'; c.appendChild(yic); }
       var cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = it.t;
       c.appendChild(img); c.appendChild(cap);
       if(it.sub){
@@ -989,6 +999,7 @@
             return '<button class="btn foc" data-w="' + esc(e.u.replace(/\/$/, '') + '/watch/') + '">' + esc(e.ep ? ('حلقة ' + e.ep) : e.t) + '</button>';
           }).join('') + '</div>' : '');
       sheet.querySelector('.back').addEventListener('click', closeSheet);
+      try { setFocus(sheet.querySelector('#play')); } catch(e){}   /* sajo-five: the movie screen opens with شغّل selected */
       sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)){ log('play fallback page ' + watch); say('بفتح الصفحة…'); location.href = watch; } });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
         b.addEventListener('click', function(){
@@ -1338,11 +1349,11 @@
     } else if(k === 'ArrowDown' || code === 20){
       e.preventDefault();
       if(cur.r === 0 && cur.i === 0){ go(1, 0); return; }
-      go(cur.r + 1, cur.i);
+      go(cur.r + 1, 0);   /* sajo-five: the next row starts at its first card */
     } else if(k === 'ArrowUp' || code === 19){
       e.preventDefault();
       if(cur.r === 0){ setFocus(document.getElementById('q').closest('.search')); cur = { r:0, i:0 }; return; }
-      go(cur.r - 1, cur.i);
+      go(cur.r - 1, 0);   /* sajo-five: and going back up starts at the first card too */
     }
   }, true);
 
