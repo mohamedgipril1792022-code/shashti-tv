@@ -158,7 +158,13 @@ jobs:
           except Exception as e:
               open("out.txt", "a").write("landscape failed: %r" % (e,))
           sh("setprop", "debug.shashti.tv", "1")      # real TV mode: the remote is the only input
-          sh("am", "force-stop", PKG)
+          sh("pm", "clear", PKG)
+          time.sleep(6)
+          try:
+              sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+          except Exception as e:
+              pass
+          adb("install", "-r", "android/app/build/outputs/apk/debug/app-debug.apk")
           time.sleep(2)
           sh("wm", "size", "1920x1080")
           sh("wm", "density", "240")
