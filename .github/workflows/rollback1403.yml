@@ -1,0 +1,26 @@
+name: rollback1403
+on:
+  push:
+    paths:
+      - '.github/workflows/rollback1403.yml'
+permissions:
+  contents: write
+jobs:
+  rb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: restore v1403 into latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download v1403 -R "$GITHUB_REPOSITORY" -p '*.apk' -D out --clobber
+          ls -l out
+          gh release upload latest out/shashti-tv.apk -R "$GITHUB_REPOSITORY" --clobber
+      - name: remove this workflow
+        run: |
+          git config user.name sajo-bot
+          git config user.email bot@example.com
+          git rm -q .github/workflows/rollback1403.yml
+          git commit -m 'remove rollback workflow'
+          git push
