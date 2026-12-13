@@ -3712,22 +3712,7 @@ public class MainActivity extends Activity {
         public void fetchPage(final String url, final String id) {
             if (pageUrl != null || url == null || id == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
             new Thread(() -> {
-                String html = "";
-                try {
-                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                    c.setConnectTimeout(8000); c.setReadTimeout(10000); c.setInstanceFollowRedirects(true);
-                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36");
-                    c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
-                    if (c.getResponseCode() == 200) {
-                        java.io.InputStream in = c.getInputStream();
-                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                        byte[] b = new byte[8192]; int n, tot = 0;
-                        while (tot < 1500000 && (n = in.read(b)) > 0) { bo.write(b, 0, n); tot += n; }
-                        in.close();
-                        html = bo.toString("UTF-8");
-                    }
-                    c.disconnect();
-                } catch (Exception ignored) { }
+                String html = SajoNet.fetch(url);   /* sajo-fetch1: timeouts, one retry, any 2xx and a log line live in SajoNet */
                 final String js = "window.__pageCb&&window.__pageCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(html) + ")";
                 runOnUiThread(() -> { if (pageUrl == null) web.evaluateJavascript(js, null); });
             }).start();
