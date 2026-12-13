@@ -13,6 +13,8 @@
 
 <!-- rows2: scroll + key strip -->
 
+<!-- sheet nav + no empty episode card -->
+
 <!-- back stays inside the app -->
 
 <!-- spatial nav -->
