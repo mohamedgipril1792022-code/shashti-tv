@@ -633,6 +633,12 @@
     return d.toLocaleDateString('ar-EG',{weekday:'long'})}
   function fmtTm(t){return new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}
   var MROW = null;
+  function openInApp(u){
+    if(!u || u === '#') return;
+    log('open in app ' + u);
+    location.href = u;
+  }
+
   function renderMatches(){
     var list = MATCH.list || [];
     if(!MROW){ MROW = addRow('مباريات اليوم'); MROW.loaded = true; MROW.strip.classList.add('hstrip'); }
@@ -640,25 +646,21 @@
     MROW.strip.innerHTML = '';
     MROW.items = [];
 
-    var ys = document.createElement('a');
+    var ys = document.createElement('div');
     ys.className = 'mcard';
-    ys.href = 'https://www.ysscores.com/ar/home';
-    ys.target = '_blank';
-    ys.rel = 'noopener';
     ys.setAttribute('tabindex', '0');
+    ys.addEventListener('click', function(){ openInApp('https://www.ysscores.com/ar/home'); });
     ys.innerHTML = '<div class="mlg">كل المباريات والنتائج</div>' +
       '<div class="mteams"><span class="msc">يلا شوت</span></div>' +
       '<div class="mvs">ysscores.com</div>' +
       '<div class="mst">افتح الموقع</div>';
     MROW.strip.appendChild(ys);
-    MROW.items.push({ el:ys, data:{ u:ys.href, t:'يلا شوت' } });
+    MROW.items.push({ el:ys, data:{ u:'https://www.ysscores.com/ar/home', t:'يلا شوت' } });
     list.forEach(function(m){
-      var a = document.createElement('a');
+      var a = document.createElement('div');
       a.className = 'mcard';
-      a.href = m.link || '#';
-      a.target = '_blank';
-      a.rel = 'noopener';
       a.setAttribute('tabindex', '0');
+      a.addEventListener('click', function(){ openInApp(m.link || 'https://www.ysscores.com/ar/home'); });
       var center = m.state === 'pre' ? '\u2066' + fmtTm(m.when) + '\u2069' : '\u2066' + m.hs + ' - ' + m.as + '\u2069';
       var st = m.state === 'in' ? '<b class="live">مباشر' + (m.clock ? ' \u2066' + m.clock + '\u2069' : '') + '</b>'
              : (m.state === 'post' ? 'انتهت' : fmtWhen(m.when));
