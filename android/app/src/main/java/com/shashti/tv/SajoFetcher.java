@@ -24,10 +24,13 @@ public final class SajoFetcher {
     private SajoFetcher() { }
 
     public static String get(Activity act, String url) {
+        /* http first: it is fast and usually 200. Only when it comes back empty (403, timeout,
+           a block page) do we pay for a real WebView request. */
+        String http = SajoNet.fetch(url);
+        if (http != null && http.length() > 500) return http;
+        Log.i("sajo-fetch", "http empty, trying the hidden WebView " + url);
         String web = viaWebView(act, url);
         if (web != null && web.length() > 500) return web;
-        Log.i("sajo-fetch", "web none, falling back to http " + url);
-        String http = SajoNet.fetch(url);
         return http == null ? "" : http;
     }
 
