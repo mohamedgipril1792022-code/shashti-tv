@@ -1,0 +1,66 @@
+name: Sajo - phone rows stay one horizontal strip, 3 cards across
+on:
+  push:
+    branches: [sajo-phone3]
+    paths:
+      - .github/workflows/sajo-phone3.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the phone strip
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-phone3" in s:
+              print("already patched"); raise SystemExit(0)
+
+          old = NL.join([
+              "  body.phone .strip.hstrip{display:flex; grid-template-columns:none; overflow-x:auto; gap:10px;",
+              "    padding:0 14px 12px; scroll-snap-type:x proximity}",
+              "  body.phone .strip.hstrip .mcard{flex:0 0 62vw; max-width:78vw; scroll-snap-align:start}",
+              "  body.phone .strip{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;",
+              "    overflow:visible; padding:0 14px 12px; scroll-behavior:auto}",
+              "  body.phone .card{width:auto; min-width:0; border-radius:12px; border-width:0}",
+          ])
+          new = NL.join([
+              "  /* sajo-phone3: الصف شريط أفقي واحد بيتسحب، وفيه 3 كروت ظاهرين جنب بعضهم. مفيش grid ومفيش رجوع لـ2. */",
+              "  body.phone .strip{display:flex; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; gap:8px;",
+              "    padding:0 12px 10px; scroll-behavior:auto; scroll-snap-type:x proximity}",
+              "  body.phone .strip.hstrip{display:flex; flex-wrap:nowrap; grid-template-columns:none; overflow-x:auto; gap:8px;",
+              "    padding:0 12px 10px; scroll-snap-type:x proximity}",
+              "  body.phone .strip > .card{flex:0 0 clamp(140px, 33vw, 160px); width:clamp(140px, 33vw, 160px);",
+              "    max-width:none; min-width:0; border-radius:12px; border-width:0; scroll-snap-align:start}",
+              "  body.phone .strip > .mcard, body.phone .strip.hstrip .mcard{flex:0 0 clamp(150px, 38vw, 180px);",
+              "    max-width:clamp(150px, 38vw, 180px); scroll-snap-align:start}",
+              "  body.phone .card{min-width:0; border-radius:12px; border-width:0}",
+          ])
+          if s.count(old) != 1:
+              raise SystemExit("strip anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+
+          two = "  @media (max-width:420px){ body.phone .strip{grid-template-columns:repeat(2,minmax(0,1fr))} }" + NL
+          if s.count(two) != 1:
+              raise SystemExit("two-col anchor %d" % s.count(two))
+          s = s.replace(two, "", 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-phone3" web/index.html
+          grep -c "max-width:420px" web/index.html || true
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Phone rows: one horizontal strip, three cards across, no two-column fallback (sajo-phone3)"; git push origin HEAD:main; fi
+          git log --oneline -1
