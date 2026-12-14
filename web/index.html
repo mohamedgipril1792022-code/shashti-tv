@@ -591,6 +591,11 @@
     if(prev) prev.classList.remove('focus');
     if(!el) return;
     el.classList.add('focus');
+    /* sajo-searchblur: أول ما الفوكس يروح على كارت، الكيبورد يقفل وميفضلش معلّق على خانة البحث */
+    try {
+      var ae = document.activeElement;
+      if(ae && ae.tagName === 'INPUT' && !el.contains(ae)) ae.blur();
+    } catch(e){}
     try { log('focus r' + cur.r + ' i' + cur.i + ' ' + (el.textContent || '').replace(/\s+/g,' ').slice(0, 40)); } catch(e){}
     /* sajo-navperf: حركة واحدة في rAF، وما بنعملش scroll لو العنصر ظاهر أصلًا */
     if(scrollRaf) return;
