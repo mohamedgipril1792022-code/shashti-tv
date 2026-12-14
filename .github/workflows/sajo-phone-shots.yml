@@ -1,0 +1,72 @@
+name: Sajo - phone-width emulator shots of the published build
+on:
+  push:
+    branches: [sajo-phoneshot]
+    paths:
+      - .github/workflows/sajo-phone-shots.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the new version, then download the published APK
+        run: |
+          set -x
+          for i in $(seq 1 15); do
+            C=$(curl -s "https://mohamedgipril1792022-code.github.io/shashti-tv/version.json?z=$RANDOM" | grep -o '"code": *[0-9]*' | grep -o '[0-9]*')
+            echo "version=$C"
+            if [ -n "$C" ] && [ "$C" -gt 1491 ]; then break; fi
+            sleep 20
+          done
+          curl -sL -o phone.apk "https://github.com/mohamedgipril1792022-code/shashti-tv/releases/download/latest/shashti-tv.apk?z=$RANDOM"
+          ls -l phone.apk
+          sha256sum phone.apk | tee phone-sha.txt
+          S=$(cut -d' ' -f1 phone-sha.txt)
+          if [ "$S" = "784a8790b8bd003b4a4c7e24094568299076ea73c346c1f42e1ca48e52bdfb0b" ]; then echo "still the old 1491 apk"; exit 1; fi
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb shell wm size 412x915
+            adb shell wm density 420
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 0
+            adb install -r phone.apk
+            adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+            adb shell am start -W -n com.shashti.tv/.MainActivity >/dev/null
+            sleep 35
+            adb exec-out screencap -p > p1.png
+            adb shell input swipe 200 780 200 260 500
+            sleep 3
+            adb exec-out screencap -p > p2.png
+            adb shell input tap 110 640
+            sleep 6
+            adb exec-out screencap -p > p3.png
+            adb shell dumpsys window | grep -i mCurrentFocus | head -2
+            ls -l p1.png p2.png p3.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-shots
+          path: |
+            p1.png
+            p2.png
+            p3.png
+            phone-sha.txt
+      - name: Publish the phone shots
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: phone-shots
+          name: phone width shots
+          make_latest: false
+          prerelease: true
+          files: |
+            p1.png
+            p2.png
+            p3.png
+            phone-sha.txt
