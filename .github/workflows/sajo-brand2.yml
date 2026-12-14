@@ -1,0 +1,89 @@
+name: Sajo - SAJO TV writes itself once at the top, rows start right under it
+on:
+  push:
+    branches: [sajo-brand2]
+    paths:
+      - .github/workflows/sajo-brand2.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the brand line
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-brand" in s:
+              print("already patched"); raise SystemExit(0)
+
+          css_anchor = "  #heroWrap{margin:4px 0 6px}"
+          css = NL.join([
+              "  #heroWrap{margin:4px 0 6px}",
+              "  /* sajo-brand: SAJO TV في نص الشاشة فوق الصفوف، حروف ملزوقة، بتتكتب حرف ورا التاني أول مرة بس */",
+              "  #brandRow{display:flex; align-items:center; justify-content:center; gap:0; padding:12px 0 8px;",
+              "    font-weight:900; font-size:28px; letter-spacing:0; word-spacing:0; line-height:1.1; pointer-events:none}",
+              "  #brandRow .bw{display:inline-flex; letter-spacing:0; word-spacing:0}",
+              "  #brandRow .tv{color:var(--gold); margin-inline-start:12px}",
+              "  #brandRow .bl{display:inline-block; opacity:0; transform:translateY(8px);",
+              "    transition:opacity .18s ease, transform .18s ease}",
+              "  #brandRow .bl.on{opacity:1; transform:none}",
+              "  #brandRow.done .bl{opacity:1; transform:none; transition:none}",
+              "  body.phone #brandRow{font-size:23px; padding:10px 0 6px}",
+          ])
+          if s.count(css_anchor) != 1:
+              raise SystemExit("css anchor %d" % s.count(css_anchor))
+          s = s.replace(css_anchor, css, 1)
+
+          js_anchor = NL.join([
+              "    /* sajo-phone4: الهيرو/المعاينة اتشال خالص، فون وبوكس: الصفحة تبدأ بالصفوف */",
+              "    var oldH = document.getElementById('heroWrap');",
+              "    if(oldH) oldH.parentNode.removeChild(oldH);",
+              "    HERO = null;",
+          ])
+          js = NL.join([
+              "    /* sajo-phone4: الهيرو/المعاينة اتشال خالص، فون وبوكس: الصفحة تبدأ بالصفوف */",
+              "    var oldH = document.getElementById('heroWrap');",
+              "    if(oldH) oldH.parentNode.removeChild(oldH);",
+              "    HERO = null;",
+              "    /* sajo-brand: SAJO TV في نص الشاشة، حروف ملزوقة، بتتكتب حرف ورا التاني أول مرة بس */",
+              "    var oldB = document.getElementById('brandRow');",
+              "    if(oldB) oldB.parentNode.removeChild(oldB);",
+              "    var br = document.createElement('div');",
+              "    br.id = 'brandRow';",
+              "    br.innerHTML = '<span class=\"bw\">' +",
+              "      '<span class=\"bl\">S</span><span class=\"bl\">A</span><span class=\"bl\">J</span><span class=\"bl\">O</span>' +",
+              "      '</span><span class=\"bw tv\">' +",
+              "      '<span class=\"bl\">T</span><span class=\"bl\">V</span></span>';",
+              "    ROWS_EL.parentNode.insertBefore(br, ROWS_EL);",
+              "    if(window.__brandDone){",
+              "      br.classList.add('done');",
+              "    } else {",
+              "      window.__brandDone = 1;",
+              "      var bls = br.querySelectorAll('.bl');",
+              "      for(var bi=0; bi<bls.length; bi++){",
+              "        (function(el, ix){ setTimeout(function(){ el.classList.add('on'); }, 100 * (ix + 1)); })(bls[bi], bi);",
+              "      }",
+              "    }",
+          ])
+          if s.count(js_anchor) != 1:
+              raise SystemExit("js anchor %d" % s.count(js_anchor))
+          s = s.replace(js_anchor, js, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-brand" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "SAJO TV writes itself once at the top and the rows start under it (sajo-brand)"; git push origin HEAD:main; fi
+          git log --oneline -1
