@@ -79,6 +79,63 @@ jobs:
         with:
           name: shashti-tv-apk
           path: shashti-tv.apk
+      - name: Gate - prepare the emulator check for the exact APK that would be published
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          sha256sum shashti-tv.apk | tee gate-sha.txt
+          cat > gate.sh <<'SH'
+          set -u
+          fail(){ echo "GATE FAIL: $1"; exit 1; }
+          adb wait-for-device
+          adb install -r shashti-tv.apk || fail "the APK did not install"
+          adb shell wm size 1280x720; adb shell wm density 213
+          adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+          adb logcat -c
+          adb shell am start -W -n com.shashti.tv/.MainActivity >/dev/null
+          sleep 30
+          adb exec-out screencap -p > g1.png
+          sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo 0)
+          echo "screen stddev=$sd"
+          awk -v s="$sd" 'BEGIN{ if (s+0 < 0.02) { print "GATE FAIL: blank screen"; exit 1 } }' || fail "blank screen"
+          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app is not running after start"
+          adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g2.png
+          adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g3.png
+          adb shell input keyevent 22; sleep 2; adb exec-out screencap -p > g4.png
+          d12=$(compare -metric RMSE g1.png g2.png null: 2>&1 | sed 's/ .*//')
+          d23=$(compare -metric RMSE g2.png g3.png null: 2>&1 | sed 's/ .*//')
+          echo "focus move 1-2=$d12  2-3=$d23"
+          awk -v a="$d12" 'BEGIN{ if (a+0 < 400) { print "GATE FAIL: down did not move the focus"; exit 1 } }' || fail "down did not move the focus"
+          if adb logcat -d | grep -iE "Uncaught|chromium.*(ERROR|FATAL)" | grep -viE "favicon|net::ERR|ERR_" | head -5 | grep -q .; then
+            adb logcat -d | grep -iE "Uncaught|chromium.*(ERROR|FATAL)" | head -20
+            fail "a JS error in the page"
+          fi
+          adb shell input keyevent 23; sleep 6
+          adb shell input keyevent 4; sleep 4
+          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "Back left the app from an inner screen"
+          echo "GATE PASS: no blank screen, the focus moves, no JS error, Back stays inside"
+          SH
+          cat gate.sh
+      - name: Gate - run the check on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: bash gate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-shots
+          path: |
+            g1.png
+            g2.png
+            g3.png
+            g4.png
+            gate-sha.txt
       - name: Keep this version in a release of its own
         uses: softprops/action-gh-release@v2
         with:
