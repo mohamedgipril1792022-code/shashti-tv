@@ -3727,7 +3727,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isTv() { return isTv; }
         @JavascriptInterface public void ytKeep(int on) {
             ytEmbed = (on == 1);
-            diag("ytKeep " + on + " paused=" + activityPaused);
+            MainActivity.this.diag("ytKeep " + on + " paused=" + activityPaused);
             if (on != 1 && activityPaused) ui.post(() -> stopKeeping());
         }
         @JavascriptInterface public int screenPct() { return MainActivity.this.screenPct(); }
