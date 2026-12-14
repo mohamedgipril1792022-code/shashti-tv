@@ -1,0 +1,214 @@
+name: Sajo - the arrows stay smooth on a long row
+on:
+  push:
+    branches: [sajo-navperf]
+    paths:
+      - .github/workflows/sajo-navperf.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the navigation hot path
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-navperf" in s:
+              print("already patched"); raise SystemExit(0)
+
+          # 1) logging stops calling into the app on every single key press
+          old_log = "  function log(m){ try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){} try{ console.log('v2 ' + m); }catch(e){} }"
+          new_log = NL.join([
+              "  /* sajo-navperf: النداء على الجسر مع كل دوسة كان بيبطّأ التنقل، بقى مرة كل ٢٥٠ مللي */",
+              "  var lastLogAt = 0;",
+              "  function log(m){",
+              "    var now = Date.now();",
+              "    if(now - lastLogAt < 250) return;",
+              "    lastLogAt = now;",
+              "    try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){}",
+              "    try{ console.log('v2 ' + m); }catch(e){}",
+              "  }",
+          ])
+          if s.count(old_log) != 1:
+              raise SystemExit("log anchor %d" % s.count(old_log))
+          s = s.replace(old_log, new_log, 1)
+
+          # 2) rects are cached in content space (scrolling does not invalidate them) and only
+          #    recomputed when the layout really changes
+          old_rect = "  function rectOf(e){ try { var r = e.getBoundingClientRect(); return (r.width > 2 && r.height > 2) ? r : null; } catch(x){ return null; } }"
+          new_rect = NL.join([
+              "  function rectOf(e){ try { var r = e.getBoundingClientRect(); return (r.width > 2 && r.height > 2) ? r : null; } catch(x){ return null; } }",
+              "  /* sajo-navperf: إحداثيات محفوظة في مساحة المحتوى، فالتمرير ما يبطّلهاش */",
+              "  var rectCache = null;",
+              "  function invalidateRects(){ rectCache = null; }",
+              "  function contentRect(el){",
+              "    var r = rectOf(el); if(!r) return null;",
+              "    var sx = window.pageXOffset || 0, sy = window.pageYOffset || 0;",
+              "    var box = el.closest ? el.closest('.strip') : null;",
+              "    if(box){ sx += box.scrollLeft || 0; sy += box.scrollTop || 0; }",
+              "    return { left: r.left + sx, top: r.top + sy, width: r.width, height: r.height };",
+              "  }",
+              "  function rectList(){",
+              "    if(rectCache) return rectCache;",
+              "    var list = focusList(), out = [];",
+              "    for(var i = 0; i < list.length; i++){",
+              "      var r = contentRect(list[i]);",
+              "      if(r) out.push({ el:list[i], left:r.left, top:r.top, width:r.width, height:r.height });",
+              "    }",
+              "    rectCache = out;",
+              "    return out;",
+              "  }",
+          ])
+          if s.count(old_rect) != 1:
+              raise SystemExit("rect anchor %d" % s.count(old_rect))
+          s = s.replace(old_rect, new_rect, 1)
+
+          old_sp = NL.join([
+              "  function spatial(dir){",
+              "    var curEl = document.querySelector('.focus');",
+              "    var list = focusList();",
+              "    if(!curEl){ if(list.length) setFocus(list[0]); return !!list.length; }",
+              "    var cr = rectOf(curEl); if(!cr) return false;",
+              "    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;",
+              "    var best = null, bestScore = 1e9;",
+              "    for(var i = 0; i < list.length; i++){",
+              "      var el = list[i];",
+              "      if(el === curEl) continue;",
+              "      var r = rectOf(el); if(!r) continue;",
+          ])
+          new_sp = NL.join([
+              "  function spatial(dir){",
+              "    var curEl = document.querySelector('.focus');",
+              "    var list = rectList();",
+              "    if(!curEl){ if(list.length) setFocus(list[0].el); return !!list.length; }",
+              "    var cr = contentRect(curEl); if(!cr) return false;",
+              "    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;",
+              "    var best = null, bestScore = 1e9;",
+              "    for(var i = 0; i < list.length; i++){",
+              "      var el = list[i].el;",
+              "      if(el === curEl) continue;",
+              "      var r = list[i]; if(!r) continue;",
+          ])
+          if s.count(old_sp) != 1:
+              raise SystemExit("spatial anchor %d" % s.count(old_sp))
+          s = s.replace(old_sp, new_sp, 1)
+
+          # 3) the scroll follows the focus in one animation frame, and only when it has to move
+          old_scroll = NL.join([
+              "    var box = el.closest('.strip');",
+              "    if(box){",
+              "      var l = el.offsetLeft, w = el.offsetWidth, sl = box.scrollLeft, sw = box.clientWidth;",
+              "      if(l - sl < 40) box.scrollLeft = l - 40;",
+              "      else if(l + w - sl > sw - 40) box.scrollLeft = l + w - sw + 40;",
+              "      /* sajo-rows2: the row itself has to come into view, or the focus moves to a row nobody sees */",
+              "      try {",
+              "        var rowEl = box.closest('.row') || box;",
+              "        var rr = rowEl.getBoundingClientRect();",
+              "        if(rr.top < 70 || rr.bottom > window.innerHeight - 10) rowEl.scrollIntoView({ block:'center' });",
+              "      } catch(e){}",
+              "    } else { try { el.scrollIntoView({ block:'nearest' }); } catch(e){} }",
+          ])
+          new_scroll = NL.join([
+              "    /* sajo-navperf: حركة واحدة في rAF، وما بنعملش scroll لو العنصر ظاهر أصلًا */",
+              "    if(scrollRaf) return;",
+              "    scrollRaf = requestAnimationFrame(function(){",
+              "      scrollRaf = 0;",
+              "      var el2 = document.querySelector('.focus');",
+              "      if(!el2) return;",
+              "      var box = el2.closest ? el2.closest('.strip') : null;",
+              "      if(box){",
+              "        var l = el2.offsetLeft, w = el2.offsetWidth, sl = box.scrollLeft, sw = box.clientWidth;",
+              "        if(l - sl < 40) box.scrollLeft = l - 40;",
+              "        else if(l + w - sl > sw - 40) box.scrollLeft = l + w - sw + 40;",
+              "        try {",
+              "          var rowEl = box.closest('.row') || box;",
+              "          var rr = rowEl.getBoundingClientRect();",
+              "          if(rr.top < 70 || rr.bottom > window.innerHeight - 10) rowEl.scrollIntoView({ block:'nearest' });",
+              "        } catch(e){}",
+              "      } else { try { el2.scrollIntoView({ block:'nearest' }); } catch(e){} }",
+              "    });",
+          ])
+          if s.count(old_scroll) != 1:
+              raise SystemExit("scroll anchor %d" % s.count(old_scroll))
+          s = s.replace(old_scroll, new_scroll, 1)
+
+          old_setf = "  function setFocus(el){"
+          new_setf = NL.join([
+              "  var scrollRaf = 0;",
+              "  function setFocus(el){",
+          ])
+          if s.count(old_setf) != 1:
+              raise SystemExit("setFocus anchor %d" % s.count(old_setf))
+          s = s.replace(old_setf, new_setf, 1)
+
+          # 4) a held arrow key is throttled, and the rect cache is dropped when the layout changes
+          old_kd = NL.join([
+              "  document.addEventListener('keydown', function(e){",
+              "    var k = e.key, code = e.keyCode;",
+          ])
+          new_kd = NL.join([
+              "  var lastKeyAt = 0;   /* sajo-navperf: السهم الممسوك ما ينفّذش كل دوسة */",
+              "  document.addEventListener('keydown', function(e){",
+              "    var k = e.key, code = e.keyCode;",
+              "    if(e.repeat && (code === 19 || code === 20 || code === 21 || code === 22)){",
+              "      var nowKey = Date.now();",
+              "      if(nowKey - lastKeyAt < 60) return;",
+              "      lastKeyAt = nowKey;",
+              "    }",
+          ])
+          if s.count(old_kd) != 1:
+              raise SystemExit("keydown anchor %d" % s.count(old_kd))
+          s = s.replace(old_kd, new_kd, 1)
+
+          old_fill = "  function fillRow(row, items, opts){"
+          new_fill = NL.join([
+              "  function fillRow(row, items, opts){",
+              "    invalidateRects();   /* sajo-navperf */",
+          ])
+          if s.count(old_fill) != 1:
+              raise SystemExit("fillRow anchor %d" % s.count(old_fill))
+          s = s.replace(old_fill, new_fill, 1)
+
+          old_bh = "  function buildHome(){"
+          new_bh = NL.join([
+              "  function buildHome(){",
+              "    invalidateRects();   /* sajo-navperf */",
+          ])
+          if s.count(old_bh) != 1:
+              raise SystemExit("buildHome anchor %d" % s.count(old_bh))
+          s = s.replace(old_bh, new_bh, 1)
+
+          old_rs = "  setFont(fontScale());"
+          new_rs = NL.join([
+              "  setFont(fontScale());",
+              "  window.addEventListener('resize', invalidateRects);   /* sajo-navperf */",
+          ])
+          if s.count(old_rs) != 1:
+              raise SystemExit("resize anchor %d" % s.count(old_rs))
+          s = s.replace(old_rs, new_rs, 1)
+
+          # 5) no smooth scrolling on the strips: the animation itself was the lag
+          old_sb = "    scroll-behavior:smooth; scrollbar-width:none}"
+          new_sb = "    scroll-behavior:auto; scrollbar-width:none}   /* sajo-navperf: smooth كان بيعمل طابور حركة مع كل دوسة */"
+          if s.count(old_sb) != 1:
+              raise SystemExit("scroll-behavior anchor %d" % s.count(old_sb))
+          s = s.replace(old_sb, new_sb, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-navperf" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Navigation: cached rects, one rAF scroll, throttled key repeat, no smooth scroll (sajo-navperf)"; git push origin HEAD:main; fi
+          git log --oneline -1
