@@ -103,6 +103,9 @@
   .card{flex:0 0 auto; width:var(--card); border-radius:14px; overflow:hidden; background:var(--row);
     border:3px solid transparent; cursor:pointer; position:relative; transition:transform .12s ease}
   .card img{display:block; width:100%; height:calc(var(--card) * 1.5); object-fit:cover; background:#1b2431}
+  .card .ph{display:flex; align-items:center; justify-content:center; height:calc(var(--card) * 1.5);
+    font-size:46px; font-weight:900; color:#fff; background:linear-gradient(160deg,#2f4160,#1b2431)}   /* sajo-eps */
+  body.phone .card .ph{height:auto; aspect-ratio:2/3; font-size:40px}
   /* sajo-five: a title gets three full lines, then an ellipsis - never a cut mid line */
   .card .cap{padding:8px 10px; font-size:15px; line-height:1.3; height:60px; overflow:hidden;
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; text-overflow:ellipsis}
@@ -161,7 +164,8 @@
   .field input.focus{border-color:var(--gold)}
   .btn{background:var(--row); border:2px solid transparent; border-radius:12px; color:var(--ink);
     padding:12px 22px; font-size:18px; font-family:inherit; cursor:pointer}
-  .btn.focus{border-color:var(--gold); background:#1b2431; outline:3px solid #ffcf40; outline-offset:3px}   /* sajo-five */
+  .btn.focus{border-color:var(--gold); background:#1b2431; color:#fff; outline:3px solid #ffcf40; outline-offset:3px}   /* sajo-five */
+  body.light .btn.focus{background:#dfe8f6; color:#101418}   /* sajo-eps: النص كان بيختفي جوه المربع الغامق على الثيم الفاتح */
   .btn.on{background:var(--accent)}
   .empty{color:var(--dim); font-size:17px; padding:8px 0}
 
@@ -815,11 +819,15 @@
       c.setAttribute('tabindex', '0');
       var img = document.createElement('img'); img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
-      img.addEventListener('error', function(){ c.classList.add('plain'); });
+      /* sajo-eps: لو مفيش بوستر، بلوك بلون العلامة وفيه أول حرف من الاسم بدل مساحة فاضية */
+      var ph = document.createElement('div');
+      ph.className = 'ph';
+      ph.textContent = (((it.t || '?').trim().charAt(0)) || '?');
+      img.addEventListener('error', function(){ c.classList.add('plain'); if(img.parentNode === c){ c.replaceChild(ph, img); } });
       if(it.p) img.src = it.p;
       if(it.yt){ var yic = document.createElement('div'); yic.className = 'yticon'; yic.textContent = '\u25b6'; c.appendChild(yic); }
       var cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = it.t;
-      c.appendChild(img); c.appendChild(cap);
+      c.appendChild(it.p ? img : ph); c.appendChild(cap);
       if(it.sub){
         var sb = document.createElement('div'); sb.className = 'sub'; sb.textContent = it.sub;
         c.appendChild(sb);
@@ -1045,6 +1053,13 @@
             var lbl = e.ep ? ("حلقة " + e.ep) : (e.t || "");
             return { e:e, lbl:lbl };
           }).filter(function(x){ return x.lbl && x.lbl.trim() !== ""; });
+          eps.sort(function(a, b){   /* sajo-eps: الحلقات تترتب رقميًا */
+            var A = parseInt(a.e && a.e.ep, 10), B = parseInt(b.e && b.e.ep, 10);
+            if(isNaN(A) && isNaN(B)) return 0;
+            if(isNaN(A)) return 1;
+            if(isNaN(B)) return -1;
+            return A - B;
+          });
           if(!eps.length) return "";
           return '<h2 style="margin:26px 0 10px;font-size:22px">الحلقات (' + eps.length + ')</h2>' +
             '<div class="acts" id="eps">' + eps.map(function(x){
