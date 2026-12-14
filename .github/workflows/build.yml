@@ -162,6 +162,31 @@ jobs:
             done
             if [ "$inside" = "1" ]; then
               adb exec-out screencap -p > d1.png
+              # sajo-play2: the first-episode button must open the in-app player, with real video bytes behind it
+              player_ok=0
+              for pt in 1 2; do
+                adb logcat -c
+                adb shell input keyevent 23; sleep 12
+                if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+                  adb logcat -d > play-crash.txt || true
+                  grep -iE "FATAL|AndroidRuntime" play-crash.txt | tail -20 || true
+                  FAIL_REASON="the app stopped when the play button was pressed"; return 1
+                fi
+                adb exec-out screencap -p > p$pt.png
+                adb logcat -d > play-log.txt || true
+                grep -E "SajoV2|sajo-play" play-log.txt | tail -20 || true
+                if grep -q "play url=yes" play-log.txt && grep -qE "proxy code=2[0-9][0-9]" play-log.txt; then player_ok=1; break; fi
+                echo "player try $pt: the in-app player did not open"
+                adb shell input keyevent 20; sleep 2
+                adb shell input keyevent 19; sleep 2
+              done
+              if [ "$player_ok" != "1" ]; then FAIL_REASON="the play button did not open the in-app player with video"; return 1; fi
+              adb shell uiautomator dump /sdcard/pl.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/pl.xml 2>/dev/null > pl.xml || true
+              if grep -qE "قفل|تحميل الحلقة" pl.xml 2>/dev/null; then echo "player: the in-app player buttons are on screen"; fi
+              echo "player: the in-app player opened and the proxy served the video"
+              adb shell input keyevent 4; sleep 4
+              adb exec-out screencap -p > d1b.png
               adb shell input keyevent 20; sleep 3
               adb exec-out screencap -p > d2.png
               dd=$(compare -metric RMSE d1.png d2.png null: 2>&1 | sed 's/ .*//')
@@ -212,7 +237,7 @@ jobs:
             esac
           done
           [ "$ok" = "1" ] || { echo "GATE FAIL: $FAIL_REASON (twice)"; exit 1; }
-          echo "GATE PASS: no blank screen, the focus moves, no JS error, and Back stays inside when an inner screen opened"
+          echo "GATE PASS: no blank screen, the focus moves, the in-app player opens with video, no JS error, and Back stays inside when an inner screen opened"
           SH
           cat gate.sh
       - name: Gate - run the check on the emulator
