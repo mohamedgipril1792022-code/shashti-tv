@@ -860,7 +860,8 @@
       a.setAttribute('tabindex', '0');
       a.addEventListener('click', function(){ openInApp(m.link || 'https://www.ysscores.com/ar/home'); });
       var center = m.state === 'pre' ? '\u2066' + fmtTm(m.when) + '\u2069' : '\u2066' + m.hs + ' - ' + m.as + '\u2069';
-      var st = m.state === 'in' ? '<b class="live">مباشر' + (m.clock ? ' \u2066' + m.clock + '\u2069' : '') + '</b>'
+      var clk = String(m.clock || '').replace(/مباشر/g, '').trim();   /* sajo-live1: the site's own status already says «مباشر» */
+      var st = m.state === 'in' ? '<b class="live">مباشر' + (clk ? ' \u2066' + esc(clk) + '\u2069' : '') + '</b>'
              : (m.state === 'post' ? 'انتهت' : fmtWhen(m.when));
       a.innerHTML = '<div class="mlg">' + esc(m.lg) + '</div>' +
         '<div class="mteams">' + (m.hi ? '<img src="' + esc(m.hi) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '') +
@@ -1513,14 +1514,24 @@
         '<button class="btn foc" id="cc">امسح</button></div>' +
 
       '<div class="sect">التحديث</div>' +
-      '<div class="field"><span>النسخة الحالية</span><span class="meta">' + esc(ver || '—') + '</span>' +
+      '<div class="field"><span>النسخة الحالية</span>' +
+        '<button class="btn foc" id="verb">نسخة ' + esc(VERSION.n) + ' · ' + esc(VERSION.date) + '</button>' +
+        '<span class="meta" id="vcreated" hidden>تاريخ إنشاء النسخة دي: ' + esc(VERSION.created) + '</span></div>' +
+      '<div class="field"><span>تحديث البرنامج</span>' +
+        (window.Android && Android.checkUpdate ? '<button class="btn foc" id="upd">دوّر على تحديث</button>' : '') +
         '<button class="btn foc" id="reload">تحديث الصفحة</button></div>' +
+      /* sajo-remote: the phone remote (same wifi) — the TV shows its code again */
+      (window.Android && Android.remoteInfo && !PHONE ?
+        '<div class="sect">ريموت الموبايل</div>' +
+        '<div class="field"><span>الريموت</span><button class="btn foc" id="rmon">شغّال</button>' +
+          '<button class="btn foc" id="rmoff">مقفول</button><button class="btn foc" id="rmpin">رقم جديد</button></div>' +
+        '<div class="qrbox" id="rmbox"></div>' : '') +
 
       '<div class="sect">عن التطبيق</div>' +
       '<div class="qrbox"><img id="qr" alt="" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' +
         encodeURIComponent(DL_URL) + '">' +
         '<div class="qrh">امسح الكود بالموبايل عشان تفتح صفحة التحميل</div></div>' +
-      '<div class="about">ساجو TV — ' + esc(ver || '') + '</div>';
+      '<div class="about">ساجو TV — نسخة ' + esc(VERSION.n) + ' · ' + esc(VERSION.date) + '</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
     var inp = sheet.querySelector('#burl');
     inp.addEventListener('change', function(){
@@ -1567,6 +1578,30 @@
     try { healthCheck(); } catch(e){ log('health ERR ' + e); }
     var rl = sheet.querySelector('#reload');
     if(rl) rl.addEventListener('click', function(){ location.reload(); });
+    var vb = sheet.querySelector('#verb');
+    if(vb) vb.addEventListener('click', function(){ var c = sheet.querySelector('#vcreated'); if(c) c.hidden = !c.hidden; });
+    var ub = sheet.querySelector('#upd');
+    if(ub) ub.addEventListener('click', function(){ try { Android.checkUpdate(); } catch(e){} });
+    var rb = sheet.querySelector('#rmbox');
+    if(rb){
+      var rmPaint = function(){
+        var r = {}; try { r = JSON.parse(Android.remoteInfo() || '{}'); } catch(e){}
+        var on = !!r.on, qr = '';
+        if(on){ try { qr = Android.pairQr() || ''; } catch(e){} try { r = JSON.parse(Android.remoteInfo() || '{}'); } catch(e){} }
+        sheet.querySelector('#rmon').classList.toggle('on', on);
+        sheet.querySelector('#rmoff').classList.toggle('on', !on);
+        rb.innerHTML = on
+          ? (qr ? '<img alt="" src="' + esc(qr) + '">' : '') +
+            '<div class="qrh">امسح الكود بالموبايل وهو على نفس الواي فاي، أو افتح<br><b dir="ltr">' +
+            esc('http://' + (r.ip || '—') + ':' + (r.port || '')) + '</b><br>واكتب الرقم: <b dir="ltr">' + esc(r.pin || '—') + '</b></div>'
+          : '<div class="qrh">الريموت مقفول</div>';
+        invalidateRects();
+      };
+      sheet.querySelector('#rmon').addEventListener('click', function(){ try { Android.setRemote(true); } catch(e){} setTimeout(rmPaint, 700); });
+      sheet.querySelector('#rmoff').addEventListener('click', function(){ try { Android.setRemote(false); } catch(e){} setTimeout(rmPaint, 500); });
+      sheet.querySelector('#rmpin').addEventListener('click', function(){ try { Android.newRemotePin(); } catch(e){} setTimeout(rmPaint, 900); });
+      rmPaint();
+    }
     setFocus(sheet.querySelector('.back'));
     cur = { r:0, i:0 };
   }
@@ -1621,6 +1656,13 @@
     var curEl = document.querySelector('.focus');
     var list = rectList();
     if(!curEl){ if(list.length) setFocus(list[0].el); return !!list.length; }
+    /* sajo-downfirst: Down from the search bar or the gear goes to the first tile of the first row, not the nearest one in the middle */
+    if(dir === 'down' && mode !== 'sheet' && (curEl.id === 'searchBox' || curEl.id === 'gear')){
+      for(var fr = 0; fr < rows.length; fr++){
+        var fe = rows[fr].items.length ? rows[fr].items[0].el : null;
+        if(fe && fe.offsetParent !== null){ cur = { r:fr, i:0 }; setFocus(fe); return true; }
+      }
+    }
     var cr = contentRect(curEl); if(!cr) return false;
     var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
     var best = null, bestScore = 1e9, bestCol = null, bestColScore = 1e9;
