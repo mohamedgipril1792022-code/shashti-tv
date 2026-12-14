@@ -1,0 +1,53 @@
+name: Sajo - the keyboard closes when the focus leaves the search box
+on:
+  push:
+    branches: [sajo-searchblur]
+    paths:
+      - .github/workflows/sajo-searchblur.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the search blur
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-searchblur" in s:
+              print("already patched"); raise SystemExit(0)
+
+          old = NL.join([
+              "    if(!el) return;",
+              "    el.classList.add('focus');",
+          ])
+          new = NL.join([
+              "    if(!el) return;",
+              "    el.classList.add('focus');",
+              "    /* sajo-searchblur: أول ما الفوكس يروح على كارت، الكيبورد يقفل وميفضلش معلّق على خانة البحث */",
+              "    try {",
+              "      var ae = document.activeElement;",
+              "      if(ae && ae.tagName === 'INPUT' && !el.contains(ae)) ae.blur();",
+              "    } catch(e){}",
+          ])
+          if s.count(old) != 1:
+              raise SystemExit("setFocus anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-searchblur" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "The keyboard closes when the focus leaves the search box (sajo-searchblur)"; git push origin HEAD:main; fi
+          git log --oneline -1
