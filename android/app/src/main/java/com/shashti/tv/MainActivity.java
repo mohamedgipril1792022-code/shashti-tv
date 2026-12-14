@@ -933,16 +933,17 @@ public class MainActivity extends Activity {
             if (web != null) web.postDelayed(() -> uiDiag("key" + fc), 900);
         }
         /* sajo-media: on a youtube watch page the remote drives the video itself */
-        if (ytWatchPage() && customView == null && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+        if (ytHost() && (ytWatchPage() || ytTvPage() || customView != null || playerMode())
+                && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
             int ym = -1;
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) ym = 0;
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) ym = 1;
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) ym = 2;
             if (ym >= 0) {
-                if (ym == 0) { ytMediaCmd("toggle", 0); showMediaBar("\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641"); }
-                else if (ym == 1) { ytMediaCmd("rel", 30); showMediaBar("\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629"); }
-                else { ytMediaCmd("rel", -30); showMediaBar("\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629"); }
+                if (ym == 0) { ytMediaCmd("toggle", 0, code); showMediaBar("\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641 \u00b7 " + ytKind()); }
+                else if (ym == 1) { ytMediaCmd("rel", 30, code); showMediaBar("\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629 \u00b7 " + ytKind()); }
+                else { ytMediaCmd("rel", -30, code); showMediaBar("\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629 \u00b7 " + ytKind()); }
                 cursor.setVisibility(View.GONE);
                 return true;
             }
@@ -999,9 +1000,9 @@ public class MainActivity extends Activity {
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) act = 2;
             if (act >= 0) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                    if (act == 0) { seekAct("toggle", 0); showMediaBar("⏯  تشغيل / إيقاف"); }
-                    else if (act == 1) { seekAct("rel", 30); showMediaBar("⏩  +٣٠ ثانية"); }
-                    else { seekAct("rel", -30); showMediaBar("⏪  −٣٠ ثانية"); }
+                    if (act == 0) { if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0); showMediaBar("⏯  تشغيل / إيقاف"); }
+                    else if (act == 1) { if (ytHost()) ytMediaCmd("rel", 30, code); else seekAct("rel", 30); showMediaBar("⏩  +٣٠ ثانية"); }
+                    else { if (ytHost()) ytMediaCmd("rel", -30, code); else seekAct("rel", -30); showMediaBar("⏪  −٣٠ ثانية"); }
                 }
                 cursor.setVisibility(View.GONE);
                 return true;
@@ -2778,6 +2779,25 @@ public class MainActivity extends Activity {
         for (String d : NAV_OK) if (FilterEngine.onDomain(host, d)) return true;
         return false;
     }
+    /** sajo-media2: any page on a youtube host where the remote should drive the video itself. */
+    private boolean ytHost() {
+        String u = web == null ? null : web.getUrl();
+        return u != null && isYt(Uri.parse(u).getHost());
+    }
+
+    private String ytKind() {
+        String u = web == null ? null : web.getUrl();
+        if (u == null) return "none";
+        Uri x = Uri.parse(u);
+        String p = x.getPath() == null ? "" : x.getPath();
+        boolean watch = u.contains("/watch");
+        if (p.startsWith("/tv")) return watch ? "tv/watch" : "tv";
+        if (p.startsWith("/embed")) return "embed";
+        return watch ? "watch" : "page";
+    }
+
+    private volatile String lastYt = "";
+
     /** sajo-media: a youtube watch page (the mobile player the app routes to). */
     private boolean ytWatchPage() {
         String u = web == null ? null : web.getUrl();
@@ -2786,12 +2806,38 @@ public class MainActivity extends Activity {
     }
 
     /** sajo-media: play/pause and 30s seeks on the video of the page on screen. */
-    private void ytMediaCmd(String op, int d) {
-        String body = op.equals("toggle")
-                ? "var v=window.__sajoYtVideo&&window.__sajoYtVideo();if(!v)return 'none';if(v.paused){v.play();}else{v.pause();}return v.paused?'paused':'playing';"
-                : "var v=window.__sajoYtVideo&&window.__sajoYtVideo();if(!v)return 'none';var t=v.currentTime+(" + d + ");if(t<0)t=0;if(v.duration&&t>v.duration)t=v.duration-0.5;v.currentTime=t;return 'seek'+Math.round(t);";
-        try { web.evaluateJavascript("(function(){" + body + "})()", v -> android.util.Log.i("sajo-media", op + " " + d + " -> " + v)); }
-        catch (Throwable t) { android.util.Log.i("sajo-media", "ERR " + t); }
+    private void ytMediaCmd(String op, int d, int fallbackKey) {
+        String js = "(function(){"
+            + "var C=window.__sajoYtCtl||(window.__sajoYtCtl={paused:null,t:null});"
+            + "if(!C.wired){C.wired=true;window.addEventListener('message',function(e){try{var m=(typeof e.data==='string')?JSON.parse(e.data):e.data;if(!m)return;"
+            + "if(m.event==='onStateChange'&&typeof m.info==='number')C.paused=(m.info!==1);"
+            + "if(m.event==='infoDelivery'&&m.info){if(typeof m.info.playerState==='number')C.paused=(m.info.playerState!==1);if(typeof m.info.currentTime==='number')C.t=m.info.currentTime;}}catch(err){}});}"
+            + "function deep(root,out){try{var v=root.querySelector&&root.querySelector('video');if(v)out.push(v);"
+            + "var fr=root.querySelectorAll?root.querySelectorAll('iframe'):[];for(var j=0;j<fr.length;j++){try{var dr=fr[j].contentDocument;if(dr)deep(dr,out);}catch(err){}}"
+            + "var all=root.querySelectorAll?root.querySelectorAll('*'):[];for(var i=0;i<all.length&&i<4000;i++){var e2=all[i];if(e2.shadowRoot)deep(e2.shadowRoot,out);}}catch(err){}}"
+            + "var out=[];deep(document,out);var v=null;"
+            + "for(var i=0;i<out.length;i++){var x=out[i];if(!x.paused||x.readyState>0||x.duration>0){v=x;break;}}"
+            + "if(!v&&out.length)v=out[0];"
+            + "var OP='" + op + "',D=" + d + ";"
+            + "if(v){if(OP==='toggle'){if(v.paused){v.play();}else{v.pause();}return 'v1 '+(v.paused?'paused':'playing');}"
+            + "var t=v.currentTime+D;if(t<0)t=0;if(v.duration&&t>v.duration)t=v.duration-0.5;v.currentTime=t;return 'v1 seek'+Math.round(t);}"
+            + "var f=null,fr=document.querySelectorAll('iframe');"
+            + "for(var k=0;k<fr.length;k++){var src=fr[k].src||'';if(/youtube(-nocookie)?\\.com\\/embed/.test(src)||/\\/embed\\//.test(src)){f=fr[k];break;}}"
+            + "if(f&&f.contentWindow){var post=function(fn,args){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:args||[]}),'*');}catch(err){}};"
+            + "if(OP==='toggle'){if(C.paused===false){post('pauseVideo');return 'f pause';}post('playVideo');return 'f play';}"
+            + "var base=(C.t==null?0:C.t),nt=base+D;if(nt<0)nt=0;post('seekTo',[nt]);return 'f seek'+Math.round(nt);}"
+            + "return 'v0 none';})()";
+        try {
+            web.evaluateJavascript(js, res -> {
+                String r = res == null ? "null" : res.replace("\"", "");
+                lastYt = r;
+                android.util.Log.i("sajo-media", op + " " + d + " " + ytKind() + " -> " + r);
+                if (r.startsWith("v0 none")) ytJsKey(fallbackKey);
+                String label = op.equals("toggle") ? "\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641"
+                        : (d > 0 ? "\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629" : "\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629");
+                try { showMediaBar(label + " \u00b7 " + ytKind() + " \u00b7 " + r); } catch (Throwable ignored) { }
+            });
+        } catch (Throwable t) { android.util.Log.i("sajo-media", "ERR " + t); }
     }
 
     private boolean ytTvPage() { String u = web.getUrl(); return ytTv() && u != null && isYt(Uri.parse(u).getHost()) && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/tv"); }
