@@ -1,0 +1,39 @@
+name: Sajo - the brand line reads left to right
+on:
+  push:
+    branches: [sajo-brand4]
+    paths:
+      - .github/workflows/sajo-brand4.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Make the brand line ltr
+        run: |
+          python3 - <<'PY'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-brand4" in s:
+              print("already patched"); raise SystemExit(0)
+          old = "  body.phone #brandRow{font-size:23px; padding:10px 0 6px}"
+          new = old + "\n  #brandRow{direction:ltr; unicode-bidi:isolate}   /* sajo-brand4: الصفحة rtl، والاسم لازم يتقري من الشمال لليمين */"
+          if s.count(old) != 1:
+              raise SystemExit("brand css anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-brand4" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "The brand line reads left to right (sajo-brand4)"; git push origin HEAD:main; fi
+          git log --oneline -1
