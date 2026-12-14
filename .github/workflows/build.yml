@@ -165,7 +165,7 @@ jobs:
               adb logcat -c
               adb shell input keyevent 20; sleep 3
               adb exec-out screencap -p > d2.png
-              fl=$(adb logcat -d | grep SajoV2 | grep -i focus | tail -1)
+              fl=$(adb logcat -d | grep -E "SajoV2|CONSOLE" | grep -i focus | tail -1)
               echo "detail focus line: $fl"
               case "$fl" in
                 *شغل*) echo "detail screen: one down put the focus on the play button" ;;
@@ -183,7 +183,7 @@ jobs:
               adb logcat -c
               adb shell input keyevent 22; sleep 2
               adb exec-out screencap -p > d3.png
-              fr=$(adb logcat -d | grep SajoV2 | grep -i focus | tail -1)
+              fr=$(adb logcat -d | grep -E "SajoV2|CONSOLE" | grep -i focus | tail -1)
               echo "detail focus line after right: $fr"
               case "$fr" in
                 *متابعة*) echo "detail screen: right put the focus on the follow button" ;;
