@@ -67,13 +67,22 @@ jobs:
           [ "$ok" = "1" ] || fail "the detail screen did not open"
           adb logcat -c
           adb shell input keyevent 23
-          sleep 14
+          pfp=0
+          for i in 1 2 3 4 5 6 7 8; do
+            sleep 5
+            adb shell uiautomator dump /sdcard/p2.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/p2.xml 2>/dev/null > p2.xml || true
+            if grep -q "المشغل مش راضي يفتح" p2.xml; then pfp=1; echo "the panel appeared (try $i)"; break; fi
+            echo "the panel is not on screen yet (try $i)"
+          done
           adb exec-out screencap -p > pf-panel.png
-          adb shell uiautomator dump /sdcard/p2.xml >/dev/null 2>&1 || true
-          adb shell cat /sdcard/p2.xml 2>/dev/null > p2.xml || true
           adb logcat -d > pf-panel.txt || true
-          grep -E "sajo-play|probe code|FAIL " pf-panel.txt | tail -12 || true
-          grep -q "المشغل مش راضي يفتح" p2.xml || fail "the failure panel did not appear"
+          grep -E "sajo-play|probe code|FAIL |sajo-media" pf-panel.txt | tail -20 || true
+          if [ "$pfp" != "1" ]; then
+            echo "--- a11y text around the sheet:"
+            grep -oE 'text="[^"]{2,60}"' p2.xml | head -20
+            fail "the failure panel did not appear"
+          fi
           grep -q "جرّب تاني" p2.xml || fail "the retry button is not in the panel"
           grep -q "افتح في صفحة الموقع" p2.xml || fail "the site button is not in the panel"
           echo "the panel is on screen with both buttons"
