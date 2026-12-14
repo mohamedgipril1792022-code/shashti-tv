@@ -162,8 +162,15 @@ jobs:
             done
             if [ "$inside" = "1" ]; then
               adb exec-out screencap -p > d1.png
+              adb logcat -c
               adb shell input keyevent 20; sleep 3
               adb exec-out screencap -p > d2.png
+              fl=$(adb logcat -d | grep SajoV2 | grep -i focus | tail -1)
+              echo "detail focus line: $fl"
+              case "$fl" in
+                *شغل*) echo "detail screen: one down put the focus on the play button" ;;
+                *) FAIL_REASON="one down on the detail screen did not put the focus on the play button"; return 1 ;;
+              esac
               dd=$(compare -metric RMSE d1.png d2.png null: 2>&1 | sed 's/ .*//')
               echo "detail: one down changed the screen by rmse=${dd:-na}"
               adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
@@ -173,8 +180,15 @@ jobs:
                 FAIL_REASON="one down on the detail screen did not move the focus"; return 1
               fi
               echo "detail screen: one down moved the focus"
+              adb logcat -c
               adb shell input keyevent 22; sleep 2
               adb exec-out screencap -p > d3.png
+              fr=$(adb logcat -d | grep SajoV2 | grep -i focus | tail -1)
+              echo "detail focus line after right: $fr"
+              case "$fr" in
+                *متابعة*) echo "detail screen: right put the focus on the follow button" ;;
+                *) FAIL_REASON="right on the detail screen did not put the focus on the follow button"; return 1 ;;
+              esac
               dr=$(compare -metric RMSE d2.png d3.png null: 2>&1 | sed 's/ .*//')
               echo "detail: one right changed the screen by rmse=${dr:-na}"
               if [ -n "$dr" ] && awk -v a="$dr" 'BEGIN{ exit !(a+0 < 80) }'; then
