@@ -3993,6 +3993,10 @@ public class MainActivity extends Activity {
             catch (Throwable t) { MainActivity.this.diag("playUrl ERR " + t); return ""; }
         }
 
+        /** sajo-play3: why the last play attempt failed, for the message on screen. */
+        @JavascriptInterface
+        public String playError() { return SajoPlay.lastErr == null ? "" : SajoPlay.lastErr; }
+
         /** sajo-play2: download the episode through the same chain. */
         @JavascriptInterface
         public void downloadVideo(final String url, final String name) {

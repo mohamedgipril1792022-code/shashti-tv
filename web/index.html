@@ -1112,6 +1112,22 @@
 
   /* sajo-play2: the in-app player comes first. On the tv the page never leaves for the site page:
      one retry, then a message. */
+  /* sajo-play3: when the player cannot get the film, the viewer still gets a way to watch it */
+  function showPlayFail(w, t, why){
+    var oldp = document.getElementById('playfail'); if(oldp) oldp.remove();
+    var box = document.createElement('div');
+    box.id = 'playfail';
+    box.setAttribute('style', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px;color:#fff');
+    box.innerHTML = '<div id="pfwhy" style="font-size:26px;text-align:center"></div>' +
+      '<button class="big foc" id="pfretry" style="font-size:24px;padding:14px 34px">↻ جرّب تاني</button>' +
+      '<button class="big alt foc" id="pfsite" style="font-size:24px;padding:14px 34px">↗ افتح في صفحة الموقع</button>';
+    document.body.appendChild(box);
+    box.querySelector('#pfwhy').textContent = why ? ('المشغل مش راضي يفتح · ' + why) : 'المشغل مش راضي يفتح';
+    box.querySelector('#pfretry').addEventListener('click', function(){ box.remove(); playOrFallback(w, t); });
+    box.querySelector('#pfsite').addEventListener('click', function(){ box.remove(); log('play fallback page ' + w); location.href = w; });
+    try { setFocus(box.querySelector('#pfretry')); } catch(e){}
+  }
+
   function playOrFallback(w, t){
     say('بيفتح المشغل…');
     setTimeout(function(){
@@ -1120,7 +1136,9 @@
       log('play retry ' + w);
       setTimeout(function(){
         if(playWatch(w, t)) return;
-        say('المشغل مش راضي يفتح · جرّب تاني');
+        var why = '';
+        try { if(window.Android && Android.playError) why = Android.playError() || ''; } catch(e){}
+        showPlayFail(w, t, why);
       }, 1200);
     }, 60);
   }

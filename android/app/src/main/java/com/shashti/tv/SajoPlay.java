@@ -70,29 +70,81 @@ public final class SajoPlay {
         return "";
     }
 
-    /** returns {mp4, referer} or null */
+    /** sajo-play3: the reason the last play attempt failed, short and in Arabic for the page. */
+    public static volatile String lastErr = "";
+
+    private static java.util.List<String> pickAll(String html, String rx) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(rx).matcher(html);
+            while (m.find() && out.size() < 8) {
+                String v = m.group(1).replace("&amp;", "&");
+                if (!v.isEmpty() && !out.contains(v)) out.add(v);
+            }
+        } catch (Throwable ignored) { }
+        return out;
+    }
+
+    /** a quick check that the file really answers with bytes before the page is told about it */
+    private static boolean probe(String mp4, String referer) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(mp4).openConnection();
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(12000);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Referer", referer);
+            c.setRequestProperty("Range", "bytes=0-2047");
+            int code = c.getResponseCode();
+            Log.i("sajo-play", "probe code=" + code + " " + mp4);
+            if (code != 200 && code != 206) return false;
+            InputStream in = c.getInputStream();
+            byte[] b = new byte[2048];
+            int n = in.read(b);
+            in.close();
+            return n > 500;
+        } catch (Throwable t) {
+            Log.i("sajo-play", "probe ERR " + t + " " + mp4);
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** returns {mp4, referer} or null, and leaves the reason in lastErr */
     public static String[] resolve(String watchUrl) {
-        if (watchUrl == null || watchUrl.isEmpty()) return null;
+        lastErr = "";
+        if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
         if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{watchUrl, watchUrl};   /* sajo-selftest: a direct video file */
         String page = get(watchUrl, watchUrl, 15000, 20000);
-        if (page.isEmpty()) { Log.i("sajo-play", "no watch page"); return null; }
-        String vids = pick(page, "<iframe[^>]+src=\"([^\"]+)\"");
-        if (vids.isEmpty()) { Log.i("sajo-play", "no iframe"); return null; }
-        if (vids.startsWith("/")) {
-            String host = "https://myseed.tv";
-            try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
-            vids = host + vids;
+        if (page.isEmpty()) { lastErr = "صفحة الفيلم مش بترد"; Log.i("sajo-play", "FAIL watch " + watchUrl); return null; }
+        java.util.List<String> frames = pickAll(page, "<iframe[^>]+src=\"([^\"]+)\"");
+        if (frames.isEmpty()) { lastErr = "مفيش لينك في الصفحة"; Log.i("sajo-play", "FAIL no iframe " + watchUrl); return null; }
+        String host = "https://myseed.tv";
+        try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
+        for (String vids : frames) {
+            if (vids.startsWith("/")) vids = host + vids;
+            String vidsHtml = get(vids, watchUrl, 15000, 20000);
+            if (vidsHtml.isEmpty()) { lastErr = "سيرفر الفيديو مش بترد"; continue; }
+            java.util.List<String> gws = pickAll(vidsHtml, "(https?://[^\"'<>\\s]*player-gateway[^\"'<>\\s]*)");
+            if (gws.isEmpty()) { lastErr = "مفيش سيرفر في الصفحة"; Log.i("sajo-play", "FAIL no gateway " + vids); continue; }
+            for (String gw : gws) {
+                String gwHtml = get(gw, vids, 15000, 20000);
+                if (gwHtml.isEmpty()) { lastErr = "السيرفر مش بترد"; continue; }
+                java.util.List<String> files = pickAll(gwHtml, "(https?://[^\"'<>\\s]+\\.mp4[^\"'<>\\s]*)");
+                if (files.isEmpty()) { lastErr = "مفيش ملف في السيرفر"; continue; }
+                for (String mp4 : files) {
+                    if (probe(mp4, vids)) {
+                        Log.i("sajo-play", "resolved " + mp4);
+                        return new String[]{mp4, vids};
+                    }
+                    lastErr = "الملف مش مدعوم";
+                }
+            }
         }
-        String vidsHtml = get(vids, watchUrl, 15000, 20000);
-        if (vidsHtml.isEmpty()) { Log.i("sajo-play", "no vids page"); return null; }
-        String gw = pick(vidsHtml, "(https?://[^\"'<>\\s]*player-gateway[^\"'<>\\s]*)");
-        if (gw.isEmpty()) { Log.i("sajo-play", "no gateway"); return null; }
-        String gwHtml = get(gw, vids, 15000, 20000);
-        if (gwHtml.isEmpty()) { Log.i("sajo-play", "no gateway page"); return null; }
-        String mp4 = pick(gwHtml, "(https?://[^\"'<>\\s]+\\.mp4[^\"'<>\\s]*)");
-        if (mp4.isEmpty()) { Log.i("sajo-play", "no mp4"); return null; }
-        Log.i("sajo-play", "resolved " + mp4);
-        return new String[]{mp4, vids};
+        if (lastErr.isEmpty()) lastErr = "مفيش سيرفر شغال";
+        Log.i("sajo-play", "FAIL all " + lastErr + " " + watchUrl);
+        return null;
     }
 
     /** a local url the page can hand to <video>: the proxy adds the Referer and passes Range */
