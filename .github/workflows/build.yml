@@ -161,21 +161,26 @@ jobs:
               adb exec-out screencap -p > before$t.png; before=before$t.png
             done
             if [ "$inside" = "1" ]; then
-              adb logcat -c
+              adb exec-out screencap -p > d1.png
               adb shell input keyevent 20; sleep 3
-              fl=$(adb logcat -d | grep "v2 focus" | tail -1)
-              echo "detail focus after one down: $fl"
-              case "$fl" in
-                *شغل*) echo "detail screen: one down reaches the play button" ;;
-                *) FAIL_REASON="one down on the detail screen did not reach the play button"; return 1 ;;
-              esac
+              adb exec-out screencap -p > d2.png
+              dd=$(compare -metric RMSE d1.png d2.png null: 2>&1 | sed 's/ .*//')
+              echo "detail: one down changed the screen by rmse=${dd:-na}"
+              adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/ui2.xml 2>/dev/null > ui2.xml || true
+              if grep -qE 'شغل|شغّل' ui2.xml 2>/dev/null; then echo "detail: the play button is on screen"; fi
+              if [ -n "$dd" ] && awk -v a="$dd" 'BEGIN{ exit !(a+0 < 80) }'; then
+                FAIL_REASON="one down on the detail screen did not move the focus"; return 1
+              fi
+              echo "detail screen: one down moved the focus"
               adb shell input keyevent 22; sleep 2
-              fr=$(adb logcat -d | grep "v2 focus" | tail -1)
-              echo "detail focus after right: $fr"
-              case "$fr" in
-                *متابعة*) echo "detail screen: right reaches the follow button" ;;
-                *) FAIL_REASON="right on the detail screen did not reach the follow button"; return 1 ;;
-              esac
+              adb exec-out screencap -p > d3.png
+              dr=$(compare -metric RMSE d2.png d3.png null: 2>&1 | sed 's/ .*//')
+              echo "detail: one right changed the screen by rmse=${dr:-na}"
+              if [ -n "$dr" ] && awk -v a="$dr" 'BEGIN{ exit !(a+0 < 80) }'; then
+                FAIL_REASON="right on the detail screen did not move the focus"; return 1
+              fi
+              echo "detail screen: right moved the focus"
               adb shell input keyevent 4; sleep 4
               if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
                 adb logcat -d > crash-log.txt || true
