@@ -1072,6 +1072,21 @@
     PL.remove(); PL = null;
   }
 
+  /* sajo-play2: the in-app player comes first. On the tv the page never leaves for the site page:
+     one retry, then a message. */
+  function playOrFallback(w, t){
+    say('بيفتح المشغل…');
+    setTimeout(function(){
+      if(playWatch(w, t)) return;
+      if(PHONE){ log('play fallback page ' + w); say('بفتح الصفحة…'); location.href = w; return; }
+      log('play retry ' + w);
+      setTimeout(function(){
+        if(playWatch(w, t)) return;
+        say('المشغل مش راضي يفتح · جرّب تاني');
+      }, 1200);
+    }, 60);
+  }
+
   function openItem(it){
     var sheet = document.getElementById('sheet');
     mode = 'sheet'; sheet.classList.add('on');
@@ -1123,11 +1138,11 @@
         })()
       sheet.querySelector('.back').addEventListener('click', closeSheet);
       try { setFocus(sheet.querySelector('#play')); } catch(e){}   /* sajo-five: the movie screen opens with شغّل selected */
-      sheet.querySelector('#play').addEventListener('click', function(){ if(!playWatch(watch, t)){ log('play fallback page ' + watch); say('بفتح الصفحة…'); location.href = watch; } });
+      sheet.querySelector('#play').addEventListener('click', function(){ playOrFallback(watch, t); });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
         b.addEventListener('click', function(){
           var lbl = b.textContent || '';
-          if(!playWatch(b.dataset.w, t + (lbl ? ' · ' + lbl : ''))){ log('ep fallback page ' + b.dataset.w); say('بفتح الحلقة…'); location.href = b.dataset.w; }
+          playOrFallback(b.dataset.w, t + (lbl ? ' · ' + lbl : ''));
         });
       });
       sheet.querySelector('#fav').addEventListener('click', function(){

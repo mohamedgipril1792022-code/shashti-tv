@@ -176,7 +176,8 @@ public final class SajoPlay {
             if (!r.isEmpty()) c.setRequestProperty("Referer", r);
             if (!range.isEmpty()) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
-            String ct = c.getContentType() == null ? "video/mp4" : c.getContentType();
+            String ct = c.getContentType();   /* sajo-play2: the cdn answers application/octet-stream and <video> refuses it */
+            if (ct == null || ct.isEmpty() || ct.toLowerCase().startsWith("application/octet-stream")) ct = "video/mp4";
             String cr = c.getHeaderField("Content-Range");
             String cl = c.getHeaderField("Content-Length");
             StringBuilder h = new StringBuilder();

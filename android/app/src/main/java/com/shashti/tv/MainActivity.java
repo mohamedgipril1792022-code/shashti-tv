@@ -3935,6 +3935,20 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { android.util.Log.i("SajoCatalog", safe); MainActivity.this.diag(safe); });
         }
 
+        /** sajo-play2: the in-app player. The page asks for a local url (proxy adds Referer, passes Range). */
+        @JavascriptInterface
+        public String playUrl(String watchUrl) {
+            try { return SajoPlay.playUrl(watchUrl); }
+            catch (Throwable t) { MainActivity.this.diag("playUrl ERR " + t); return ""; }
+        }
+
+        /** sajo-play2: download the episode through the same chain. */
+        @JavascriptInterface
+        public void downloadVideo(final String url, final String name) {
+            try { SajoPlay.download(MainActivity.this, url, name); }
+            catch (Throwable t) { MainActivity.this.diag("downloadVideo ERR " + t); }
+        }
+
         /** sajo-gate4: سجل الفوكس من الصفحة يوصل logcat عشان فحص المحاكي يقدر يقراه. */
         @JavascriptInterface
         public void v2log(final String line) {
