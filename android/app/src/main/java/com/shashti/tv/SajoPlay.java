@@ -36,7 +36,7 @@ public final class SajoPlay {
     private static String get(String url, String referer, int connectMs, int readMs) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
+            c = (HttpURLConnection) new URL(urlSafe(url)).openConnection();
             c.setConnectTimeout(connectMs);
             c.setReadTimeout(readMs);
             c.setInstanceFollowRedirects(true);
@@ -111,37 +111,78 @@ public final class SajoPlay {
         }
     }
 
+    /* sajo-play4: the site now puts the video inside the film page itself, and some file names carry
+       spaces (El Kalam Ala Eh Awwel Layla.2026.1080p.mp4). A raw space makes the request fail with 404,
+       so every candidate is encoded first, and the iframes are walked one inside the other. */
+    private static final String MP4_RX = "(https?://[^\"'<>]+\\.mp4[^\"'<>]*)";
+    private static final String GW_RX = "(https?://[^\"'<>\\s]*player-gateway[^\"'<>\\s]*)";
+    private static final String IFRAME_RX = "<iframe[^>]+src=\"([^\"]+)\"";
+
+    private static String urlSafe(String u) {
+        if (u == null) return "";
+        int cut = u.indexOf("#Intent;");
+        if (cut > 0) u = u.substring(0, cut);
+        return u.trim().replace(" ", "%20").replace("\t", "%20").replace("\n", "").replace("\r", "");
+    }
+
+    private static String absUrl(String u, String host) {
+        if (u == null) return "";
+        u = u.trim();
+        if (u.startsWith("//")) return "https:" + u;
+        if (u.startsWith("/")) return host + u;
+        return u;
+    }
+
+    private static String[] tryFiles(java.util.List<String> files, String referer, String label) {
+        for (String raw : files) {
+            String mp4 = urlSafe(raw);
+            if (mp4.isEmpty()) continue;
+            if (probe(mp4, referer)) {
+                Log.i("sajo-play", "resolved " + label + " " + mp4);
+                return new String[]{mp4, referer};
+            }
+            lastErr = "الملف مش مدعوم";
+        }
+        return null;
+    }
+
+    private static String[] tryPage(String html, String referer, String host, int depth) {
+        if (html == null || html.isEmpty()) return null;
+        String[] got = tryFiles(pickAll(html, MP4_RX), referer, depth == 0 ? "page" : ("iframe" + depth));
+        if (got != null) return got;
+        for (String gw : pickAll(html, GW_RX)) {
+            String gwHtml = get(absUrl(gw, host), referer, 15000, 20000);
+            if (gwHtml.isEmpty()) { lastErr = "السيرفر مش بترد"; continue; }
+            got = tryFiles(pickAll(gwHtml, MP4_RX), referer, "gateway");
+            if (got != null) return got;
+            if (lastErr.isEmpty()) lastErr = "مفيش ملف في السيرفر";
+        }
+        if (depth < 2) {
+            for (String f : pickAll(html, IFRAME_RX)) {
+                String u = absUrl(f, host);
+                if (u.isEmpty() || u.equals(referer)) continue;
+                String h = get(u, referer, 15000, 20000);
+                if (h.isEmpty()) { if (lastErr.isEmpty()) lastErr = "سيرفر الفيديو مش بترد"; continue; }
+                got = tryPage(h, u, host, depth + 1);
+                if (got != null) return got;
+            }
+        }
+        if (depth == 0 && pickAll(html, IFRAME_RX).isEmpty() && lastErr.isEmpty()) lastErr = "مفيش لينك في الصفحة";
+        return null;
+    }
+
     /** returns {mp4, referer} or null, and leaves the reason in lastErr */
     public static String[] resolve(String watchUrl) {
         lastErr = "";
         if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
-        if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{watchUrl, watchUrl};   /* sajo-selftest: a direct video file */
-        String page = get(watchUrl, watchUrl, 15000, 20000);
-        if (page.isEmpty()) { lastErr = "صفحة الفيلم مش بترد"; Log.i("sajo-play", "FAIL watch " + watchUrl); return null; }
-        java.util.List<String> frames = pickAll(page, "<iframe[^>]+src=\"([^\"]+)\"");
-        if (frames.isEmpty()) { lastErr = "مفيش لينك في الصفحة"; Log.i("sajo-play", "FAIL no iframe " + watchUrl); return null; }
+        if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{urlSafe(watchUrl), watchUrl};   /* sajo-selftest: a direct video file */
         String host = "https://myseed.tv";
         try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
-        for (String vids : frames) {
-            if (vids.startsWith("/")) vids = host + vids;
-            String vidsHtml = get(vids, watchUrl, 15000, 20000);
-            if (vidsHtml.isEmpty()) { lastErr = "سيرفر الفيديو مش بترد"; continue; }
-            java.util.List<String> gws = pickAll(vidsHtml, "(https?://[^\"'<>\\s]*player-gateway[^\"'<>\\s]*)");
-            if (gws.isEmpty()) { lastErr = "مفيش سيرفر في الصفحة"; Log.i("sajo-play", "FAIL no gateway " + vids); continue; }
-            for (String gw : gws) {
-                String gwHtml = get(gw, vids, 15000, 20000);
-                if (gwHtml.isEmpty()) { lastErr = "السيرفر مش بترد"; continue; }
-                java.util.List<String> files = pickAll(gwHtml, "(https?://[^\"'<>\\s]+\\.mp4[^\"'<>\\s]*)");
-                if (files.isEmpty()) { lastErr = "مفيش ملف في السيرفر"; continue; }
-                for (String mp4 : files) {
-                    if (probe(mp4, vids)) {
-                        Log.i("sajo-play", "resolved " + mp4);
-                        return new String[]{mp4, vids};
-                    }
-                    lastErr = "الملف مش مدعوم";
-                }
-            }
-        }
+        String page = get(watchUrl, watchUrl, 15000, 20000);
+        if (page.isEmpty()) { lastErr = "صفحة الفيلم مش بترد"; Log.i("sajo-play", "FAIL watch " + watchUrl); return null; }
+        Log.i("sajo-play", "page mp4=" + pickAll(page, MP4_RX).size() + " iframes=" + pickAll(page, IFRAME_RX).size());
+        String[] got = tryPage(page, watchUrl, host, 0);
+        if (got != null) return got;
         if (lastErr.isEmpty()) lastErr = "مفيش سيرفر شغال";
         Log.i("sajo-play", "FAIL all " + lastErr + " " + watchUrl);
         return null;
@@ -221,7 +262,7 @@ public final class SajoPlay {
             String path = first.split(" ").length > 1 ? first.split(" ")[1] : "";
             String u = param(path, "u"), r = param(path, "r");
             if (u.isEmpty()) { write(s.getOutputStream(), "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", null); return; }
-            HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(urlSafe(u)).openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(25000);
             c.setRequestProperty("User-Agent", UA);
@@ -283,7 +324,7 @@ public final class SajoPlay {
                 if (r == null) { Log.i("sajo-play", "download: no link"); return; }
                 HttpURLConnection c = null;
                 try {
-                    c = (HttpURLConnection) new URL(r[0]).openConnection();
+                    c = (HttpURLConnection) new URL(urlSafe(r[0])).openConnection();
                     c.setConnectTimeout(15000);
                     c.setReadTimeout(25000);
                     c.setRequestProperty("User-Agent", UA);

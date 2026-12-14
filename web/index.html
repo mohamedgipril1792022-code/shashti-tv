@@ -271,6 +271,8 @@
   /* sajo-selftest: only the emulator gate turns this on (an intent extra), users never see it */
   var SELFTEST = (function(){ try{ return !!(window.Android && Android.selftest && Android.selftest() === 1); }catch(e){ return false; } })();
   var SELFTEST_MP4 = 'https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/main/web/selftest.mp4';
+  /* sajo-play4: صفحة اختبار فيها رابط فيه مسافات - نفس شكل الفيلم اللي كان بيفشل */
+  var SELFTEST_WATCH = 'https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/main/web/selftest-watch.html';
   var PHONE = (function(){
     try { if(window.Android && Android.isTv) return !Android.isTv(); } catch(e){}
     return window.matchMedia('(max-width: 900px)').matches;
@@ -976,7 +978,7 @@
     if(SELFTEST){   /* sajo-selftest */
       var rsel = addRow('اختبار المشغل');
       rsel.loaded = true;
-      fillRow(rsel, [{ u: SELFTEST_MP4, t: 'اختبار المشغل', p: '', sub: 'فيديو ٦ ثواني' }]);
+      fillRow(rsel, [{ u: SELFTEST_WATCH, t: 'اختبار المشغل', p: '', sub: 'رابط فيه مسافات' }]);
       return;
     }
     heroFilled = false;
@@ -1195,7 +1197,7 @@
       var t = (d && d.t) || it.t;
       var poster = it.p || (d && d.poster) || '';   /* sajo-phone4: بوستر الكارت اللي اتضغط هو الأول */
       var story = (d && d.story) || '';
-      var watch = (d && d.watch) || (/\.mp4(\?|$)/i.test(it.u) ? it.u : (it.u.replace(/\/$/, '') + '/watch/'));
+      var watch = (d && d.watch) || (/\.(mp4|html?)(\?|$)/i.test(it.u) ? it.u : (it.u.replace(/\/$/, '') + '/watch/'));
       var q = (d && d.quals && d.quals.length) ? d.quals.sort().slice(-1)[0] : '';
       var res = (wd && +wd.t > 30) ? fmt(+wd.t) : '';
       log('item ' + t + ' watch=' + watch + ' quals=' + ((d && d.quals) || []).join(','));
