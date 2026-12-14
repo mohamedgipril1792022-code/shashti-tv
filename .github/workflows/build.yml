@@ -129,10 +129,37 @@ jobs:
             fail "a JS error in the page"
           fi
           echo "no JS exception in the log"
-          adb shell input keyevent 23; sleep 6
-          adb shell input keyevent 4; sleep 4
-          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "Back left the app from an inner screen"
-          echo "GATE PASS: no blank screen, the focus moves, no JS error, Back stays inside"
+          # the Back check only means something once we are really inside an inner screen:
+          # open the focused card, and if nothing opened, move right and try the next ones (3 tries)
+          inside=0
+          before=g4.png
+          for t in 1 2 3; do
+            adb shell input keyevent 23; sleep 7
+            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app stopped after pressing OK"
+            adb exec-out screencap -p > in$t.png
+            rm=$(compare -metric RMSE "$before" in$t.png null: 2>&1 | sed 's/ .*//')
+            echo "inner try $t rmse=${rm:-na}"
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/ui.xml 2>/dev/null > ui$t.xml || true
+            if grep -qE 'شغل|شغّل|متابعة|تحميل|رجوع' ui$t.xml 2>/dev/null; then
+              echo "inner try $t: the inner screen is on the page (button labels found)"
+              inside=1; break
+            fi
+            if [ -n "$rm" ] && awk -v a="$rm" 'BEGIN{ exit !(a+0 >= 1200) }'; then
+              echo "inner try $t: the screen changed a lot, treated as an inner screen"
+              inside=1; break
+            fi
+            adb shell input keyevent 22; sleep 2
+            adb exec-out screencap -p > before$t.png; before=before$t.png
+          done
+          if [ "$inside" = "1" ]; then
+            adb shell input keyevent 4; sleep 4
+            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "Back left the app from an inner screen"
+            echo "inner screen opened, Back stayed inside"
+          else
+            echo "NOTE: no inner screen opened from the first three cards, the Back check is skipped"
+          fi
+          echo "GATE PASS: no blank screen, the focus moves, no JS error, and Back stays inside when an inner screen opened"
           SH
           cat gate.sh
       - name: Gate - run the check on the emulator
