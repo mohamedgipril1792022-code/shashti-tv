@@ -3935,6 +3935,14 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { android.util.Log.i("SajoCatalog", safe); MainActivity.this.diag(safe); });
         }
 
+        /** sajo-gate4: سجل الفوكس من الصفحة يوصل logcat عشان فحص المحاكي يقدر يقراه. */
+        @JavascriptInterface
+        public void v2log(final String line) {
+            if (line == null) return;
+            final String safe = line.replace('\n', ' ').replace('\r', ' ');
+            android.util.Log.i("SajoV2", safe.length() > 180 ? safe.substring(0, 180) : safe);
+        }
+
         @JavascriptInterface
         public String diag() { android.content.SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE); String k = sp.getString("k", ""); return sp.getString("d", "") + (k.isEmpty() ? "" : "\n" + k); }   /* sajo-yt1356 */
 

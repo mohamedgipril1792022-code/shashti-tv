@@ -276,7 +276,7 @@
     var now = Date.now();
     if(now - lastLogAt < 250) return;
     lastLogAt = now;
-    try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){}
+    try{ if(window.Android && Android.v2log) Android.v2log('v2 ' + m); }catch(e){}
     try{ console.log('v2 ' + m); }catch(e){}
   }
   function say(m){
@@ -673,6 +673,35 @@
     var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];
     rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
     return list;
+  }
+  /* sajo-sheetnav: ترتيب صريح لشاشة التفاصيل: رجوع، وبعده شغل/متابعة، وبعدهم الحلقات */
+  function sheetNavRows(){
+    var sh = document.getElementById('sheet');
+    var out = [];
+    var back = sh.querySelector('.back');
+    if(back) out.push([back]);
+    var acts = sh.querySelector('.acts');
+    if(acts){
+      var b = [].slice.call(acts.querySelectorAll('.foc'));
+      if(b.length) out.push(b);
+    }
+    var eps = sh.querySelectorAll('#eps .btn');
+    if(eps.length) out.push([].slice.call(eps));
+    return out;
+  }
+  function sheetNav(dir){
+    var rs = sheetNavRows();
+    if(!rs.length) return false;
+    var curEl = document.querySelector('.focus');
+    var r = -1, i = 0;
+    for(var a = 0; a < rs.length; a++){ var k = rs[a].indexOf(curEl); if(k >= 0){ r = a; i = k; break; } }
+    if(r < 0){ setFocus(rs[0][0]); return true; }
+    if(dir === 'down'){ if(r + 1 < rs.length){ setFocus(rs[r+1][Math.min(i, rs[r+1].length - 1)]); return true; } return false; }
+    if(dir === 'up'){ if(r > 0){ setFocus(rs[r-1][Math.min(i, rs[r-1].length - 1)]); return true; } return false; }
+    var step = (dir === 'right') ? -1 : 1;   /* الصفحة rtl: يمين = الفهرس الأقل */
+    var j = i + step;
+    if(j >= 0 && j < rs[r].length){ setFocus(rs[r][j]); return true; }
+    return false;
   }
   function sheetMove(r, i){
     var list = focusables();
@@ -1112,7 +1141,8 @@
       if(dl1) dl1.addEventListener('click', function(){
         try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
       });
-      setFocus(sheet.querySelector('.back'));
+      /* sajo-sheetnav: الفوكس يفضل على شغل، مش يرجع لرجوع */
+      try { setFocus(sheet.querySelector('#play')); } catch(e){}
       cur = { r:0, i:0 };
     });
   }
@@ -1498,10 +1528,10 @@
     if(k === 'Escape' || code === 4 || code === 27){ if(mode === 'sheet'){ e.preventDefault(); closeSheet(); } return; }
     /* sajo-sheet-nav: the movie screen used to answer up/down only, so left/right did nothing there */
     if(mode === 'sheet'){
-      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); spatial('down'); }
-      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); spatial('up'); }
-      else if(k === 'ArrowLeft' || code === 21){ e.preventDefault(); spatial('left'); }
-      else if(k === 'ArrowRight' || code === 22){ e.preventDefault(); spatial('right'); }
+      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); sheetNav('down'); }
+      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); sheetNav('up'); }
+      else if(k === 'ArrowLeft' || code === 21){ e.preventDefault(); sheetNav('left'); }
+      else if(k === 'ArrowRight' || code === 22){ e.preventDefault(); sheetNav('right'); }
       return;
     }
     /* sajo-spatial: the arrow moves to the nearest thing in that direction, whatever the DOM order is */
