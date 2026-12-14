@@ -106,6 +106,14 @@ jobs:
             sleep 30
             adb exec-out screencap -p > g1.png
             sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo "")
+            for pw in 1 2 3 4; do
+              if [ -z "$sd" ]; then break; fi
+              if awk -v s="$sd" 'BEGIN{exit !(s+0 >= 0.02)}'; then break; fi
+              echo "screen still blank (stddev=$sd), waiting for the first paint"
+              sleep 10
+              adb exec-out screencap -p > g1.png
+              sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo "")
+            done
             echo "screen stddev=$sd"
             if [ -z "$sd" ]; then
               echo "NOTE: imagemagick missing, the blank-screen check is skipped"
