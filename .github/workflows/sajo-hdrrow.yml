@@ -1,0 +1,47 @@
+name: Sajo - logo right, search in the middle, gear left, one row
+on:
+  push:
+    branches: [sajo-hdrrow]
+    paths:
+      - .github/workflows/sajo-hdrrow.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the header row
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-hdrrow" in s:
+              print("already patched"); raise SystemExit(0)
+          old = "  header{flex-direction:column; align-items:stretch; gap:10px; padding:18px 34px 12px}   /* sajo-navrow: مساحة أعلى للوجو عشان القص من فوق على التلفزيون */"
+          new = NL.join([
+              "  /* sajo-hdrrow: اللوجو يمين، البحث في النص، والترس شمال — كله في سطر واحد */",
+              "  header{flex-direction:row; align-items:center; gap:14px; padding:18px 34px 14px}",
+              "  header .hrow{display:contents}",
+              "  header .logo{order:1}",
+              "  header .search{order:2; flex:1 1 220px; max-width:none}",
+              "  header .gear{order:3}",
+          ])
+          if s.count(old) != 1:
+              raise SystemExit("header anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-hdrrow" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Logo right, search in the middle, gear left, one row (sajo-hdrrow)"; git push origin HEAD:main; fi
+          git log --oneline -1
