@@ -32,6 +32,16 @@
   /* ---------- الشكل المتفرد ---------- */
   body.light header{background:linear-gradient(180deg,#ffffff 62%,rgba(255,255,255,.92)); border-bottom:1px solid #e3eaf3}
   #heroWrap{margin:4px 0 6px}
+  /* sajo-brand: SAJO TV في نص الشاشة فوق الصفوف، حروف ملزوقة، بتتكتب حرف ورا التاني أول مرة بس */
+  #brandRow{display:flex; align-items:center; justify-content:center; gap:0; padding:12px 0 8px;
+    font-weight:900; font-size:28px; letter-spacing:0; word-spacing:0; line-height:1.1; pointer-events:none}
+  #brandRow .bw{display:inline-flex; letter-spacing:0; word-spacing:0}
+  #brandRow .tv{color:var(--gold); margin-inline-start:12px}
+  #brandRow .bl{display:inline-block; opacity:0; transform:translateY(8px);
+    transition:opacity .18s ease, transform .18s ease}
+  #brandRow .bl.on{opacity:1; transform:none}
+  #brandRow.done .bl{opacity:1; transform:none; transition:none}
+  body.phone #brandRow{font-size:23px; padding:10px 0 6px}
   .hero{position:relative; height:240px; border-radius:22px; overflow:hidden; background:var(--row);
     border:2px solid transparent; transition:transform .18s, border-color .18s}
   .hero img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.92}
@@ -871,6 +881,25 @@
     var oldH = document.getElementById('heroWrap');
     if(oldH) oldH.parentNode.removeChild(oldH);
     HERO = null;
+    /* sajo-brand: SAJO TV في نص الشاشة، حروف ملزوقة، بتتكتب حرف ورا التاني أول مرة بس */
+    var oldB = document.getElementById('brandRow');
+    if(oldB) oldB.parentNode.removeChild(oldB);
+    var br = document.createElement('div');
+    br.id = 'brandRow';
+    br.innerHTML = '<span class="bw">' +
+      '<span class="bl">S</span><span class="bl">A</span><span class="bl">J</span><span class="bl">O</span>' +
+      '</span><span class="bw tv">' +
+      '<span class="bl">T</span><span class="bl">V</span></span>';
+    ROWS_EL.parentNode.insertBefore(br, ROWS_EL);
+    if(window.__brandDone){
+      br.classList.add('done');
+    } else {
+      window.__brandDone = 1;
+      var bls = br.querySelectorAll('.bl');
+      for(var bi=0; bi<bls.length; bi++){
+        (function(el, ix){ setTimeout(function(){ el.classList.add('on'); }, 100 * (ix + 1)); })(bls[bi], bi);
+      }
+    }
     siteOk();
 
     var fl = follows();
