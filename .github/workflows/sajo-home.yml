@@ -1,0 +1,130 @@
+name: Sajo - the logo and the search on top, my sites first
+on:
+  push:
+    branches: [sajo-home]
+    paths:
+      - .github/workflows/sajo-home.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the home layout
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-home" in s:
+              print("already patched"); raise SystemExit(0)
+
+          # 1) the brand line in the middle of the page goes away
+          a = s.find("    /* sajo-brand:")
+          endmark = "        (function(el, ix){ setTimeout(function(){ el.classList.add('on'); }, 100 * (ix + 1)); })(bls[bi], bi);" + NL + "      }" + NL + "    }" + NL
+          b = s.find(endmark, a)
+          if a < 0 or b < 0:
+              raise SystemExit("brand js block not found")
+          s = s[:a] + s[b + len(endmark):]
+
+          a = s.find("  /* sajo-brand:")
+          endmark2 = "  #brandRow{direction:ltr; unicode-bidi:isolate}   /* sajo-brand4: الصفحة rtl، والاسم لازم يتقري من الشمال لليمين */" + NL
+          b = s.find(endmark2, a)
+          if a < 0 or b < 0:
+              raise SystemExit("brand css block not found")
+          s = s[:a] + s[b + len(endmark2):]
+
+          # 2) the logo sits at the top with the search right under it
+          old_head = '    <div class="brand">ساجو<span>.</span></div>'
+          new_head = NL.join([
+              '    <div class="hrow">',
+              '      <div class="logo" aria-label="Sajo TV"><span class="l1">S</span><span class="l2">a</span><span class="l3">j</span><span class="l4">o</span><span class="tv">TV</span></div>',
+              '      <div class="gear" id="gear" title="الإعدادات">⚙</div>',
+              '    </div>',
+          ])
+          if s.count(old_head) != 1:
+              raise SystemExit("brand html anchor %d" % s.count(old_head))
+          s = s.replace(old_head, new_head, 1)
+
+          old_gear = '    <div class="gear" id="gear" title="الإعدادات">⚙</div>' + NL + "  </header>"
+          if s.count(old_gear) != 1:
+              raise SystemExit("gear html anchor %d" % s.count(old_gear))
+          s = s.replace(old_gear, "  </header>", 1)
+
+          css_anchor = "  .brand{font-weight:900; font-size:26px} .brand span{color:var(--accent)}"
+          css_new = NL.join([
+              "  .brand{font-weight:900; font-size:26px} .brand span{color:var(--accent)}",
+              "  /* sajo-home: اللوجو فوق على اليمين بنفس ألوان الأيقونة، والبحث تحته */",
+              "  header{flex-direction:column; align-items:stretch; gap:10px; padding:12px 34px}",
+              "  header .hrow{display:flex; align-items:center; justify-content:space-between; gap:14px}",
+              "  .logo{display:flex; align-items:baseline; gap:1px; font-weight:900; font-size:31px;",
+              "    direction:ltr; letter-spacing:0; line-height:1.05}",
+              "  .logo .l1{color:#ff8a3d} .logo .l2{color:#9b7bff} .logo .l3{color:#3fc6d4} .logo .l4{color:#ff6fae}",
+              "  .logo .tv{font-size:13px; font-weight:900; color:#7a86ff; border:2px solid #7a86ff;",
+              "    border-radius:8px; padding:1px 7px; margin-inline-start:9px; align-self:center}",
+              "  .search{max-width:none}",
+              "  body.phone .logo{font-size:24px}",
+              "  body.phone .search{flex:1 1 auto; order:0}",
+          ])
+          if s.count(css_anchor) != 1:
+              raise SystemExit("css brand anchor %d" % s.count(css_anchor))
+          s = s.replace(css_anchor, css_new, 1)
+
+          # 3) the "search youtube" card goes away
+          old_yt = NL.join([
+              "    var ry = addRow('يوتيوب');",
+              "    ry.loaded = true;",
+              "    fillRow(ry, [{ u:'#yt', t:'ابحث في يوتيوب', p:'', yt:1 }]);",
+          ])
+          if s.count(old_yt) != 1:
+              raise SystemExit("yt row anchor %d" % s.count(old_yt))
+          s = s.replace(old_yt, "", 1)
+
+          # 4) my sites move to the top, youtube first
+          old_sites = NL.join([
+              "    var ms = mySites();",
+              "    if(ms.length){",
+              "      var rm = addRow('مواقعي');",
+              "      rm.loaded = true;",
+              "      fillRow(rm, ms);",
+              "    }",
+          ])
+          if s.count(old_sites) != 1:
+              raise SystemExit("sites row anchor %d" % s.count(old_sites))
+          s = s.replace(old_sites, "", 1)
+
+          top_anchor = "    var fl = follows();"
+          top_new = NL.join([
+              "    /* sajo-home: مواقعي أول صف، ويوتيوب أول خانة فيه */",
+              "    var ms = mySites();",
+              "    if(ms.length){",
+              "      ms = ms.slice().sort(function(x, y){",
+              "        var ax = /youtube|يوتيوب/i.test((x.t || '') + ' ' + (x.u || '')) ? 0 : 1;",
+              "        var ay = /youtube|يوتيوب/i.test((y.t || '') + ' ' + (y.u || '')) ? 0 : 1;",
+              "        return ax - ay;",
+              "      });",
+              "      var rm = addRow('مواقعي');",
+              "      rm.loaded = true;",
+              "      fillRow(rm, ms);",
+              "    }",
+              "    var fl = follows();",
+          ])
+          if s.count(top_anchor) != 1:
+              raise SystemExit("top anchor %d" % s.count(top_anchor))
+          s = s.replace(top_anchor, top_new, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-home" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Logo and search on top, my sites first with youtube leading, no brand line (sajo-home)"; git push origin HEAD:main; fi
+          git log --oneline -1
