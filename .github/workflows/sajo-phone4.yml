@@ -1,0 +1,99 @@
+name: Sajo - no home hero, one sheet button row, card poster wins
+on:
+  push:
+    branches: [sajo-phone4]
+    paths:
+      - .github/workflows/sajo-phone4.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the page
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-phone4" in s:
+              print("already patched"); raise SystemExit(0)
+
+          # 1) the home hero goes away on both the phone and the box
+          old_hero = NL.join([
+              "    var oldH = document.getElementById('heroWrap');",
+              "    if(oldH) oldH.parentNode.removeChild(oldH);",
+              "    var hw = document.createElement('div'); hw.id = 'heroWrap';",
+              "    ROWS_EL.parentNode.insertBefore(hw, ROWS_EL);",
+              "    HERO = { el:hw, strip:hw, items:[], loaded:true };",
+              "    rows.push(HERO);",
+          ])
+          new_hero = NL.join([
+              "    /* sajo-phone4: الهيرو/المعاينة اتشال خالص، فون وبوكس: الصفحة تبدأ بالصفوف */",
+              "    var oldH = document.getElementById('heroWrap');",
+              "    if(oldH) oldH.parentNode.removeChild(oldH);",
+              "    HERO = null;",
+          ])
+          if s.count(old_hero) != 1:
+              raise SystemExit("hero anchor %d" % s.count(old_hero))
+          s = s.replace(old_hero, new_hero, 1)
+
+          # 2) the poster comes from the card that was clicked first
+          old_p = "      var poster = (d && d.poster) || it.p;"
+          new_p = "      var poster = it.p || (d && d.poster) || '';   /* sajo-phone4: بوستر الكارت اللي اتضغط هو الأول */"
+          if s.count(old_p) != 1:
+              raise SystemExit("poster anchor %d" % s.count(old_p))
+          s = s.replace(old_p, new_p, 1)
+
+          # 3) one row of buttons on the phone: شغّل / متابعة / تحميل
+          old_acts = NL.join([
+              "        '<div class=\"acts\">' +",
+              "          '<button class=\"big foc\" id=\"play\">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +",
+              "          '<button class=\"big alt foc\" id=\"fav\">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +",
+              "        '</div>' +",
+          ])
+          new_acts = NL.join([
+              "        '<div class=\"acts\">' +",
+              "          '<button class=\"big foc\" id=\"play\">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +",
+              "          '<button class=\"big alt foc\" id=\"fav\">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +",
+              "          (PHONE ? '<button class=\"big alt foc\" id=\"dl1\">⬇ تحميل</button>' : '') +   /* sajo-phone4 */",
+              "        '</div>' +",
+          ])
+          if s.count(old_acts) != 1:
+              raise SystemExit("acts anchor %d" % s.count(old_acts))
+          s = s.replace(old_acts, new_acts, 1)
+
+          # 4) the fixed bottom play bar goes away; the download button lives in that one row
+          start = s.find("      if(PHONE){" + NL + "        var bar = document.createElement('div');")
+          if start < 0:
+              raise SystemExit("playbar start not found")
+          endmark = "sheet.style.paddingBottom = '120px';"
+          end = s.find(endmark, start)
+          if end < 0:
+              raise SystemExit("playbar end not found")
+          end = end + len(endmark) + len(NL) + len("      }")
+          repl = NL.join([
+              "      /* sajo-phone4: شريط الأزرار المكرر اتشال، والتحميل بقى في نفس صف شغّل/متابعة */",
+              "      var dl1 = sheet.querySelector('#dl1');",
+              "      if(dl1) dl1.addEventListener('click', function(){",
+              "        try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }",
+              "      });",
+          ])
+          s = s[:start] + repl + s[end:]
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-phone4" web/index.html
+          grep -c "playBar'" web/index.html || true
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "No home hero, one sheet button row with download, card poster first (sajo-phone4)"; git push origin HEAD:main; fi
+          git log --oneline -1
