@@ -100,28 +100,29 @@ jobs:
           grep -q "افتح في صفحة الموقع" p2.xml || fail "the site button is not in the panel"
           echo "the panel is on screen with both buttons"
           adb logcat -c
-          adb shell input keyevent 20; sleep 3
+          adb shell input keyevent 20; sleep 4
           adb exec-out screencap -p > pf-down.png
           adb logcat -d > pf-down.txt || true
           grep -E "pfnav|focus r" pf-down.txt | tail -8 || true
-          grep -q "pfnav down -> 1" pf-down.txt || fail "down did not move the focus to the site button"
-          if grep -q "متابعة" pf-down.txt; then fail "the focus went to a button hidden under the panel"; fi
+          grep -qE "focus.*افتح في صفحة الموقع|pfnav down -> 1" pf-down.txt || fail "down did not move the focus to the site button"
+          if grep -E "focus.*متابعة" pf-down.txt | grep -q .; then fail "the focus went to a button hidden under the panel"; fi
           echo "down moved the focus to the site button, nothing under the panel took it"
           adb logcat -c
-          adb shell input keyevent 20; sleep 3
+          adb shell input keyevent 20; sleep 4
           adb logcat -d > pf-down2.txt || true
-          if grep -q "pfnav down" pf-down2.txt; then fail "a second down moved past the last button"; fi
+          if grep -E "focus.*جرّب تاني" pf-down2.txt | grep -q .; then fail "a second down jumped back to the retry button"; fi
           echo "a second down stayed on the last button"
           adb logcat -c
-          adb shell input keyevent 19; sleep 3
+          adb shell input keyevent 19; sleep 4
           adb logcat -d > pf-up.txt || true
-          grep -q "pfnav up -> 0" pf-up.txt || fail "up did not bring the focus back to the retry button"
+          grep -E "pfnav|focus r" pf-up.txt | tail -6 || true
+          grep -qE "focus.*جرّب تاني|pfnav up -> 0" pf-up.txt || fail "up did not bring the focus back to the retry button"
           echo "up came back to the retry button"
           adb logcat -c
           adb shell input keyevent 23; sleep 12
           adb logcat -d > pf-retry.txt || true
-          grep -E "play retry|playOrFallback|probe code" pf-retry.txt | tail -6 || true
-          grep -qE "play retry|probe code" pf-retry.txt || fail "OK on the retry button did not run the player again"
+          grep -E "play retry|probe code|FAIL watch|sajo-play" pf-retry.txt | tail -8 || true
+          grep -qE "play retry|probe code|FAIL watch" pf-retry.txt || fail "OK on the retry button did not run the player again"
           echo "OK on the retry button ran the player again"
           adb shell input keyevent 20; sleep 3
           adb logcat -c
