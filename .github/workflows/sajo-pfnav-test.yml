@@ -46,6 +46,8 @@ jobs:
           sleep 3
           if adb shell ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then echo "NOTE: the emulator still has a route"; else echo "network is off"; fi
           adb logcat -c
+          # the failure panel is the TV path (on a phone the app opens the site page instead), so force TV mode
+          adb shell setprop debug.shashti.tv 1
           adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 >/dev/null
           sleep 25
           ok=0
@@ -64,6 +66,17 @@ jobs:
             if grep -qE "▶ شغّل|☆ متابعة" p1.xml; then ok=1; echo "the detail screen is open (try $i)"; break; fi
             sleep 8
           done
+          if [ "$ok" != "1" ]; then
+            # TV mode lays the row out differently: the focused card answers OK directly
+            echo "the tap missed the card in tv mode, pressing OK on the focused card"
+            adb shell input keyevent 23
+            for i in 1 2 3; do
+              sleep 6
+              adb shell uiautomator dump /sdcard/p1.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/p1.xml 2>/dev/null > p1.xml || true
+              if grep -qE "▶ شغّل|☆ متابعة" p1.xml; then ok=1; echo "the detail screen is open (try $i, OK)"; break; fi
+            done
+          fi
           [ "$ok" = "1" ] || fail "the detail screen did not open"
           adb logcat -c
           adb shell input keyevent 23
