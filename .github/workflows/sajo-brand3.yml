@@ -1,0 +1,39 @@
+name: Sajo - put the brand line inside the rows area so the fixed header never covers it
+on:
+  push:
+    branches: [sajo-brand3]
+    paths:
+      - .github/workflows/sajo-brand3.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Move the brand line inside the rows
+        run: |
+          python3 - <<'PY'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-brand3" in s:
+              print("already patched"); raise SystemExit(0)
+          old = "    ROWS_EL.parentNode.insertBefore(br, ROWS_EL);"
+          new = "    ROWS_EL.insertBefore(br, ROWS_EL.firstChild);   /* sajo-brand3: جوه الصفوف مش قبلها، عشان الشريط الثابت ما يغطيهاش */"
+          if s.count(old) != 1:
+              raise SystemExit("brand insert anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-brand3" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Brand line goes inside the rows area so the fixed header cannot cover it (sajo-brand3)"; git push origin HEAD:main; fi
+          git log --oneline -1
