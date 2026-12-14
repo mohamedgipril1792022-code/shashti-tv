@@ -183,15 +183,17 @@ jobs:
               echo "detail screen: right moved the focus"
               echo "inner screen opened, Back stayed inside"
               # sajo-play2: the first-episode button must open the in-app player, with real video bytes behind it.
-              # a detail sheet is found first (page log line, or its buttons in the a11y dump), walking down the home rows
+              # a detail sheet is recognised only by its own buttons in the a11y dump, walking down the home rows;
+              # a card that opens a website is left with Back and the next row is tried.
+              adb shell input keyevent 4; sleep 3
+              adb shell input keyevent 20; sleep 1
+              adb shell input keyevent 20; sleep 2
               sheet_ok=0
-              for ct in 1 2 3 4 5 6 7 8; do
-                adb logcat -c
-                adb shell input keyevent 23; sleep 7
-                adb logcat -d > card-log.txt || true
+              for ct in 1 2 3 4 5 6 7 8 9 10; do
+                adb shell input keyevent 23; sleep 8
                 adb shell uiautomator dump /sdcard/c.xml >/dev/null 2>&1 || true
                 adb shell cat /sdcard/c.xml 2>/dev/null > c.xml || true
-                if grep -q "v2 item " card-log.txt || grep -qE "شغّل|متابعة" c.xml; then
+                if grep -qE "شغّل|متابعة" c.xml; then
                   sheet_ok=1; echo "sheet: a movie card opened the detail sheet on try $ct"; break
                 fi
                 echo "sheet: card try $ct did not open a detail sheet"
@@ -210,7 +212,7 @@ jobs:
                 fi
                 adb exec-out screencap -p > p$pt.png
                 adb logcat -d > play-log.txt || true
-                grep -E "SajoV2|sajo-play" play-log.txt | tail -25 || true
+                grep -E "SajoV2|sajo-play|CONSOLE" play-log.txt | tail -25 || true
                 if grep -qE "proxy code=2[0-9][0-9]" play-log.txt; then player_ok=1; break; fi
                 echo "player try $pt: the in-app player did not open"
               done
