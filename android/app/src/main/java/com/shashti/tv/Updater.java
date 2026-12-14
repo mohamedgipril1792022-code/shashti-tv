@@ -44,8 +44,10 @@ public class Updater {
                 a.runOnUiThread(() -> {
                     if (code <= myCode(a)) {
                         if (manual) Toast.makeText(a, "✅ عندك آخر نسخة", Toast.LENGTH_SHORT).show();
+                        if (manual) done(a, "latest");
                         return;
                     }
+                    if (manual) done(a, "found");
                     final AlertDialog dlg = new AlertDialog.Builder(a)
                         .setTitle("🔄 فيه نسخة جديدة (" + name + ")")
                         .setMessage("تحب تحدّث دلوقتي؟ مواقعك وتكملاتك مش هتتمسح.")
@@ -61,8 +63,14 @@ public class Updater {
                 });
             } catch (Exception e) {
                 if (manual) a.runOnUiThread(() -> Toast.makeText(a, "تعذّر التحقق من التحديث", Toast.LENGTH_SHORT).show());
+                if (manual) done(a, "error");
             }
         }).start();
+    }
+
+    /** sajo-upd: the arrows on the launcher stop turning */
+    private static void done(Activity a, String state) {
+        if (a instanceof MainActivity) ((MainActivity) a).pageCall("window.__sajoUpdDone&&__sajoUpdDone('" + state + "')");
     }
 
     private static volatile boolean aborted = false;

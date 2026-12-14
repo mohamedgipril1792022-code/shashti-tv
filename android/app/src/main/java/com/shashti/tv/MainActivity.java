@@ -91,7 +91,9 @@ public class MainActivity extends Activity {
     private volatile String pageTitle = "";
     private boolean longPressed = false, backLong = false;
     private long ytBackAt = 0;   // last short BACK on the YouTube TV page (a second press leaves for Sajo)
-    private long lastPlayerTap = 0, pressStart = 0, lastToast = 0;
+    private long lastPlayerTap = 0, pressStart = 0, lastToast = 0, lastMediaOk = 0, lastOkUp = 0;
+    /** sajo-full: the page whose full screen the user left with Back (no automatic full screen there again) */
+    private String autoFsOff = null, autoFsDone = null;
     private String pendingAdd = null;
     private long pageStartAt = 0;   // v1333: how long a page takes from start to finish (shows up in the log)
     private WebView bgTab;
@@ -908,6 +910,9 @@ public class MainActivity extends Activity {
         setStretched(false);
     }
 
+    /** sajo-upd: the update check tells the launcher how it ended (the arrows stop turning) */
+    void pageCall(final String js) { runOnUiThread(() -> { try { if (atHome()) web.evaluateJavascript(js, null); } catch (Exception ignored) { } }); }
+
     private boolean atHome() {
         String u = web.getUrl();
         return u == null || u.startsWith("https://appassets.androidplatform.net/");
@@ -934,13 +939,16 @@ public class MainActivity extends Activity {
         }
         /* sajo-media: on a youtube watch page the remote drives the video itself */
         if (ytHost() && (ytWatchPage() || ytTvPage() || customView != null || playerMode())
-                && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                && e.getAction() == KeyEvent.ACTION_DOWN
+                && (e.getRepeatCount() == 0 || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT)) {
             int ym = -1;
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) ym = 0;
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) ym = 1;
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) ym = 2;
             if (ym >= 0) {
+                /* sajo-hold: an arrow held down keeps jumping 30 s (every third repeat of the key) */
+                if (e.getRepeatCount() > 0 && e.getRepeatCount() % 3 != 0) { cursor.setVisibility(View.GONE); return true; }
                 if (ym == 0) { ytMediaCmd("toggle", 0, code); showMediaBar("\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641 \u00b7 " + ytKind()); }
                 else if (ym == 1) { ytMediaCmd("rel", 30, code); showMediaBar("\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629 \u00b7 " + ytKind()); }
                 else { ytMediaCmd("rel", -30, code); showMediaBar("\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629 \u00b7 " + ytKind()); }
@@ -999,8 +1007,18 @@ public class MainActivity extends Activity {
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) act = 1;
             else if (code == KeyEvent.KEYCODE_DPAD_LEFT) act = 2;
             if (act >= 0) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                    if (act == 0) { if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0); showMediaBar("⏯  تشغيل / إيقاف"); }
+                int rc = e.getRepeatCount();
+                if (e.getAction() == KeyEvent.ACTION_DOWN && (rc == 0 || (act != 0 && rc % 3 == 0))) {
+                    if (act == 0) {
+                        if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0);
+                        showMediaBar("⏯  تشغيل / إيقاف");
+                        /* sajo-full: OK twice quickly on our own player (Back took it out of full screen): full screen again.
+                           The two presses pause and play again, so play/pause stays as it was. */
+                        long nowOk = SystemClock.uptimeMillis();
+                        if (customView == null && atHome() && nowOk - lastMediaOk < 450) { seekAct("full", 0); lastMediaOk = 0; }
+                        else if (customView == null && !atHome() && nowOk - lastMediaOk < 450) { refit(); lastMediaOk = 0; }
+                        else lastMediaOk = nowOk;
+                    }
                     else if (act == 1) { if (ytHost()) ytMediaCmd("rel", 30, code); else seekAct("rel", 30); showMediaBar("⏩  +٣٠ ثانية"); }
                     else { if (ytHost()) ytMediaCmd("rel", -30, code); else seekAct("rel", -30); showMediaBar("⏪  −٣٠ ثانية"); }
                 }
@@ -1046,7 +1064,12 @@ public class MainActivity extends Activity {
                     if (e.getRepeatCount() == 0) longPressed = false;
                     else if (!longPressed && e.getRepeatCount() >= 8) { longPressed = true; showSiteMenu(); }
                 } else if (e.getAction() == KeyEvent.ACTION_UP) {
-                    if (!longPressed) tapAtCursor();
+                    if (!longPressed) {
+                        long nowUp = SystemClock.uptimeMillis();
+                        if (nowUp - lastOkUp < 450 && customView == null && !stretched) { lastOkUp = 0; refit(); }
+                        else lastOkUp = nowUp;
+                        tapAtCursor();
+                    }
                     longPressed = false;
                 }
                 return true;
@@ -1077,7 +1100,7 @@ public class MainActivity extends Activity {
      *  comes back by itself when there is no video. The video is stretched with contain inside a 4% safety margin
      *  on every side, so nothing of the frame sits in the overscan. MutationObserver re-checks class/style changes
      *  too, so chrome YouTube brings back a second later is hidden again. */
-    private static final String FIT_JS = "(function(){try{if(!window.__sajoFit){window.__sajoFit=function(){try{if(!window.__sajoChrome)window.__sajoChrome=function(v,w,h){try{var hn='';try{hn=location.hostname||''}catch(e){}var yt=(hn.indexOf('youtube')>=0||hn.indexOf('youtu.be')>=0);var pl=(v&&v.videoWidth&&(!v.paused||v.currentTime>0.5));if(!yt||!pl){if(window.__sajoChN){try{window.__sajoChRest()}catch(e){}}return 0}var t=Date.now();if(window.__sajoChT&&t-window.__sajoChT<1000)return window.__sajoChN||0;window.__sajoChT=t;var SEL='ytlr-header,ytlr-app-header,ytlr-tabs,ytlr-search-bar,ytlr-voice-search,ytlr-logo,ytlr-navigation-bar,ytd-masthead,#masthead-container,tp-yt-app-header,ytd-topbar-logo-renderer,ytd-topbar-menu-button-renderer,.ytp-chrome-top,.ytp-gradient-top,.ytp-youtube-button,a.ytp-watermark,.ytp-title';var rs=[document],i,j,n=0;try{var aa=document.querySelectorAll('*');for(i=0;i<aa.length&&i<5000;i++){if(aa[i].shadowRoot)rs.push(aa[i].shadowRoot)}}catch(e){}function own(el){try{if(el.hasAttribute&&el.hasAttribute('data-sajo'))return 1;if((el.id||'').indexOf('sajo')>=0)return 1;var c=el.className;if(c&&c.indexOf&&c.indexOf('sajo')>=0)return 1}catch(e){}return 0}function hide(el){try{if(!el||el===document.body||el===document.documentElement)return 0;if(own(el))return 0;if(el.__sajoH!==undefined&&el.__sajoH!==null)return 1;if(el.contains&&v&&el.contains(v))return 0;if(el.querySelector&&el.querySelector('video'))return 0;var st=window.getComputedStyle(el);if(st&&st.visibility==='hidden')return 1;el.__sajoH=el.getAttribute('style')||'';el.style.setProperty('visibility','hidden','important');el.style.setProperty('opacity','0','important');el.style.setProperty('pointer-events','none','important');return 1}catch(e){}return 0}for(i=0;i<rs.length;i++){try{var m=rs[i].querySelectorAll(SEL);for(j=0;j<m.length;j++)n+=hide(m[j])}catch(e){}}var nd=[];for(i=0;i<rs.length;i++){try{var q=rs[i].querySelectorAll('*');for(j=0;j<q.length&&nd.length<3000;j++)nd.push(q[j])}catch(e){}}for(i=0;i<nd.length;i++){var el=nd[i];if(el.__sajoH!==undefined&&el.__sajoH!==null){n++;continue}try{if(own(el))continue;if(el===v||(el.contains&&el.contains(v)))continue;if(el.querySelector&&el.querySelector('video'))continue;var r=el.getBoundingClientRect();if(!r||r.width<8||r.height<8)continue;var tp=r.top<0?0:r.top;var bar=(tp<h*0.16&&r.height<h*0.30&&r.width>w*0.5);var cor=(r.width<w*0.3&&r.height<h*0.2&&r.top<h*0.18&&(r.left>w*0.6||r.right<w*0.4));if(bar||cor)n+=hide(el)}catch(e){}}window.__sajoChN=n;return n}catch(e){return 0}};if(!window.__sajoChRest)window.__sajoChRest=function(){var rs=[document],i,j;try{var aa=document.querySelectorAll('*');for(i=0;i<aa.length&&i<5000;i++){if(aa[i].shadowRoot)rs.push(aa[i].shadowRoot)}}catch(e){}for(i=0;i<rs.length;i++){try{var q=rs[i].querySelectorAll('*');for(j=0;j<q.length;j++){var el=q[j];var sv=el.__sajoH;if(sv===undefined||sv===null)continue;try{if(sv)el.setAttribute('style',sv);else el.removeAttribute('style')}catch(e){}el.__sajoH=null}}catch(e){}}window.__sajoChN=0};var de=document.documentElement,w=window.innerWidth||0,h=window.innerHeight||0,s=de.scrollWidth||0,z=1,ov=0;if(w>0&&s>w+2){z=w/s;ov=1;de.style.zoom=z.toFixed(4)}else if(de.style.zoom)de.style.zoom='';function deep(d,depth){try{var v=d.querySelector('video');if(v)return v;if(depth>4)return null;var all=d.querySelectorAll('*');for(var i=0;i<all.length;i++){var sr=all[i].shadowRoot;if(sr){v=deep(sr,depth+1);if(v)return v}}}catch(e){}return null}function vid(){var v=deep(document,0);if(v)return v;try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{var d2=f[i].contentDocument;if(d2){var v2=deep(d2,0);if(v2)return v2}}catch(e){}}}catch(e){}return null}var v=vid(),vw=0,vh=0,act='none',tag='';if(v&&v.videoWidth){tag=v.tagName;var r=v.getBoundingClientRect();vw=Math.round(r.width);vh=Math.round(r.height);if(ov){if(window.__sajoVS){try{v.setAttribute('style',window.__sajoVS)}catch(e){}window.__sajoVS=null}}else{var out=(r.left<-2||r.top<-2||r.right>w+2||r.bottom>h+2);if(vw>0&&((vw<w*0.98||vh<h*0.98)||out)){if(window.__sajoVS==null)window.__sajoVS=v.getAttribute('style')||'';v.style.setProperty('position','fixed','important');v.style.setProperty('left','0px','important');v.style.setProperty('top','0px','important');v.style.setProperty('width','100vw','important');v.style.setProperty('height','100vh','important');v.style.setProperty('max-width','none','important');v.style.setProperty('max-height','none','important');v.style.setProperty('object-fit','contain','important');v.style.setProperty('border','0','important');v.style.setProperty('outline','0','important');v.style.setProperty('margin','0','important');v.style.setProperty('padding','0','important');v.style.setProperty('background','#000','important');v.style.setProperty('z-index','2147483000','important');act='stretch';var r2=v.getBoundingClientRect();vw=Math.round(r2.width);vh=Math.round(r2.height)}}}var ch=0;try{ch=window.__sajoChrome(v,w,h)}catch(e){}return JSON.stringify({w:w,h:h,s:s,z:z,ov:ov,v:v?1:0,vw:vw,vh:vh,act:act,ch:ch})}catch(e){return '{}'}};document.addEventListener('loadedmetadata',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);document.addEventListener('playing',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);try{var mo=new MutationObserver(function(){var t=Date.now();if(window.__sajoFitT&&t-window.__sajoFitT<800)return;window.__sajoFitT=t;window.__sajoFit()});mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']})}catch(x){}window.addEventListener('resize',window.__sajoFit);window.addEventListener('orientationchange',window.__sajoFit);var n=0,iv=setInterval(function(){n++;try{window.__sajoFit()}catch(x){}if(n>45)clearInterval(iv)},2000);var n2=0,iv2=setInterval(function(){n2++;try{window.__sajoFit()}catch(x){}if(n2>1200)clearInterval(iv2)},5000)}return window.__sajoFit()}catch(e){return '{}'}})()";
+    private static final String FIT_JS = "(function(){try{if(!window.__sajoFit){window.__sajoFit=function(){try{if(!window.__sajoChrome)window.__sajoChrome=function(v,w,h){try{var hn='';try{hn=location.hostname||''}catch(e){}var yt=(hn.indexOf('youtube')>=0||hn.indexOf('youtu.be')>=0);var pl=(v&&v.videoWidth&&(!v.paused||v.currentTime>0.5));if(!yt||!pl){if(window.__sajoChN){try{window.__sajoChRest()}catch(e){}}return 0}var t=Date.now();if(window.__sajoChT&&t-window.__sajoChT<1000)return window.__sajoChN||0;window.__sajoChT=t;var SEL='ytlr-header,ytlr-app-header,ytlr-tabs,ytlr-search-bar,ytlr-voice-search,ytlr-logo,ytlr-navigation-bar,ytd-masthead,#masthead-container,tp-yt-app-header,ytd-topbar-logo-renderer,ytd-topbar-menu-button-renderer,.ytp-chrome-top,.ytp-gradient-top,.ytp-youtube-button,a.ytp-watermark,.ytp-title';var rs=[document],i,j,n=0;try{var aa=document.querySelectorAll('*');for(i=0;i<aa.length&&i<5000;i++){if(aa[i].shadowRoot)rs.push(aa[i].shadowRoot)}}catch(e){}function own(el){try{if(el.hasAttribute&&el.hasAttribute('data-sajo'))return 1;if((el.id||'').indexOf('sajo')>=0)return 1;var c=el.className;if(c&&c.indexOf&&c.indexOf('sajo')>=0)return 1}catch(e){}return 0}function hide(el){try{if(!el||el===document.body||el===document.documentElement)return 0;if(own(el))return 0;if(el.__sajoH!==undefined&&el.__sajoH!==null)return 1;if(el.contains&&v&&el.contains(v))return 0;if(el.querySelector&&el.querySelector('video'))return 0;var st=window.getComputedStyle(el);if(st&&st.visibility==='hidden')return 1;el.__sajoH=el.getAttribute('style')||'';el.style.setProperty('visibility','hidden','important');el.style.setProperty('opacity','0','important');el.style.setProperty('pointer-events','none','important');return 1}catch(e){}return 0}for(i=0;i<rs.length;i++){try{var m=rs[i].querySelectorAll(SEL);for(j=0;j<m.length;j++)n+=hide(m[j])}catch(e){}}var nd=[];for(i=0;i<rs.length;i++){try{var q=rs[i].querySelectorAll('*');for(j=0;j<q.length&&nd.length<3000;j++)nd.push(q[j])}catch(e){}}for(i=0;i<nd.length;i++){var el=nd[i];if(el.__sajoH!==undefined&&el.__sajoH!==null){n++;continue}try{if(own(el))continue;if(el===v||(el.contains&&el.contains(v)))continue;if(el.querySelector&&el.querySelector('video'))continue;var r=el.getBoundingClientRect();if(!r||r.width<8||r.height<8)continue;var tp=r.top<0?0:r.top;var bar=(tp<h*0.16&&r.height<h*0.30&&r.width>w*0.5);var cor=(r.width<w*0.3&&r.height<h*0.2&&r.top<h*0.18&&(r.left>w*0.6||r.right<w*0.4));if(bar||cor)n+=hide(el)}catch(e){}}window.__sajoChN=n;return n}catch(e){return 0}};if(!window.__sajoChRest)window.__sajoChRest=function(){var rs=[document],i,j;try{var aa=document.querySelectorAll('*');for(i=0;i<aa.length&&i<5000;i++){if(aa[i].shadowRoot)rs.push(aa[i].shadowRoot)}}catch(e){}for(i=0;i<rs.length;i++){try{var q=rs[i].querySelectorAll('*');for(j=0;j<q.length;j++){var el=q[j];var sv=el.__sajoH;if(sv===undefined||sv===null)continue;try{if(sv)el.setAttribute('style',sv);else el.removeAttribute('style')}catch(e){}el.__sajoH=null}}catch(e){}}window.__sajoChN=0};var de=document.documentElement,w=window.innerWidth||0,h=window.innerHeight||0,s=de.scrollWidth||0,z=1,ov=0;if(w>0&&s>w+2){z=w/s;ov=1;de.style.zoom=z.toFixed(4)}else if(de.style.zoom)de.style.zoom='';function deep(d,depth){try{var v=d.querySelector('video');if(v)return v;if(depth>4)return null;var all=d.querySelectorAll('*');for(var i=0;i<all.length;i++){var sr=all[i].shadowRoot;if(sr){v=deep(sr,depth+1);if(v)return v}}}catch(e){}return null}function vid(){var v=deep(document,0);if(v)return v;try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{var d2=f[i].contentDocument;if(d2){var v2=deep(d2,0);if(v2)return v2}}catch(e){}}}catch(e){}return null}var v=vid(),vw=0,vh=0,act='none',tag='';if(v&&v.videoWidth){tag=v.tagName;var r=v.getBoundingClientRect();vw=Math.round(r.width);vh=Math.round(r.height);if(ov){if(window.__sajoVS){try{v.setAttribute('style',window.__sajoVS)}catch(e){}window.__sajoVS=null}}else{var out=(r.left<-2||r.top<-2||r.right>w+2||r.bottom>h+2);if(!window.__sajoNoFit&&vw>0&&((vw<w*0.98||vh<h*0.98)||out)){if(window.__sajoVS==null)window.__sajoVS=v.getAttribute('style')||'';window.__sajoVV=v;v.style.setProperty('position','fixed','important');v.style.setProperty('left','0px','important');v.style.setProperty('top','0px','important');v.style.setProperty('width','100vw','important');v.style.setProperty('height','100vh','important');v.style.setProperty('max-width','none','important');v.style.setProperty('max-height','none','important');v.style.setProperty('object-fit','contain','important');v.style.setProperty('border','0','important');v.style.setProperty('outline','0','important');v.style.setProperty('margin','0','important');v.style.setProperty('padding','0','important');v.style.setProperty('background','#000','important');v.style.setProperty('z-index','2147483000','important');act='stretch';var r2=v.getBoundingClientRect();vw=Math.round(r2.width);vh=Math.round(r2.height)}}}var ch=0;try{ch=window.__sajoChrome(v,w,h)}catch(e){}return JSON.stringify({w:w,h:h,s:s,z:z,ov:ov,v:v?1:0,vw:vw,vh:vh,act:act,ch:ch})}catch(e){return '{}'}};document.addEventListener('loadedmetadata',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);document.addEventListener('playing',function(e){try{if(e.target&&e.target.tagName==='VIDEO')window.__sajoFit()}catch(x){}},true);try{var mo=new MutationObserver(function(){var t=Date.now();if(window.__sajoFitT&&t-window.__sajoFitT<800)return;window.__sajoFitT=t;window.__sajoFit()});mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']})}catch(x){}window.addEventListener('resize',window.__sajoFit);window.addEventListener('orientationchange',window.__sajoFit);var n=0,iv=setInterval(function(){n++;try{window.__sajoFit()}catch(x){}if(n>45)clearInterval(iv)},2000);var n2=0,iv2=setInterval(function(){n2++;try{window.__sajoFit()}catch(x){}if(n2>1200)clearInterval(iv2)},5000)}return window.__sajoFit()}catch(e){return '{}'}})()";
 
     /* sajo-diag1352: سطر tvfit بيتكتب بس لما الأرقام تتغيّر، عشان باقي السطور متتمسحش من اللوج */
     private String lastFit = null;
@@ -1214,6 +1237,30 @@ public class MainActivity extends Activity {
     private static final String NEXT_JS = "(function(){var re=/(الحلق[هة]\\s*(ال)?(تالي[هة]|القادم[هة])|التالي[هة]?|next\\s*(episode|ep)?|الحلقة\\s*الجاية)/i,a=document.querySelectorAll('a[href]'),here=location.href.split('#')[0];" +
         "for(var i=0;i<a.length;i++){var t=(a[i].innerText||a[i].title||a[i].getAttribute('aria-label')||'').trim();if(t.length>40||!re.test(t))continue;var h=a[i].href.split('#')[0];if(h&&h!==here&&/^https?:/.test(h))return h}return ''})()";
 
+    /** sajo-cw2: one continue-watching key per video (web/index.html normKey is the same rule):
+     *  YouTube by its video id; other pages without #…, the trailing slash and a trailing /watch, then one slash. */
+    static String normKey(String u) {
+        if (u == null) return null;
+        try {
+            String h = Uri.parse(u).getHost();
+            if (isYt(h == null ? "" : h.toLowerCase())) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("[?&#]v=([A-Za-z0-9_-]{11})").matcher(u);
+                if (!m.find()) m = java.util.regex.Pattern.compile("(?:youtu\\.be|/embed|/live|/v)/([A-Za-z0-9_-]{11})").matcher(u);
+                else m.reset();
+                if (m.find()) return "https://www.youtube.com/watch?v=" + m.group(1);
+                return u;
+            }
+            int i = u.indexOf('#'); if (i >= 0) u = u.substring(0, i);
+            if (u.indexOf('?') >= 0) return u;
+            while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+            if (u.endsWith("/watch")) u = u.substring(0, u.length() - 6);
+            while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+            return u + "/";
+        } catch (Exception e) { return u; }
+    }
+    /** YouTube videos count from 2 minutes, everything else from 10 */
+    static double minDur(String key) { return key != null && key.startsWith("https://www.youtube.com/watch") ? 120 : 600; }
+
     private org.json.JSONObject watchAll() {
         try { return new org.json.JSONObject(getSharedPreferences("adblock", MODE_PRIVATE).getString("watch", "{}")); }
         catch (Exception e) { return new org.json.JSONObject(); }
@@ -1223,7 +1270,8 @@ public class MainActivity extends Activity {
         saveWatch(url, t, d, title, next, "");
     }
     private synchronized void saveWatch(String url, double t, double d, String title, String next, String kind) {
-        if (url == null || !Double.isFinite(t) || !Double.isFinite(d) || d < 600 || t < 1) return;
+        url = normKey(url);
+        if (url == null || !Double.isFinite(t) || !Double.isFinite(d) || d < minDur(url) || t < 1) return;
         try {
             org.json.JSONObject all = watchAll();
             org.json.JSONObject o = all.optJSONObject(url);
@@ -1240,6 +1288,7 @@ public class MainActivity extends Activity {
 
     /** v1333: the poster that goes with a continue-watching record (kept once, it rarely changes) */
     private synchronized void saveWatchImg(String url, String img) {
+        url = normKey(url);
         try {
             org.json.JSONObject all = watchAll();
             org.json.JSONObject o = all.optJSONObject(url);
@@ -1291,6 +1340,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /* sajo-full: Back on a video the app stretched over the page: put it back in its place and keep it there */
+    private static final String UNFIT_JS = "(function(){var v=window.__sajoVV;if(window.__sajoVS==null||!v)return '';try{v.setAttribute('style',window.__sajoVS)}catch(e){}window.__sajoVS=null;window.__sajoNoFit=1;try{window.__sajoChRest&&__sajoChRest()}catch(e){}return 'unfit'})()";
+    private static final String REFIT_JS = "(function(){window.__sajoNoFit=0;try{return window.__sajoFit?__sajoFit():''}catch(e){return ''}})()";
     private static final String UNSTRETCH_JS = "(function(){var f=window.__shFs;if(!f)return '';f.el.setAttribute('style',f.st);(f.anc||[]).forEach(function(z){if(z[1]==null)z[0].removeAttribute('style');else z[0].setAttribute('style',z[1])});document.documentElement.style.overflow='';if(document.body)document.body.style.overflow='';window.__shFs=null;return 'fs'})()";
     private static final String ASK_FRAMES_JS = "(function(){var c=window.__sajoCloseAd&&__sajoCloseAd();for(var i=0;i<frames.length;i++){try{frames[i].postMessage({sajoCloseAd:1},'*')}catch(e){}}return c?'ad':''})()";
 
@@ -1439,13 +1491,64 @@ public class MainActivity extends Activity {
             Toast.LENGTH_SHORT).show());
     }
 
+    /** sajo-full: a video the app stretched over the page goes back to its place first, then the page goes back */
+    private void unfitOrBack() {
+        final boolean was = stretched;
+        web.evaluateJavascript(UNFIT_JS, r -> {
+            if (r != null && r.contains("unfit")) {
+                autoFsOff = pageUrl;
+                if (stretched) setStretched(false);
+                Toast.makeText(this, "اضغط OK مرتين عشان يكبر تاني", Toast.LENGTH_SHORT).show();
+            }
+            else if (was) setStretched(false);
+            else goBackPage();
+        });
+    }
+    /** sajo-full: OK twice on a page whose video Back put back in its place: stretched over the screen again */
+    private void refit() {
+        web.evaluateJavascript(REFIT_JS, r -> { if (r != null && r.contains("stretch") && !stretched) { autoFsOff = null; setStretched(true); } });
+    }
+
+    /** sajo-full: a video started on a site page: full screen by itself, unless Back already took it out on this page */
+    private static final String PLAYER_RECT_JS = "(function(){try{if(window.__sajoVS!=null)return '';var vw=innerWidth,vh=innerHeight,best=null,ba=0,bestT='';"
+        + "var l=document.querySelectorAll('video,iframe');for(var i=0;i<l.length;i++){var e=l[i];if(e.tagName==='IFRAME'&&!(e.hasAttribute('allowfullscreen')||/fullscreen/i.test(e.getAttribute('allow')||'')||/embed|player|video|stream|watch/i.test(e.src||'')))continue;"
+        + "var r=e.getBoundingClientRect();var a=Math.max(0,Math.min(r.right,vw)-Math.max(r.left,0))*Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,0));if(a>ba){ba=a;best=r;bestT=e.tagName==='VIDEO'?'V':'F'}}"
+        + "if(!best||ba<vw*vh*0.08)return '';return [best.left+best.width/2,best.top+best.height/2,best.width>=vw*0.97&&best.height>=vh*0.97?1:0,bestT].join(',')}catch(e){return ''}})()";
+    private void autoFsOnPlay() {
+        if (!isTv || atHome() || customView != null || stretched || fsPage || !autoFs()) return;
+        String here = pageUrl;
+        if (here == null || here.equals(autoFsOff) || here.equals(autoFsDone)) return;
+        web.evaluateJavascript(PLAYER_RECT_JS, v -> {
+            if (v == null || v.length() < 5 || customView != null) return;
+            String[] p = v.replace("\"", "").split(",");
+            try {
+                if ("1".equals(p[2])) return;   // already fills the screen
+                if (p.length > 3 && "V".equals(p[3])) {
+                    // the video is in the page itself: the app's fitter stretches it over the screen (and keeps it there)
+                    autoFsDone = pageUrl;
+                    web.evaluateJavascript(FIT_JS, r -> {
+                        diag("autofs fit " + r);
+                        if (r != null && r.contains("stretch") && !stretched) setStretched(true);
+                    });
+                    return;
+                }
+                if (ytHost()) return;
+                float d = getResources().getDisplayMetrics().density;
+                cursor.x = Float.parseFloat(p[0]) * d; cursor.y = Float.parseFloat(p[1]) * d; cursor.invalidate();
+                autoFsDone = pageUrl;
+                diag("autofs on play");
+                autoFullscreen();
+            } catch (Exception ignored) { }
+        });
+    }
+
     private void onBack() {
         if (customView != null) {
             // an ad over the full-screen video closes first; otherwise leave full screen
             adClosedInFrame = false;
             web.evaluateJavascript(ASK_FRAMES_JS, v -> web.postDelayed(() -> {
                 if (adClosedInFrame || (v != null && v.contains("ad"))) Toast.makeText(this, "🛡 اتقفل إعلان", Toast.LENGTH_SHORT).show();
-                else exitFullscreen();
+                else { autoFsOff = pageUrl; exitFullscreen(); }
             }, 350));
             return;
         }
@@ -1459,12 +1562,12 @@ public class MainActivity extends Activity {
                     web.postDelayed(() -> {
                         if (adClosedInFrame) Toast.makeText(this, "🛡 اتقفل إعلان", Toast.LENGTH_SHORT).show();
                         // no ad: leave the full-screen player first, then go back
-                        else web.evaluateJavascript(UNSTRETCH_JS, r -> { if ((r != null && r.contains("fs")) || stretched) setStretched(false); else goBackPage(); });
+                        else web.evaluateJavascript(UNSTRETCH_JS, r -> { if (r != null && r.contains("fs")) setStretched(false); else unfitOrBack(); });
                     }, 350);
                 }
                 else if (v != null && v.contains("ad")) Toast.makeText(this, "🛡 اتقفل إعلان", Toast.LENGTH_SHORT).show();
-                else if ((v != null && v.contains("fs")) || stretched) setStretched(false);
-                else goBackPage();
+                else if (v != null && v.contains("fs")) setStretched(false);
+                else unfitOrBack();
             }));
             return;
         }
@@ -3861,8 +3964,8 @@ public class MainActivity extends Activity {
         public void progress(double t, double d) { catalogProgress(t, d, ""); }
         @JavascriptInterface
         public void catalogProgress(double t, double d, String kind) {
-            final String url = pageUrl, title = pageTitle;
-            if (url == null || d < 600 || t < 1 || !Double.isFinite(t) || !Double.isFinite(d)) return;
+            final String url = normKey(pageUrl), title = pageTitle;
+            if (url == null || d < minDur(url) || t < 1 || !Double.isFinite(t) || !Double.isFinite(d)) return;
             saveWatch(url, t, d, title, null, kind);
             if ("music".equals(kind) || "clip".equals(kind)) return;
             try {
@@ -3890,18 +3993,35 @@ public class MainActivity extends Activity {
 
         /** where to resume this page's video (0 = from the start) */
         @JavascriptInterface
-        public double resumeAt() {
-            String url = pageUrl;
-            if (url == null) return 0;
-            org.json.JSONObject o = watchAll().optJSONObject(url);
+        public double resumeAt() { return resumeKey(pageUrl); }
+        /** sajo-cw2: where a video was left, by its key (YouTube passes its video id, our player its page) */
+        @JavascriptInterface
+        public double resumeKey(String raw) {
+            if (raw == null) return 0;
+            String url = normKey(raw);
+            org.json.JSONObject all = watchAll(), o = all.optJSONObject(url);
+            if (o == null) o = all.optJSONObject(raw);
             if (o == null) return 0;
             double t = o.optDouble("t", 0), d = o.optDouble("d", 0);
-            if (t > 30 && d >= 600 && o.optString("contentType", "").isEmpty() && t / d < 0.97) {
+            if (t > 30 && d >= minDur(url) && o.optString("contentType", "").isEmpty() && t / d < 0.97) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "⏯ كمّلنا من " + hms(t), Toast.LENGTH_SHORT).show());
                 return t;
             }
             return 0;
         }
+        /** sajo-cw2: progress by key, with the name and the picture (our own player, and YouTube by video id) */
+        @JavascriptInterface
+        public void progressKey(String key, double t, double d, String kind, String title, String poster) {
+            if (key == null || !Double.isFinite(t) || !Double.isFinite(d)) return;
+            String k = normKey(key);
+            String ttl = (title == null || title.isEmpty()) ? pageTitle : title;
+            saveWatch(k, t, d, ttl, null, kind == null ? "" : kind);
+            if (poster != null && poster.startsWith("http")) saveWatchImg(k, poster);
+            else if (isYt(Uri.parse(k).getHost())) saveWatchImg(k, "https://i.ytimg.com/vi/" + k.substring(k.length() - 11) + "/hqdefault.jpg");
+        }
+        /** sajo-full: a video started playing on a site page: it goes full screen by itself, once per page */
+        @JavascriptInterface
+        public void videoStarted() { runOnUiThread(MainActivity.this::autoFsOnPlay); }
         /** for the launcher: every page's progress */
         @JavascriptInterface
         public String watchList() { return watchAll().toString(); }

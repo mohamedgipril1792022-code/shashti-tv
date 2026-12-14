@@ -97,6 +97,19 @@
   .search input::placeholder{color:var(--dim)}
   .gear{width:52px; height:52px; border-radius:14px; background:var(--row); border:2px solid transparent;
     color:var(--ink); font-size:22px; display:flex; align-items:center; justify-content:center; cursor:pointer}
+  /* sajo-verpill: the version on the main page, and the arrows that look for an update */
+  header .vpill{order:4} header .upd{order:5}
+  .vpill,.upd{height:52px; border-radius:14px; background:var(--row); border:2px solid transparent; display:flex;
+    align-items:center; justify-content:center; color:var(--ink); cursor:pointer; flex:0 0 auto}
+  .vpill{padding:0 14px; font-size:16px; font-weight:800; gap:10px; white-space:nowrap}
+  .vpill #vdate{font-weight:600; color:var(--dim); font-size:14px}
+  .upd{width:52px}
+  .upd svg{display:block}
+  .upd.spin svg{animation:sajoSpin 1s linear infinite}
+  @keyframes sajoSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  .vpill.focus,.upd.focus{border-color:var(--gold); background:#243040; outline:3px solid #ffcf40; outline-offset:3px}
+  body.light .vpill.focus,body.light .upd.focus{background:#e6eefb}
+  body.phone .vpill,body.phone .upd{height:46px} body.phone .upd{width:46px}
   .gear.focus{border-color:var(--gold); background:#243040; outline:3px solid #ffcf40; outline-offset:3px; box-shadow:0 0 0 6px rgba(255,207,64,.18)}   /* sajo-settings */
   body.light .gear.focus{background:#e6eefb}
   .search.focus{outline:3px solid #ffcf40; outline-offset:3px}
@@ -225,6 +238,8 @@
   body.phone .hint, body.phone .skel{font-size:13px; padding:2px 14px 10px}
   #player{position:fixed; inset:0; z-index:80; background:#000; display:flex; flex-direction:column}
   #player video{flex:1; min-height:0; width:100%; background:#000; object-fit:contain}
+  #player.full .pbar{display:none}
+  #player.full video,#player.full iframe{position:fixed; inset:0; width:100vw; height:100vh}
   #player .pbar{display:flex; gap:12px; padding:10px 14px; background:#0b0f14; justify-content:space-between; align-items:center}
   #player .pbar button{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
     padding:10px 18px; font-size:16px; font-family:inherit; cursor:pointer}
@@ -251,6 +266,8 @@
       <div class="logo" aria-label="Sajo TV"><span class="l1">S</span><span class="l2">a</span><span class="l3">j</span><span class="l4">o</span><span class="tv">TV</span></div>
       <div class="gear" id="gear" title="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></div>
     </div>
+    <div class="vpill" id="vpill" title="النسخة"><span id="vnum"></span><span id="vdate" hidden></span></div>
+    <div class="upd" id="updBtn" title="دوّر على تحديث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></div>
     <div class="search" id="searchBox"><input id="q" placeholder="ابحث في المحفوظ أو الموقع…" autocomplete="off"></div>
   </header>
   <div id="banner"><span id="bannerText"></span><button class="btn foc" id="bannerBtn">بدّل الموقع الأساسي</button></div>
@@ -458,33 +475,68 @@
   }
 
   /* ---------- سجل التطبيق: كمّل اللي بدأته ---------- */
+  /* sajo-cw2: one key per video, the same rule the app uses (MainActivity.normKey): YouTube by its video id,
+     other pages without #…, without the trailing slash and without a trailing /watch, then one slash */
+  function normKey(u){
+    u = String(u || '');
+    var m = u.match(/^https?:\/\/([^\/?#]*\.)?(youtube\.com|youtu\.be)\b/i);
+    if(m){
+      var id = (u.match(/[?&#]v=([A-Za-z0-9_-]{11})/) || u.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ||
+                u.match(/\/(?:embed|live|v)\/([A-Za-z0-9_-]{11})/) || [])[1];
+      return id ? 'https://www.youtube.com/watch?v=' + id : u;
+    }
+    u = u.split('#')[0];
+    if(u.indexOf('?') >= 0) return u;
+    u = u.replace(/\/+$/, '').replace(/\/watch$/, '').replace(/\/+$/, '');
+    return u + '/';
+  }
+  function minDur(u){ return /youtube\.com\/watch/.test(u) ? 120 : 600; }
   function watchData(){
     var raw = '{}';
     try { raw = (window.Android && Android.watchList) ? (Android.watchList() || '{}') : '{}'; } catch(e){}
     var data = {}; try { data = JSON.parse(raw) || {}; } catch(e){}
-    return data;
+    /* the old records were kept under every address the same video had: merged here, the newest wins,
+       and a picture from any of them is kept */
+    var out = {};
+    Object.keys(data).forEach(function(u){
+      var o = data[u] || {}, k = normKey(u), prev = out[k];
+      var img = o.img || o.poster || o.p || (prev && (prev.img || prev.poster || prev.p)) || '';
+      if(!prev || (+o.at || 0) > (+prev.at || 0)){ var c = {}; for(var x in o) c[x] = o[x]; out[k] = c; }
+      if(img && !out[k].img) out[k].img = img;
+    });
+    return out;
+  }
+  function cleanTitle(t){
+    return String(t || '').replace(/\s*[-|–]\s*YouTube\s*$/i, '').replace(/^\(\d+\)\s*/, '')
+      .split(/\s[|–-]\s/)[0].replace(/^(مشاهدة|شاهد)\s+/, '').replace(/[\s·▶|\-–:]+$/, '').trim();
   }
   function continueItems(){
-    var data = watchData(), byKey = {}, poster = {};
-    try { allCached().forEach(function(it){ if(it && it.t) poster[it.t] = it.p || ''; }); } catch(e){}
-    Object.keys(data).forEach(function(u){
+    var data = watchData(), byKey = {}, byTitle = {}, poster = {};
+    try { allCached().forEach(function(it){ if(it && it.t){ poster[it.t] = it.p || ''; poster[cleanTitle(it.t)] = it.p || ''; } }); } catch(e){}
+    /* newest first: a second record of the same video (same address or same name) only lends its picture */
+    var keys = Object.keys(data).sort(function(a, b){ return (+(data[b] || {}).at || 0) - (+(data[a] || {}).at || 0); });
+    keys.forEach(function(u){
       var o = data[u] || {}, d = +o.d || 0, t = +o.t || 0;
-      if(!(d >= 600)) return;
+      if(!(d >= minDur(u))) return;
       if(o.contentType === 'music' || o.contentType === 'clip') return;
-      var title = (o.title || u);
+      if(d && t / d >= 0.97 && !o.next) return;   /* finished, and no next episode to go to */
+      var title = cleanTitle(o.title || '') || u;
       var m = title.match(/^(.*?)\s*(?:الحلقة|حلقة)\s*([0-9]+|[٠-٩]+)/);
-      var series = m ? m[1].trim() : title;
+      var series = m ? m[1].replace(/[\s·▶|\-–:]+$/, '').trim() : title;
       var ep = m ? m[2] : '';
       var key = m ? ('s:' + series) : ('u:' + u);
-      var at = +o.at || 0;
-      var prev = byKey[key];
-      if(!prev || at > prev.at){
-        byKey[key] = { u:u, t:series, p:(o.poster || o.p || poster[series] || poster[title] || ''),
-                       ep:ep, at:at, prog: d ? Math.min(1, t / d) : 0,
-                       sub: ep ? ('الحلقة ' + ep) : '', resume:(t > 30 ? fmt(t) : '') };
-      }
+      var tkey = 't:' + series.replace(/\s+/g, ' ').toLowerCase();
+      var img = o.img || o.poster || o.p || poster[series] || poster[title] || poster[o.title] || '';
+      var prev = byKey[key] || byTitle[tkey];
+      if(prev){ if(!prev.p && img) prev.p = img; return; }
+      var ytv = (u.match(/^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/) || [])[1] || '';
+      if(ytv && !img) img = 'https://i.ytimg.com/vi/' + ytv + '/hqdefault.jpg';
+      var card = { u:u, ytv:ytv, t:series, p:img, ep:ep, at:+o.at || 0, prog: d ? Math.min(1, t / d) : 0,
+                   sub: ep ? ('الحلقة ' + ep) : '', resume:(t > 30 ? fmt(t) : '') };
+      byKey[key] = card; byTitle[tkey] = card;
     });
-    var items = Object.keys(byKey).map(function(k){ return byKey[k]; });
+    var items = []; var seen = [];
+    Object.keys(byKey).forEach(function(k){ var c = byKey[k]; if(seen.indexOf(c) < 0){ seen.push(c); items.push(c); } });
     items.sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
     return items.slice(0, 20);
   }
@@ -678,7 +730,7 @@
   function focusables(){
     var pf = pfBox(); if(pf) return [].slice.call(pf.querySelectorAll('.foc'));   /* sajo-pfnav */
     if(mode === 'sheet') return [].slice.call(document.getElementById('sheet').querySelectorAll('.foc'));
-    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];
+    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear'), document.getElementById('vpill'), document.getElementById('updBtn')];
     rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
     return list;
   }
@@ -931,7 +983,7 @@
         var f = document.createElement('i'); f.style.width = Math.round(it.prog * 100) + '%';
         b.appendChild(f); c.appendChild(b);
       }
-      c.addEventListener('click', function(){ if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; } else { openItem(it); } });
+      c.addEventListener('click', function(){ if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; } else { openItem(it); } });
       row.strip.appendChild(c);
       row.items.push({ el:c, data:it });
     });
@@ -1074,6 +1126,7 @@
   /* ---------- صفحة العمل ---------- */
   /* ---------- مشغلنا: بروكسي محلي بيحط Referer ويمرّر Range ---------- */
   var PL = null;
+  var PLAYCTX = null;   /* sajo-cw2: what is playing — its continue-watching key, picture and name */
   function playWatch(watchUrl, title){
     if(!(window.Android && Android.playUrl)) return false;
     var u = '';
@@ -1083,10 +1136,38 @@
     closePlayer();
     var p = document.createElement('div');
     p.id = 'player';
-    p.innerHTML = '<video src="' + esc(u) + '" controls autoplay playsinline></video>' +
+    p.innerHTML = '<video src="' + esc(u) + '" autoplay playsinline></video>' +
       '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>';
     document.body.appendChild(p);
     PL = p;
+    /* sajo-full: the video takes the whole screen as soon as it plays; Back shows the bar again, OK twice hides it */
+    (function(){
+      var v = p.querySelector('video'); if(!v) return;
+      var ctx = PLAYCTX || { k:normKey(watchUrl), p:'', t:title }, lastSave = 0, resumed = false;
+      v.addEventListener('playing', function once(){ v.removeEventListener('playing', once); playerFull(true); });
+      /* continue watching: start where it was left, and keep the place while it plays */
+      v.addEventListener('loadedmetadata', function(){
+        if(resumed) return; resumed = true;
+        try {
+          var o = watchData()[ctx.k] || {}, t0 = +o.t || 0, d0 = v.duration || +o.d || 0;
+          if(t0 > 30 && (!d0 || t0 < d0 * 0.97)){ v.currentTime = Math.max(0, t0 - 3); say('كمّلنا من ' + fmt(t0)); }
+        } catch(e){}
+      });
+      function save(force){
+        try {
+          if(!(window.Android && Android.progressKey)) return;
+          var now = Date.now();
+          if(!force && now - lastSave < 5000) return;
+          if(!(v.duration > 0) || !(v.currentTime > 1)) return;
+          lastSave = now;
+          Android.progressKey(ctx.k, v.currentTime, v.duration, '', String(ctx.t || title || ''), String(ctx.p || ''));
+        } catch(e){}
+      }
+      v.addEventListener('timeupdate', function(){ save(false); });
+      v.addEventListener('pause', function(){ save(true); });
+      v.addEventListener('seeked', function(){ save(true); });
+      p.__save = function(){ save(true); };
+    })();
     try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
     p.querySelector('#pclose').addEventListener('click', closePlayer);
 
@@ -1101,9 +1182,7 @@
         if(tick){ try { clearInterval(tick); } catch(e){} }
         try { log('player video fail ' + reason); } catch(e){}
         try { closePlayer(); } catch(e){}
-        var why = reason;
-        try { if(window.Android && Android.playError) why = Android.playError() || reason; } catch(e){}
-        showPlayFail(watchUrl, title, why);
+        autoFallback(watchUrl, title);
       }
       v.addEventListener('error', function(){ fail('الفيديو مش بيتحمّل'); });
       tick = setInterval(function(){
@@ -1130,6 +1209,7 @@
   };
   window.__sajoAct = function(op, n){
     try{
+      if(op === 'full'){ return playerFull(true) ? 'full' : 'none'; }
       var v = window.__sajoYtVideo();
       if(v){
         if(op === 'toggle'){ if(v.paused){ v.play(); } else { v.pause(); } return v.paused ? 'paused' : 'playing'; }
@@ -1149,9 +1229,17 @@
       return 'none';
     }catch(e){ return 'ERR ' + e; }
   };
+  function playerFull(on){
+    if(!PL) return false;
+    PL.classList.toggle('full', !!on);
+    var v = PL.querySelector('video');
+    if(v){ if(on) v.removeAttribute('controls'); else v.setAttribute('controls', ''); }
+    return true;
+  }
   function closePlayer(){
     try { if(window.Android && Android.ytKeep) Android.ytKeep(0); } catch(e){}
     if(!PL) return;
+    try { if(PL.__save) PL.__save(); } catch(e){}
     try { var v = PL.querySelector('video'); if(v){ v.pause(); v.src = ''; } } catch(e){}
     PL.remove(); PL = null;
     try{ if(window.Android && Android.playerState) Android.playerState(0); }catch(e){}
@@ -1198,6 +1286,14 @@
     try { setFocus(box.querySelector('#pfretry')); } catch(e){}
   }
 
+  /* sajo-fallback: our player could not play it: the site's own player opens by itself (Back on the message stops it) */
+  var FB = 0;
+  function autoFallback(w, t){
+    log('play auto fallback ' + w);
+    say('المشغل ده مش شغّال مع الفيلم ده — بفتح مشغل الموقع…');
+    clearTimeout(FB);
+    FB = setTimeout(function(){ FB = 0; location.href = w; }, 1500);
+  }
   function playOrFallback(w, t){
     say('بيفتح المشغل…');
     setTimeout(function(){
@@ -1206,9 +1302,7 @@
       log('play retry ' + w);
       setTimeout(function(){
         if(playWatch(w, t)) return;
-        var why = '';
-        try { if(window.Android && Android.playError) why = Android.playError() || ''; } catch(e){}
-        showPlayFail(w, t, why);
+        autoFallback(w, t);
       }, 1200);
     }, 60);
   }
@@ -1219,7 +1313,7 @@
     if(PHONE){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
     sheet.innerHTML = '<button class="back foc">↩ رجوع</button><div class="meta">بيحمّل…</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
-    var wd = watchData()[it.u] || watchData()[it.u.replace(/\/$/, '') + '/'] || null;
+    var wd = watchData()[normKey(it.u)] || null;
     var pget = /\.mp4(\?|$)/i.test(it.u) ? Promise.resolve('') : get(it.u);   /* sajo-selftest */
     pget.then(function(html){
       var d = parseTitle(html);
@@ -1265,10 +1359,11 @@
         })()
       sheet.querySelector('.back').addEventListener('click', closeSheet);
       try { setFocus(sheet.querySelector('#play')); } catch(e){}   /* sajo-five: the movie screen opens with شغّل selected */
-      sheet.querySelector('#play').addEventListener('click', function(){ playOrFallback(watch, t); });
+      sheet.querySelector('#play').addEventListener('click', function(){ PLAYCTX = { k:normKey(it.u), p:poster, t:t }; playOrFallback(watch, t); });
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
         b.addEventListener('click', function(){
-          var lbl = b.textContent || '';
+          var lbl = (b.textContent || '').replace(/^\s*▶\s*/, '');
+          PLAYCTX = { k:normKey(b.dataset.w), p:poster, t:t + (lbl ? ' ' + lbl : '') };
           playOrFallback(b.dataset.w, t + (lbl ? ' · ' + lbl : ''));
         });
       });
@@ -1380,13 +1475,18 @@
     closeSheet();
     var p = document.createElement('div');
     p.id = 'player';
-    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1" ' +
+    /* sajo-ytresume: our own YouTube player starts where the video was left */
+    var st = 0;
+    try { var wo = watchData()['https://www.youtube.com/watch?v=' + id] || {}; if(+wo.t > 30 && (!(+wo.d) || +wo.t < +wo.d * 0.97)) st = Math.floor(+wo.t - 3); } catch(e){}
+    if(st > 0) say('كمّلنا من ' + fmt(st));
+    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1' + (st > 0 ? '&start=' + st : '') + '" ' +
       'allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="flex:1;width:100%;border:0;background:#000"></iframe>' +
       '<div class="pbar"><button id="pclose">✕ قفل</button></div>';
     document.body.appendChild(p);
     PL = p;
     try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
     p.querySelector('#pclose').addEventListener('click', closePlayer);
+    playerFull(true);
     try { if(window.Android && Android.ytKeep) Android.ytKeep(1); } catch(e){}
     log('yt play ' + id + ' ' + t);
   }
@@ -1620,7 +1720,7 @@
   /* ---------- sajo-spatial: التنقل بالاتجاه المكاني، مش بترتيب العناصر ---------- */
   function focusList(){
     if(mode === 'sheet'){ var sh = document.getElementById('sheet'); return sh ? [].slice.call(sh.querySelectorAll('.foc')) : []; }
-    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];
+    var list = [document.getElementById('q').closest('.search'), document.getElementById('gear'), document.getElementById('vpill'), document.getElementById('updBtn')];
     rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
     return list.filter(function(e){ return e && e.offsetParent !== null; });
   }
@@ -1657,7 +1757,7 @@
     var list = rectList();
     if(!curEl){ if(list.length) setFocus(list[0].el); return !!list.length; }
     /* sajo-downfirst: Down from the search bar or the gear goes to the first tile of the first row, not the nearest one in the middle */
-    if(dir === 'down' && mode !== 'sheet' && (curEl.id === 'searchBox' || curEl.id === 'gear')){
+    if(dir === 'down' && mode !== 'sheet' && (curEl.id === 'searchBox' || curEl.id === 'gear' || curEl.id === 'vpill' || curEl.id === 'updBtn')){
       for(var fr = 0; fr < rows.length; fr++){
         var fe = rows[fr].items.length ? rows[fr].items[0].el : null;
         if(fe && fe.offsetParent !== null){ cur = { r:fr, i:0 }; setFocus(fe); return true; }
@@ -1665,6 +1765,35 @@
     }
     var cr = contentRect(curEl); if(!cr) return false;
     var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+    /* sajo-nearest: the arrow goes to the nearest thing in its direction: first the nearest line of things
+       (the next row, or the next column), then inside it the one closest to where the focus is */
+    var near = null, nearGap = 1e9, nearSide = 1e9, band = [];
+    for(var n0 = 0; n0 < list.length; n0++){
+      var q = list[n0]; if(q.el === curEl) continue;
+      var gap;
+      if(dir === 'down') gap = q.top - (cr.top + cr.height);
+      else if(dir === 'up') gap = cr.top - (q.top + q.height);
+      else if(dir === 'right') gap = q.left - (cr.left + cr.width);
+      else gap = cr.left - (q.left + q.width);
+      var ctr = (dir === 'down' || dir === 'up') ? (q.top + q.height / 2 - (cr.top + cr.height / 2)) : (q.left + q.width / 2 - (cr.left + cr.width / 2));
+      if(dir === 'down' || dir === 'right'){ if(ctr <= 8) continue; } else if(ctr >= -8) continue;
+      band.push({ q:q, gap:Math.max(0, gap) });
+    }
+    if(band.length){
+      var minGap = 1e9;
+      band.forEach(function(b){ if(b.gap < minGap) minGap = b.gap; });
+      var ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
+      band.forEach(function(b){
+        if(b.gap > minGap + 40) return;
+        var q = b.q, side;
+        if(dir === 'down' || dir === 'up') side = Math.max(0, Math.max(q.left - (cr.left + cr.width), cr.left - (q.left + q.width))) + Math.abs(q.left + q.width / 2 - ccx) * 0.01;
+        else side = Math.max(0, Math.max(q.top - (cr.top + cr.height), cr.top - (q.top + q.height))) + Math.abs(q.top + q.height / 2 - ccy) * 0.01;
+        if(side < nearSide){ nearSide = side; near = q.el; }
+      });
+    }
+    /* left/right never jump to another row by themselves (the rows scroll sideways) */
+    if(near && (dir === 'left' || dir === 'right') && nearSide > Math.max(28, cr.height * 0.55)) near = null;
+    if(near){ spatialSync(near); setFocus(near); log('nearest ' + dir + ' -> ' + ((near.textContent || '').replace(/[\s]+/g, ' ').slice(0, 24))); return true; }
     var best = null, bestScore = 1e9, bestCol = null, bestColScore = 1e9;
     for(var i = 0; i < list.length; i++){
       var el = list[i].el;
@@ -1742,6 +1871,8 @@
   /* sajo-back: زر الرجوع جوه التطبيق ما يخرجش منه - يقفل اللي مفتوح الأول */
   window.__sajoBack = function(){
     try {
+      if(FB){ clearTimeout(FB); FB = 0; say('اتلغى'); return 1; }
+      if(PL){ if(PL.classList.contains('full')) playerFull(false); else closePlayer(); return 1; }
       if(mode === 'sheet'){ closeSheet(); return 1; }
       if(SQ && SQ.q){ var qq = document.getElementById('q'); if(qq) qq.value = ''; searchHome(''); return 1; }
     } catch(e){}
@@ -1751,6 +1882,25 @@
     if(mode === 'sheet'){ closeSheet(); }
   });
   document.getElementById('gear').addEventListener('click', settings);
+  (function(){
+    var vp = document.getElementById('vpill'), ub = document.getElementById('updBtn');
+    document.getElementById('vnum').textContent = 'نسخة ' + VERSION.n;
+    var vd = document.getElementById('vdate');
+    vd.textContent = VERSION.created;
+    vp.addEventListener('click', function(){ vd.hidden = !vd.hidden; invalidateRects(); if(!vd.hidden) say('النسخة دي اتعملت ' + VERSION.created); });
+    var spinT = 0;
+    window.__sajoUpdDone = function(state){
+      clearTimeout(spinT); ub.classList.remove('spin');
+      if(state === 'latest') say('عندك آخر نسخة: ' + VERSION.n);
+      else if(state === 'error') say('مقدرتش أوصل للتحديث دلوقتي — جرّب تاني بعد شوية');
+    };
+    ub.addEventListener('click', function(){
+      if(!(window.Android && Android.checkUpdate)){ say('التحديث بيشتغل من جوه التطبيق بس'); return; }
+      ub.classList.add('spin');
+      clearTimeout(spinT); spinT = setTimeout(function(){ ub.classList.remove('spin'); }, 20000);
+      try { Android.checkUpdate(); } catch(e){ ub.classList.remove('spin'); }
+    });
+  })();
   document.getElementById('bannerBtn').addEventListener('click', settings);
   var qTimer = null;
   document.getElementById('q').addEventListener('input', function(){
