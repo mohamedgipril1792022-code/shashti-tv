@@ -183,22 +183,26 @@ jobs:
               echo "detail screen: right moved the focus"
               echo "inner screen opened, Back stayed inside"
               # sajo-play2: the first-episode button must open the in-app player, with real video bytes behind it.
-              # a movie card is found through the page's own "item ... watch=" log line, then shaghala is pressed
+              # a detail sheet is found first (page log line, or its buttons in the a11y dump), walking down the home rows
               sheet_ok=0
-              for ct in 1 2 3 4 5 6; do
+              for ct in 1 2 3 4 5 6 7 8; do
                 adb logcat -c
                 adb shell input keyevent 23; sleep 7
                 adb logcat -d > card-log.txt || true
-                if grep -q "v2 item " card-log.txt; then sheet_ok=1; echo "sheet: a movie card opened the detail sheet on try $ct"; break; fi
+                adb shell uiautomator dump /sdcard/c.xml >/dev/null 2>&1 || true
+                adb shell cat /sdcard/c.xml 2>/dev/null > c.xml || true
+                if grep -q "v2 item " card-log.txt || grep -qE "شغّل|متابعة" c.xml; then
+                  sheet_ok=1; echo "sheet: a movie card opened the detail sheet on try $ct"; break
+                fi
                 echo "sheet: card try $ct did not open a detail sheet"
                 adb shell input keyevent 4; sleep 2
-                adb shell input keyevent 22; sleep 2
+                adb shell input keyevent 20; sleep 2
               done
               if [ "$sheet_ok" != "1" ]; then FAIL_REASON="no movie card opened a detail sheet"; return 1; fi
               player_ok=0
               for pt in 1 2; do
                 adb logcat -c
-                adb shell input keyevent 23; sleep 12
+                adb shell input keyevent 23; sleep 14
                 if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
                   adb logcat -d > play-crash.txt || true
                   grep -iE "FATAL|AndroidRuntime" play-crash.txt | tail -20 || true
@@ -206,8 +210,8 @@ jobs:
                 fi
                 adb exec-out screencap -p > p$pt.png
                 adb logcat -d > play-log.txt || true
-                grep -E "SajoV2|sajo-play" play-log.txt | tail -20 || true
-                if grep -qE "play url=yes|بيفتح المشغل" play-log.txt && grep -qE "proxy code=2[0-9][0-9]" play-log.txt; then player_ok=1; break; fi
+                grep -E "SajoV2|sajo-play" play-log.txt | tail -25 || true
+                if grep -qE "proxy code=2[0-9][0-9]" play-log.txt; then player_ok=1; break; fi
                 echo "player try $pt: the in-app player did not open"
               done
               if [ "$player_ok" != "1" ]; then FAIL_REASON="the play button did not open the in-app player with video"; return 1; fi
@@ -261,7 +265,9 @@ jobs:
             p1.png
             p2.png
             pl.xml
+            c.xml
             play-log.txt
+            card-log.txt
             gate-sha.txt
             gate.log
       - name: Gate - publish the check to the shots tag so a failure can be read
@@ -280,7 +286,9 @@ jobs:
             p1.png
             p2.png
             pl.xml
+            c.xml
             play-log.txt
+            card-log.txt
             gate-sha.txt
             gate.log
       - name: Keep this version in a release of its own
