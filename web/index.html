@@ -1088,6 +1088,34 @@
     PL = p;
     try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
     p.querySelector('#pclose').addEventListener('click', closePlayer);
+
+    /* sajo-play5: لو الفيديو نفسه فشل يتحمّل (شبكة أو سيرفر) ماينفعش نسيب المشغل ميت من غير مخرج */
+    (function(){
+      var v = p.querySelector('video');
+      if(!v) return;
+      var done = false, tick = 0;
+      function fail(reason){
+        if(done) return;
+        done = true;
+        if(tick){ try { clearInterval(tick); } catch(e){} }
+        try { log('player video fail ' + reason); } catch(e){}
+        try { closePlayer(); } catch(e){}
+        var why = reason;
+        try { if(window.Android && Android.playError) why = Android.playError() || reason; } catch(e){}
+        showPlayFail(watchUrl, title, why);
+      }
+      v.addEventListener('error', function(){ fail('الفيديو مش بيتحمّل'); });
+      tick = setInterval(function(){
+        if(done) return;
+        try { if(v.readyState >= 2 || v.currentTime > 0.3){ done = true; clearInterval(tick); } } catch(e){}
+      }, 1000);
+      setTimeout(function(){
+        if(done) return;
+        var rs = 0;
+        try { rs = v.readyState; } catch(e){}
+        if(rs < 2) fail('الفيديو مش بيتحمّل');
+      }, 18000);
+    })();
     p.querySelector('#pdl').addEventListener('click', function(){
       try { Android.downloadVideo(watchUrl, title || 'episode'); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
     });
