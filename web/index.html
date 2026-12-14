@@ -890,7 +890,7 @@
       '<span class="bl">S</span><span class="bl">A</span><span class="bl">J</span><span class="bl">O</span>' +
       '</span><span class="bw tv">' +
       '<span class="bl">T</span><span class="bl">V</span></span>';
-    ROWS_EL.parentNode.insertBefore(br, ROWS_EL);
+    ROWS_EL.insertBefore(br, ROWS_EL.firstChild);   /* sajo-brand3: جوه الصفوف مش قبلها، عشان الشريط الثابت ما يغطيهاش */
     if(window.__brandDone){
       br.classList.add('done');
     } else {
