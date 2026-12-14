@@ -101,6 +101,8 @@ jobs:
             adb install -r shashti-tv.apk || { FAIL_REASON="the APK did not install"; return 1; }
             adb shell wm size 1280x720; adb shell wm density 213
             adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+            adb shell appops set com.shashti.tv POST_NOTIFICATION allow >/dev/null 2>&1 || true
             adb logcat -c
             adb shell am start -W -n com.shashti.tv/.MainActivity >/dev/null
             sleep 30
@@ -156,6 +158,7 @@ jobs:
             adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
             sleep 3
             adb logcat -c
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
             adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 >/dev/null
             sleep 14
             adb exec-out screencap -p > st0.png
@@ -211,6 +214,8 @@ jobs:
                 echo "NOTE: attempt $attempt failed in the emulator, not in the app ($FAIL_REASON) - trying once more"
                 adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
                 adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+            adb shell appops set com.shashti.tv POST_NOTIFICATION allow >/dev/null 2>&1 || true
                 sleep 5
                 attempt=$((attempt+1))
                 ;;
