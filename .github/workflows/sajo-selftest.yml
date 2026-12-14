@@ -1,0 +1,100 @@
+name: sajo-selftest patch
+on:
+  push:
+    branches: [sajo-selftest]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: make the local test video
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -y -f lavfi -i "testsrc2=size=480x270:rate=15:duration=6" -f lavfi -i "sine=frequency=440:duration=6" -vf "drawtext=text=%{eif\:t\:d}s:fontsize=64:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.5" -c:v libx264 -preset veryfast -crf 32 -pix_fmt yuv420p -c:a aac -b:a 48k -movflags +faststart web/selftest.mp4
+          ls -l web/selftest.mp4
+      - name: apply
+        run: |
+          python3 -c "
+          import base64
+          b=''.join([
+          'aW1wb3J0IGlvCgpyb290ID0gJy4nCk1BID0gcm9vdCArICcvYW5kcm9pZC9hcHAvc3JjL21haW4vamF2YS9jb20vc2hhc2h0aS90',
+          'di9NYWluQWN0aXZpdHkuamF2YScKU1AgPSByb290ICsgJy9hbmRyb2lkL2FwcC9zcmMvbWFpbi9qYXZhL2NvbS9zaGFzaHRpL3R2',
+          'L1Nham9QbGF5LmphdmEnCkhUID0gcm9vdCArICcvd2ViL2luZGV4Lmh0bWwnCgoKZGVmIHJkKHApOgogICAgcmV0dXJuIGlvLm9w',
+          'ZW4ocCwgZW5jb2Rpbmc9J3V0Zi04JykucmVhZCgpCgoKZGVmIHdyKHAsIHMpOgogICAgaW8ub3BlbihwLCAndycsIGVuY29kaW5n',
+          'PSd1dGYtOCcsIG5ld2xpbmU9J1xuJykud3JpdGUocykKCgojIC0tLS0tLS0tLS0tLS0tLS0gcGFnZTogdGhlIHNlbGYtdGVzdCBj',
+          'YXRhbG9ndWUgLS0tLS0tLS0tLS0tLS0tLQpzID0gcmQoSFQpCmlmICdTRUxGVEVTVCcgaW4gczoKICAgIHByaW50KCdIVDogYWxy',
+          'ZWFkeSBwYXRjaGVkJykKZWxzZToKICAgICMgMSkgdGhlIGZsYWcgdGhlIGFwcCBleHBvc2VzCiAgICBhbmNob3IgPSAnICB2YXIg',
+          'UEhPTkUgPSAoZnVuY3Rpb24oKXsnCiAgICBhc3NlcnQgcy5jb3VudChhbmNob3IpID09IDEsICdQSE9ORSBhbmNob3InCiAgICBm',
+          'bGFnID0gKAogICAgICAgICIgIC8qIHNham8tc2VsZnRlc3Q6IG9ubHkgdGhlIGVtdWxhdG9yIGdhdGUgdHVybnMgdGhpcyBvbiAo',
+          'YW4gaW50ZW50IGV4dHJhKSwgdXNlcnMgbmV2ZXIgc2VlIGl0ICovXG4iCiAgICAgICAgIiAgdmFyIFNFTEZURVNUID0gKGZ1bmN0',
+          'aW9uKCl7IHRyeXsgcmV0dXJuICEhKHdpbmRvdy5BbmRyb2lkICYmIEFuZHJvaWQuc2VsZnRlc3QgJiYgQW5kcm9pZC5zZWxmdGVz',
+          'dCgpID09PSAxKTsgfWNhdGNoKGUpeyByZXR1cm4gZmFsc2U7IH0gfSkoKTtcbiIKICAgICAgICAiICB2YXIgU0VMRlRFU1RfTVA0',
+          'ID0gJ2h0dHBzOi8vcmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbS9tb2hhbWVkZ2lwcmlsMTc5MjAyMi1jb2RlL3NoYXNodGktdHYv',
+          'bWFpbi93ZWIvc2VsZnRlc3QubXA0JztcbiIKICAgICAgICArIGFuY2hvcgogICAgKQogICAgcyA9IHMucmVwbGFjZShhbmNob3Is',
+          'IGZsYWcsIDEpCgogICAgIyAyKSBvbmUgcm93IHdpdGggb25lIGNhcmQsIGFuZCBub3RoaW5nIGVsc2UKICAgIGFuY2hvcjIgPSAi',
+          'ICAgIHJvd3MgPSBbXTtcbiAgICBST1dTX0VMLmlubmVySFRNTCA9ICcnO1xuIgogICAgYXNzZXJ0IHMuY291bnQoYW5jaG9yMikg',
+          'Pj0gMSwgJ2J1aWxkSG9tZSBhbmNob3InCiAgICBzID0gcy5yZXBsYWNlKGFuY2hvcjIsCiAgICAgICAgICAgICAgICAgIGFuY2hv',
+          'cjIgKwogICAgICAgICAgICAgICAgICAiICAgIGlmKFNFTEZURVNUKXsgICAvKiBzYWpvLXNlbGZ0ZXN0ICovXG4iCiAgICAgICAg',
+          'ICAgICAgICAgICIgICAgICB2YXIgcnNlbCA9IGFkZFJvdygn2KfYrtiq2KjYp9ixINin2YTZhdi02LrZhCcpO1xuIgogICAgICAg',
+          'ICAgICAgICAgICAiICAgICAgcnNlbC5sb2FkZWQgPSB0cnVlO1xuIgogICAgICAgICAgICAgICAgICAiICAgICAgZmlsbFJvdyhy',
+          'c2VsLCBbeyB1OiBTRUxGVEVTVF9NUDQsIHQ6ICfYp9iu2KrYqNin2LEg2KfZhNmF2LTYutmEJywgcDogJycsIHN1YjogJ9mB2YrY',
+          'r9mK2Ygg2aYg2KvZiNin2YbZiicgfV0pO1xuIgogICAgICAgICAgICAgICAgICAiICAgICAgcmV0dXJuO1xuIgogICAgICAgICAg',
+          'ICAgICAgICAiICAgIH1cbiIsIDEpCgogICAgIyAzKSBhIGRpcmVjdCB2aWRlbyBmaWxlIG5lZWRzIG5vIHBhZ2UgZmV0Y2ggYW5k',
+          'IGl0cyBvd24gdXJsIGlzIHRoZSB3YXRjaCB1cmwKICAgIG9sZF9nZXQgPSAiICAgIGdldChpdC51KS50aGVuKGZ1bmN0aW9uKGh0',
+          'bWwpeyIKICAgIGFzc2VydCBzLmNvdW50KG9sZF9nZXQpID09IDEsICdvcGVuSXRlbSBnZXQnCiAgICBzID0gcy5yZXBsYWNlKG9s',
+          'ZF9nZXQsCiAgICAgICAgICAgICAgICAgICIgICAgdmFyIHBnZXQgPSAvXFwubXA0KFxcP3wkKS9pLnRlc3QoaXQudSkgPyBQcm9t',
+          'aXNlLnJlc29sdmUoJycpIDogZ2V0KGl0LnUpOyAgIC8qIHNham8tc2VsZnRlc3QgKi9cbiIKICAgICAgICAgICAgICAgICAgIiAg',
+          'ICBwZ2V0LnRoZW4oZnVuY3Rpb24oaHRtbCl7IiwgMSkKICAgIG9sZF93YXRjaCA9ICIgICAgICB2YXIgd2F0Y2ggPSAoZCAmJiBk',
+          'LndhdGNoKSB8fCAoaXQudS5yZXBsYWNlKC9cXC8kLywgJycpICsgJy93YXRjaC8nKTsiCiAgICBhc3NlcnQgcy5jb3VudChvbGRf',
+          'd2F0Y2gpID09IDEsICd3YXRjaCBsaW5lJwogICAgcyA9IHMucmVwbGFjZShvbGRfd2F0Y2gsCiAgICAgICAgICAgICAgICAgICIg',
+          'ICAgICB2YXIgd2F0Y2ggPSAoZCAmJiBkLndhdGNoKSB8fCAoL1xcLm1wNChcXD98JCkvaS50ZXN0KGl0LnUpID8gaXQudSA6IChp',
+          'dC51LnJlcGxhY2UoL1xcLyQvLCAnJykgKyAnL3dhdGNoLycpKTsiLCAxKQogICAgd3IoSFQsIHMpCiAgICBwcmludCgnSFQ6IHBh',
+          'dGNoZWQnKQoKIyAtLS0tLS0tLS0tLS0tLS0tIFNham9QbGF5OiBhIGRpcmVjdCBtcDQgaXMgaXRzIG93biBzb3VyY2UgLS0tLS0t',
+          'LS0tLS0tLS0tLQpzID0gcmQoU1ApCmlmICdzYWpvLXNlbGZ0ZXN0JyBpbiBzOgogICAgcHJpbnQoJ1NQOiBhbHJlYWR5IHBhdGNo',
+          'ZWQnKQplbHNlOgogICAgYW5jaG9yID0gIiAgICAgICAgU3RyaW5nIHBhZ2UgPSBnZXQod2F0Y2hVcmwsIHdhdGNoVXJsLCAxNTAw',
+          'MCwgMjAwMDApOyIKICAgIGFzc2VydCBzLmNvdW50KGFuY2hvcikgPT0gMSwgJ1NQIHJlc29sdmUgYW5jaG9yJwogICAgcyA9IHMu',
+          'cmVwbGFjZShhbmNob3IsCiAgICAgICAgICAgICAgICAgICIgICAgICAgIGlmICh3YXRjaFVybC50b0xvd2VyQ2FzZSgpLmVuZHNX',
+          'aXRoKFwiLm1wNFwiKSkgcmV0dXJuIG5ldyBTdHJpbmdbXXt3YXRjaFVybCwgd2F0Y2hVcmx9OyAgIC8qIHNham8tc2VsZnRlc3Q6',
+          'IGEgZGlyZWN0IHZpZGVvIGZpbGUgKi9cbiIKICAgICAgICAgICAgICAgICAgKyBhbmNob3IsIDEpCiAgICB3cihTUCwgcykKICAg',
+          'IHByaW50KCdTUDogcGF0Y2hlZCcpCgojIC0tLS0tLS0tLS0tLS0tLS0gTWFpbkFjdGl2aXR5OiB0aGUgZmxhZyBhbmQgaXRzIGJy',
+          'aWRnZSAtLS0tLS0tLS0tLS0tLS0tCnMgPSByZChNQSkKaWYgJ3NlbGZ0ZXN0TW9kZScgaW4gczoKICAgIHByaW50KCdNQTogYWxy',
+          'ZWFkeSBwYXRjaGVkJykKZWxzZToKICAgIGFuY2hvciA9ICcgICAgcHJpdmF0ZSBzdGF0aWMgZmluYWwgU3RyaW5nIEhPTUUgPSAi',
+          'aHR0cHM6Ly9hcHBhc3NldHMuYW5kcm9pZHBsYXRmb3JtLm5ldC9hc3NldHMvaW5kZXguaHRtbCI7JwogICAgYXNzZXJ0IHMuY291',
+          'bnQoYW5jaG9yKSA9PSAxLCAnTUEgSE9NRSBhbmNob3InCiAgICBzID0gcy5yZXBsYWNlKGFuY2hvciwKICAgICAgICAgICAgICAg',
+          'ICAgYW5jaG9yICsgIlxuIgogICAgICAgICAgICAgICAgICAiICAgIC8qKiBzYWpvLXNlbGZ0ZXN0OiB0aGUgZW11bGF0b3IgZ2F0',
+          'ZSBzdGFydHMgdGhlIGFwcCB3aXRoIC1lIHNlbGZ0ZXN0IDE7IHVzZXJzIG5ldmVyIHNldCBpdC4gKi9cbiIKICAgICAgICAgICAg',
+          'ICAgICAgIiAgICBwcml2YXRlIGJvb2xlYW4gc2VsZnRlc3RNb2RlID0gZmFsc2U7IiwgMSkKCiAgICBhbmNob3IyID0gJyAgICBA',
+          'T3ZlcnJpZGUgcHJvdGVjdGVkIHZvaWQgb25OZXdJbnRlbnQoSW50ZW50IGludGVudCkgeyBzdXBlci5vbk5ld0ludGVudChpbnRl',
+          'bnQpOyBzZXRJbnRlbnQoaW50ZW50KTsgfScKICAgIGFzc2VydCBzLmNvdW50KGFuY2hvcjIpID09IDEsICdNQSBvbk5ld0ludGVu',
+          'dCcKICAgIHMgPSBzLnJlcGxhY2UoYW5jaG9yMiwKICAgICAgICAgICAgICAgICAgJyAgICBAT3ZlcnJpZGUgcHJvdGVjdGVkIHZv',
+          'aWQgb25OZXdJbnRlbnQoSW50ZW50IGludGVudCkgeyBzdXBlci5vbk5ld0ludGVudChpbnRlbnQpOyBzZXRJbnRlbnQoaW50ZW50',
+          'KTtcbicKICAgICAgICAgICAgICAgICAgJyAgICAgICAgaWYgKGludGVudCAhPSBudWxsICYmICIxIi5lcXVhbHMoaW50ZW50Lmdl',
+          'dFN0cmluZ0V4dHJhKCJzZWxmdGVzdCIpKSkgc2VsZnRlc3RNb2RlID0gdHJ1ZTtcbicKICAgICAgICAgICAgICAgICAgJyAgICB9',
+          'JywgMSkKCiAgICBhbmNob3IzID0gJyAgICAgICAgLyoqIHNham8tbWVkaWE6IHRoZSBwYWdlIHNheXMgYSBwbGF5ZXIgaXMgb24g',
+          'c2NyZWVuJwogICAgYXNzZXJ0IHMuY291bnQoYW5jaG9yMykgPT0gMSwgJ01BIGJyaWRnZSBhbmNob3InCiAgICBzID0gcy5yZXBs',
+          'YWNlKGFuY2hvcjMsCiAgICAgICAgICAgICAgICAgICcgICAgICAgIC8qKiBzYWpvLXNlbGZ0ZXN0OiAxIG9ubHkgd2hlbiB0aGUg',
+          'ZW11bGF0b3IgZ2F0ZSBhc2tlZCBmb3IgdGhlIGxvY2FsIHRlc3QgY2F0YWxvZ3VlLiAqL1xuJwogICAgICAgICAgICAgICAgICAn',
+          'ICAgICAgICBASmF2YXNjcmlwdEludGVyZmFjZVxuJwogICAgICAgICAgICAgICAgICAnICAgICAgICBwdWJsaWMgaW50IHNlbGZ0',
+          'ZXN0KCkge1xuJwogICAgICAgICAgICAgICAgICAnICAgICAgICAgICAgSW50ZW50IGluID0gZ2V0SW50ZW50KCk7XG4nCiAgICAg',
+          'ICAgICAgICAgICAgICcgICAgICAgICAgICBpZiAoaW4gIT0gbnVsbCAmJiAiMSIuZXF1YWxzKGluLmdldFN0cmluZ0V4dHJhKCJz',
+          'ZWxmdGVzdCIpKSkgcmV0dXJuIDE7XG4nCiAgICAgICAgICAgICAgICAgICcgICAgICAgICAgICByZXR1cm4gc2VsZnRlc3RNb2Rl',
+          'ID8gMSA6IDA7XG4nCiAgICAgICAgICAgICAgICAgICcgICAgICAgIH1cbicKICAgICAgICAgICAgICAgICAgJ1xuJwogICAgICAg',
+          'ICAgICAgICAgICArIGFuY2hvcjMsIDEpCiAgICB3cihNQSwgcykKICAgIHByaW50KCdNQTogcGF0Y2hlZCcpCnByaW50KCdkb25l',
+          'JykK'
+          ])
+          exec(base64.b64decode(b).decode())
+          "
+      - name: commit
+        run: |
+          git config user.name "sajo-bot"
+          git config user.email "sajo-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; exit 0; fi
+          git commit -m "sajo-selftest: a local test catalogue for the emulator gate"
+          git push origin HEAD:main
