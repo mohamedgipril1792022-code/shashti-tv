@@ -11,6 +11,15 @@ adb shell am start -W -n com.shashti.tv/.MainActivity
 sleep 35; shot a01-home; alive home
 # settings: the gear at the top
 adb shell input tap 1084 53; sleep 4; shot a02-settings
+# tap the version button (its text starts «نسخة») and check the creation date shows
+xy=$(python3 -c "
+import re,sys
+x=open('$O/a02-settings.xml',encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'text=\"(نسخة[^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x):
+    a,b,c,d=map(int,m.group(2,3,4,5)); print((a+c)//2,(b+d)//2); break
+")
+echo "version button at: $xy"
+if [ -n "$xy" ]; then adb shell input tap $xy; sleep 2; shot a02b-version-tapped; grep -o 'تاريخ إنشاء النسخة[^"]*' $O/a02b-version-tapped.xml | head -2; fi
 for i in $(seq 1 14); do k 20 0.4; done; sleep 1; shot a03-settings-bottom
 k 4 3; shot a04-after-back; alive back-from-settings
 # open the YouTube tile, then back
@@ -27,6 +36,19 @@ for i in 1 2 3 4; do k 20 1; done; shot a11-down4
 k 3 4; adb shell am start -W -n com.shashti.tv/.MainActivity; sleep 8; shot a12-resume; alive resume
 # back from the home screen
 k 4 3; shot a13-back-home; alive back-home
+# ---- the in-app player (self-test card): full screen, hold to seek, Back, OK twice
+adb shell am force-stop com.shashti.tv; sleep 2
+adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1; sleep 25
+adb shell input tap 1160 450; sleep 8; shot b01-detail
+adb shell input keyevent 23; sleep 8; shot b02-playing-full
+adb logcat -c
+adb shell input keyevent --longpress 22; sleep 1; adb shell input keyevent --longpress 22; sleep 2
+adb logcat -d | grep -c "act rel 30" | sed 's/^/hold-right seeks: /'
+k 4 3; shot b03-after-back; alive back1
+adb logcat -c
+adb shell input keyevent 23 23; sleep 3; shot b04-ok-twice
+adb logcat -d | grep -E "act (toggle|full)" | tail -4
+k 4 3; k 4 3; shot b05-closed; alive back2
 adb logcat -d > $O/log.txt
 grep -E "chromium|Console|Uncaught|FATAL|AndroidRuntime|sajo|shashti|DIAG|V2" $O/log.txt | grep -viE "chatty" | tail -800 > $O/log-short.txt
 grep -cE "FATAL EXCEPTION" $O/log.txt || true
