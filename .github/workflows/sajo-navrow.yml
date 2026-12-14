@@ -1,0 +1,93 @@
+name: Sajo - left and right stay in their row, and room for the logo on top
+on:
+  push:
+    branches: [sajo-navrow]
+    paths:
+      - .github/workflows/sajo-navrow.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the navigation and the top inset
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-navrow" in s:
+              print("already patched"); raise SystemExit(0)
+
+          old = NL.join([
+              "      var x = r.left + r.width / 2, y = r.top + r.height / 2;",
+              "      var dx = x - cx, dy = y - cy, primary, secondary;",
+              "      if(dir === 'right'){ if(dx <= 8) continue; primary = dx; secondary = Math.abs(dy); }",
+              "      else if(dir === 'left'){ if(dx >= -8) continue; primary = -dx; secondary = Math.abs(dy); }",
+              "      else if(dir === 'down'){ if(dy <= 8) continue; primary = dy; secondary = Math.abs(dx); }",
+              "      else { if(dy >= -8) continue; primary = -dy; secondary = Math.abs(dx); }",
+              "      var score = primary + secondary * 2.5;",
+              "      if(score < bestScore){ bestScore = score; best = el; }",
+          ])
+          new = NL.join([
+              "      var x = r.left + r.width / 2, y = r.top + r.height / 2;",
+              "      var dx = x - cx, dy = y - cy, primary, secondary;",
+              "      /* sajo-navrow: يمين/شمال جوّه نفس الصف بس، ومفيش قفز لصف تاني */",
+              "      var sameRow = Math.abs(y - cy) <= Math.max(28, Math.min(cr.height, r.height) * 0.55);",
+              "      var sameCol = Math.abs(x - cx) <= Math.max(40, Math.min(cr.width, r.width) * 0.6);",
+              "      if(dir === 'right'){ if(dx <= 8) continue; primary = dx; secondary = Math.abs(dy); }",
+              "      else if(dir === 'left'){ if(dx >= -8) continue; primary = -dx; secondary = Math.abs(dy); }",
+              "      else if(dir === 'down'){ if(dy <= 8) continue; primary = dy; secondary = Math.abs(dx); }",
+              "      else { if(dy >= -8) continue; primary = -dy; secondary = Math.abs(dx); }",
+              "      var score = primary + secondary * 2.5;",
+              "      if(dir === 'left' || dir === 'right'){",
+              "        if(!sameRow) continue;",
+              "        if(score < bestScore){ bestScore = score; best = el; }",
+              "      } else {",
+              "        if(score < bestScore){ bestScore = score; best = el; }",
+              "        if(sameCol && score < bestColScore){ bestColScore = score; bestCol = el; }",
+              "      }",
+          ])
+          if s.count(old) != 1:
+              raise SystemExit("spatial loop anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+
+          old2 = "    var best = null, bestScore = 1e9;"
+          new2 = NL.join([
+              "    var best = null, bestScore = 1e9, bestCol = null, bestColScore = 1e9;",
+          ])
+          if s.count(old2) != 1:
+              raise SystemExit("best anchor %d" % s.count(old2))
+          s = s.replace(old2, new2, 1)
+
+          old3 = "    if(!best) return false;\n    spatialSync(best);"
+          new3 = NL.join([
+              "    if(dir !== 'left' && dir !== 'right' && bestCol) best = bestCol;   /* فوق/تحت: نفس العمود الأول */",
+              "    if(!best) return false;",
+              "    spatialSync(best);",
+          ])
+          if s.count(old3) != 1:
+              raise SystemExit("tail anchor %d" % s.count(old3))
+          s = s.replace(old3, new3, 1)
+
+          old_h = "  header{flex-direction:column; align-items:stretch; gap:10px; padding:12px 34px}"
+          new_h = "  header{flex-direction:column; align-items:stretch; gap:10px; padding:18px 34px 12px}   /* sajo-navrow: مساحة أعلى للوجو عشان القص من فوق على التلفزيون */"
+          if s.count(old_h) != 1:
+              raise SystemExit("header pad anchor %d" % s.count(old_h))
+          s = s.replace(old_h, new_h, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-navrow" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Left and right stay inside their row, and room above the logo for overscan (sajo-navrow)"; git push origin HEAD:main; fi
+          git log --oneline -1
