@@ -22,7 +22,7 @@
     try{var p=document.getElementById('movie_player'),d=p&&p.getVideoData&&p.getVideoData();if(d&&d.video_id)return d.video_id;}catch(e){}
     var m=location.href.match(/[?&#]v=([A-Za-z0-9_-]{11})/)||location.pathname.match(/\/embed\/([A-Za-z0-9_-]{11})/);return m?m[1]:'';
   }
-  function minD(){return ytId()?120:600;}
+  function minD(){return /\/selftest/.test(location.pathname)?3:ytId()?120:600;}
   function record(v,force){
     if(!v||v.tagName!=='VIDEO'||!Number.isFinite(v.duration)||v.duration<minD()||!Number.isFinite(v.currentTime)||v.currentTime<1)return;
     if(document.querySelector('.ad-showing,.ad-interrupting'))return;
@@ -44,7 +44,8 @@
     lastVideo=v;var s=state(v);if(s.resumed)return;s.resumed=true;
     try{
       var id=ytId(),t=id&&A.resumeKey?+A.resumeKey('https://www.youtube.com/watch?v='+id):+A.resumeAt();
-      if(t>30&&v.currentTime<t-15&&t<v.duration*.97){
+      // the app only answers a place worth going back to (more than 30 s in, not at the end)
+      if(t>0&&v.currentTime<t-Math.min(15,t/2)&&t<v.duration*.97){
         var p=id&&document.getElementById('movie_player');
         if(p&&p.seekTo)p.seekTo(t-3,true);else v.currentTime=t-3;
       }

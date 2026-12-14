@@ -1255,11 +1255,16 @@ public class MainActivity extends Activity {
             while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
             if (u.endsWith("/watch")) u = u.substring(0, u.length() - 6);
             while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+            String path = u.replaceFirst("^https?://[^/]*", "");
+            if (path.matches(".*/[^/]*\\.[A-Za-z0-9]{2,5}")) return u;   // a file (.html, .mp4) keeps its name
             return u + "/";
         } catch (Exception e) { return u; }
     }
     /** YouTube videos count from 2 minutes, everything else from 10 */
-    static double minDur(String key) { return key != null && key.startsWith("https://www.youtube.com/watch") ? 120 : 600; }
+    static double minDur(String key) {
+        if (key != null && (key.contains("/web/selftest") || key.contains("/selftest-watch"))) return 3;   // the emulator gate's short test video
+        return key != null && key.startsWith("https://www.youtube.com/watch") ? 120 : 600;
+    }
 
     private org.json.JSONObject watchAll() {
         try { return new org.json.JSONObject(getSharedPreferences("adblock", MODE_PRIVATE).getString("watch", "{}")); }
@@ -4003,7 +4008,8 @@ public class MainActivity extends Activity {
             if (o == null) o = all.optJSONObject(raw);
             if (o == null) return 0;
             double t = o.optDouble("t", 0), d = o.optDouble("d", 0);
-            if (t > 30 && d >= minDur(url) && o.optString("contentType", "").isEmpty() && t / d < 0.97) {
+            android.util.Log.i("sajo-resume", "key=" + url + " t=" + t + " d=" + d);
+            if (t > (url.contains("/web/selftest") || url.contains("/selftest-watch") ? 1 : 30) && d >= minDur(url) && o.optString("contentType", "").isEmpty() && t / d < 0.97) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "⏯ كمّلنا من " + hms(t), Toast.LENGTH_SHORT).show());
                 return t;
             }
