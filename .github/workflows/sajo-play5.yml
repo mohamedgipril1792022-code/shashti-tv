@@ -1,0 +1,53 @@
+name: sajo-play5 patch
+on:
+  push:
+    branches: [sajo-play5]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: apply
+        run: |
+          python3 -c "
+          import base64
+          b=''.join([
+          'aW1wb3J0IGlvCgpIVCA9ICcuL3dlYi9pbmRleC5odG1sJwpzID0gaW8ub3BlbihIVCwgZW5jb2Rpbmc9J3V0Zi04JykucmVhZCgp',
+          'CgppZiAnc2Fqby1wbGF5NScgaW4gczoKICAgIHByaW50KCdIVDogYWxyZWFkeSBwYXRjaGVkJykKZWxzZToKICAgIG9sZCA9ICIg',
+          'ICAgcC5xdWVyeVNlbGVjdG9yKCcjcGRsJykuYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLCBmdW5jdGlvbigpeyIKICAgIGFzc2Vy',
+          'dCBzLmNvdW50KG9sZCkgPT0gMSwgKCdwbGF5V2F0Y2ggYm9keScsIHMuY291bnQob2xkKSkKICAgIGFkZCA9ICcnJwogICAgLyog',
+          'c2Fqby1wbGF5NTog2YTZiCDYp9mE2YHZitiv2YrZiCDZhtmB2LPZhyDZgdi02YQg2YrYqtit2YXZkdmEICjYtNio2YPYqSDYo9mI',
+          'INiz2YrYsdmB2LEpINmF2KfZitmG2YHYudi0INmG2LPZitioINin2YTZhdi02LrZhCDZhdmK2Kog2YXZhiDYutmK2LEg2YXYrtix',
+          '2KwgKi8KICAgIChmdW5jdGlvbigpewogICAgICB2YXIgdiA9IHAucXVlcnlTZWxlY3RvcigndmlkZW8nKTsKICAgICAgaWYoIXYp',
+          'IHJldHVybjsKICAgICAgdmFyIGRvbmUgPSBmYWxzZSwgdGljayA9IDA7CiAgICAgIGZ1bmN0aW9uIGZhaWwocmVhc29uKXsKICAg',
+          'ICAgICBpZihkb25lKSByZXR1cm47CiAgICAgICAgZG9uZSA9IHRydWU7CiAgICAgICAgaWYodGljayl7IHRyeSB7IGNsZWFySW50',
+          'ZXJ2YWwodGljayk7IH0gY2F0Y2goZSl7fSB9CiAgICAgICAgdHJ5IHsgbG9nKCdwbGF5ZXIgdmlkZW8gZmFpbCAnICsgcmVhc29u',
+          'KTsgfSBjYXRjaChlKXt9CiAgICAgICAgdHJ5IHsgY2xvc2VQbGF5ZXIoKTsgfSBjYXRjaChlKXt9CiAgICAgICAgdmFyIHdoeSA9',
+          'IHJlYXNvbjsKICAgICAgICB0cnkgeyBpZih3aW5kb3cuQW5kcm9pZCAmJiBBbmRyb2lkLnBsYXlFcnJvcikgd2h5ID0gQW5kcm9p',
+          'ZC5wbGF5RXJyb3IoKSB8fCByZWFzb247IH0gY2F0Y2goZSl7fQogICAgICAgIHNob3dQbGF5RmFpbCh3YXRjaFVybCwgdGl0bGUs',
+          'IHdoeSk7CiAgICAgIH0KICAgICAgdi5hZGRFdmVudExpc3RlbmVyKCdlcnJvcicsIGZ1bmN0aW9uKCl7IGZhaWwoJ9in2YTZgdmK',
+          '2K/ZitmIINmF2LQg2KjZitiq2K3ZhdmR2YQnKTsgfSk7CiAgICAgIHRpY2sgPSBzZXRJbnRlcnZhbChmdW5jdGlvbigpewogICAg',
+          'ICAgIGlmKGRvbmUpIHJldHVybjsKICAgICAgICB0cnkgeyBpZih2LnJlYWR5U3RhdGUgPj0gMiB8fCB2LmN1cnJlbnRUaW1lID4g',
+          'MC4zKXsgZG9uZSA9IHRydWU7IGNsZWFySW50ZXJ2YWwodGljayk7IH0gfSBjYXRjaChlKXt9CiAgICAgIH0sIDEwMDApOwogICAg',
+          'ICBzZXRUaW1lb3V0KGZ1bmN0aW9uKCl7CiAgICAgICAgaWYoZG9uZSkgcmV0dXJuOwogICAgICAgIHZhciBycyA9IDA7CiAgICAg',
+          'ICAgdHJ5IHsgcnMgPSB2LnJlYWR5U3RhdGU7IH0gY2F0Y2goZSl7fQogICAgICAgIGlmKHJzIDwgMikgZmFpbCgn2KfZhNmB2YrY',
+          'r9mK2Ygg2YXYtCDYqNmK2KrYrdmF2ZHZhCcpOwogICAgICB9LCAxODAwMCk7CiAgICB9KSgpOwonJycKICAgIHMgPSBzLnJlcGxh',
+          'Y2Uob2xkLCBhZGQgKyBvbGQsIDEpCiAgICBpby5vcGVuKEhULCAndycsIGVuY29kaW5nPSd1dGYtOCcsIG5ld2xpbmU9J1xuJyku',
+          'd3JpdGUocykKICAgIHByaW50KCdIVDogcGF0Y2hlZCcpCnByaW50KCdkb25lJykK'
+          ])
+          exec(base64.b64decode(b).decode())
+          "
+      - name: commit
+        run: |
+          git config user.name "sajo-bot"
+          git config user.email "sajo-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; exit 0; fi
+          git commit -m "sajo-play5: a video that never loads shows the failure panel instead of a dead player"
+          git push origin HEAD:main
