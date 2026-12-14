@@ -160,16 +160,28 @@ jobs:
             adb logcat -c
             adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
             adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 >/dev/null
-            sleep 14
+            sleep 20
             adb exec-out screencap -p > st0.png
-            adb shell uiautomator dump /sdcard/st1.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/st1.xml 2>/dev/null > st1.xml || true
-            if ! grep -q "اختبار المشغل" st1.xml; then FAIL_REASON="the self-test card is not on screen"; return 1; fi
+            stok=0
+            for sd in 1 2 3 4 5 6; do
+              adb shell uiautomator dump /sdcard/st1.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/st1.xml 2>/dev/null > st1.xml || true
+              if grep -q "اختبار المشغل" st1.xml; then stok=1; echo "selftest: the card is in the a11y dump (try $sd)"; break; fi
+              echo "selftest: the card is not in the a11y dump yet (try $sd)"
+              sleep 10
+            done
+            if [ "$stok" != "1" ]; then FAIL_REASON="the self-test card is not on screen"; return 1; fi
             echo "selftest: the local card is on screen"
-            adb shell input keyevent 23; sleep 6
-            adb shell uiautomator dump /sdcard/st2.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/st2.xml 2>/dev/null > st2.xml || true
-            if ! grep -q "▶ شغّل" st2.xml; then FAIL_REASON="the detail screen did not open from the card"; return 1; fi
+            adb shell input keyevent 23; sleep 8
+            she=0
+            for se in 1 2 3 4 5; do
+              adb shell uiautomator dump /sdcard/st2.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/st2.xml 2>/dev/null > st2.xml || true
+              if grep -q "▶ شغّل" st2.xml; then she=1; echo "selftest: the detail sheet is in the a11y dump (try $se)"; break; fi
+              echo "selftest: the detail sheet is not in the a11y dump yet (try $se)"
+              sleep 8
+            done
+            if [ "$she" != "1" ]; then FAIL_REASON="the detail screen did not open from the card"; return 1; fi
             echo "selftest: the detail screen opened with the play button"
             adb logcat -c
             adb shell input keyevent 23; sleep 14
