@@ -186,7 +186,7 @@ jobs:
             if [ "$she" != "1" ]; then FAIL_REASON="the detail screen did not open from the card"; return 1; fi
             echo "selftest: the detail screen opened with the play button"
             adb logcat -c
-            adb shell input keyevent 23; sleep 14
+            adb shell input keyevent 23; sleep 6
             adb exec-out screencap -p > st-play.png
             adb logcat -d > st-play.txt || true
             grep -E "sajo-play|sajo-key" st-play.txt | tail -12 || true
