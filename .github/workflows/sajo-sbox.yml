@@ -1,0 +1,39 @@
+name: Sajo - the search box keeps its normal height
+on:
+  push:
+    branches: [sajo-sbox]
+    paths:
+      - .github/workflows/sajo-sbox.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the search box height
+        run: |
+          python3 - <<'PY'
+          import io
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-sbox" in s:
+              print("already patched"); raise SystemExit(0)
+          old = "  .search{max-width:none}"
+          new = "  .search{max-width:none; flex:0 0 auto}   /* sajo-sbox: الهيدر بقى column فـflex-basis بقى على الارتفاع */"
+          if s.count(old) != 1:
+              raise SystemExit("search anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-sbox" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "The search box keeps its normal height in the column header (sajo-sbox)"; git push origin HEAD:main; fi
+          git log --oneline -1
