@@ -1,0 +1,137 @@
+name: Sajo - detail screen order, focus log to logcat
+on:
+  push:
+    branches: [sajo-sheetnav]
+    paths:
+      - .github/workflows/sajo-sheetnav.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the page
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-sheetnav" in s:
+              print("already patched"); raise SystemExit(0)
+
+          # 1) the page log reaches logcat through a real bridge method
+          old_log = "    try{ if(window.Android && Android.diag) Android.diag('v2 ' + m); }catch(e){}"
+          new_log = "    try{ if(window.Android && Android.v2log) Android.v2log('v2 ' + m); }catch(e){}"
+          if s.count(old_log) != 1:
+              raise SystemExit("log anchor %d" % s.count(old_log))
+          s = s.replace(old_log, new_log, 1)
+
+          # 2) an explicit, predictable order on the detail screen
+          anchor = "  function sheetMove(r, i){"
+          nav = NL.join([
+              "  /* sajo-sheetnav: ترتيب صريح لشاشة التفاصيل: رجوع، وبعده شغل/متابعة، وبعدهم الحلقات */",
+              "  function sheetNavRows(){",
+              "    var sh = document.getElementById('sheet');",
+              "    var out = [];",
+              "    var back = sh.querySelector('.back');",
+              "    if(back) out.push([back]);",
+              "    var acts = sh.querySelector('.acts');",
+              "    if(acts){",
+              "      var b = [].slice.call(acts.querySelectorAll('.foc'));",
+              "      if(b.length) out.push(b);",
+              "    }",
+              "    var eps = sh.querySelectorAll('#eps .btn');",
+              "    if(eps.length) out.push([].slice.call(eps));",
+              "    return out;",
+              "  }",
+              "  function sheetNav(dir){",
+              "    var rs = sheetNavRows();",
+              "    if(!rs.length) return false;",
+              "    var curEl = document.querySelector('.focus');",
+              "    var r = -1, i = 0;",
+              "    for(var a = 0; a < rs.length; a++){ var k = rs[a].indexOf(curEl); if(k >= 0){ r = a; i = k; break; } }",
+              "    if(r < 0){ setFocus(rs[0][0]); return true; }",
+              "    if(dir === 'down'){ if(r + 1 < rs.length){ setFocus(rs[r+1][Math.min(i, rs[r+1].length - 1)]); return true; } return false; }",
+              "    if(dir === 'up'){ if(r > 0){ setFocus(rs[r-1][Math.min(i, rs[r-1].length - 1)]); return true; } return false; }",
+              "    var step = (dir === 'right') ? -1 : 1;   /* الصفحة rtl: يمين = الفهرس الأقل */",
+              "    var j = i + step;",
+              "    if(j >= 0 && j < rs[r].length){ setFocus(rs[r][j]); return true; }",
+              "    return false;",
+              "  }",
+              "  function sheetMove(r, i){",
+          ])
+          if s.count(anchor) != 1:
+              raise SystemExit("sheetMove anchor %d" % s.count(anchor))
+          s = s.replace(anchor, nav, 1)
+
+          # 3) the sheet keys use that order
+          old_keys = NL.join([
+              "    if(mode === 'sheet'){",
+              "      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); spatial('down'); }",
+              "      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); spatial('up'); }",
+              "      else if(k === 'ArrowLeft' || code === 21){ e.preventDefault(); spatial('left'); }",
+              "      else if(k === 'ArrowRight' || code === 22){ e.preventDefault(); spatial('right'); }",
+              "      return;",
+              "    }",
+          ])
+          new_keys = NL.join([
+              "    if(mode === 'sheet'){",
+              "      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); sheetNav('down'); }",
+              "      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); sheetNav('up'); }",
+              "      else if(k === 'ArrowLeft' || code === 21){ e.preventDefault(); sheetNav('left'); }",
+              "      else if(k === 'ArrowRight' || code === 22){ e.preventDefault(); sheetNav('right'); }",
+              "      return;",
+              "    }",
+          ])
+          if s.count(old_keys) != 1:
+              raise SystemExit("keys anchor %d" % s.count(old_keys))
+          s = s.replace(old_keys, new_keys, 1)
+
+          # 4) the detail screen opens with the play button focused, and stays there
+          old_tail = "      setFocus(sheet.querySelector('.back'));\n      cur = { r:0, i:0 };"
+          new_tail = "      /* sajo-sheetnav: الفوكس يفضل على شغل، مش يرجع لرجوع */\n      try { setFocus(sheet.querySelector('#play')); } catch(e){}\n      cur = { r:0, i:0 };"
+          if s.count(old_tail) != 1:
+              raise SystemExit("sheet tail anchor %d" % s.count(old_tail))
+          s = s.replace(old_tail, new_tail, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched page")
+          PY
+      - name: Patch the java bridge
+        run: |
+          python3 - <<'PY'
+          import io
+          p = "android/app/src/main/java/com/shashti/tv/MainActivity.java"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-gate4" in s:
+              print("already patched"); raise SystemExit(0)
+          old = "        @JavascriptInterface\n        public String diag() {"
+          new = ("        /** sajo-gate4: سجل الفوكس من الصفحة يوصل logcat عشان فحص المحاكي يقدر يقراه. */\n"
+                 "        @JavascriptInterface\n"
+                 "        public void v2log(final String line) {\n"
+                 "            if (line == null) return;\n"
+                 "            final String safe = line.replace('\\n', ' ').replace('\\r', ' ');\n"
+                 "            android.util.Log.i(\"SajoV2\", safe.length() > 180 ? safe.substring(0, 180) : safe);\n"
+                 "        }\n\n"
+                 "        @JavascriptInterface\n        public String diag() {")
+          if s.count(old) != 1:
+              raise SystemExit("java anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched java")
+          PY
+      - name: Commit
+        run: |
+          grep -c "sajo-sheetnav" web/index.html
+          grep -c "sajo-gate4" android/app/src/main/java/com/shashti/tv/MainActivity.java
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html android/app/src/main/java/com/shashti/tv/MainActivity.java
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Detail screen: one press per step from the back button, and the focus log reaches logcat (sajo-sheetnav)"; git push origin HEAD:main; fi
+          git log --oneline -1
