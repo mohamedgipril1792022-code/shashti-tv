@@ -124,6 +124,10 @@ jobs:
             else
               echo "NOTE: compare missing, the focus-move check is skipped"
             fi
+            if [ -n "$d23" ] && awk -v a="$d23" 'BEGIN{ exit !(a+0 < 1) }'; then
+              echo "GATE NOTE: the second down changed nothing on screen"
+              FAIL_REASON="the screen did not change on the second down"; return 1
+            fi
             adb logcat -d > full-log.txt || true
             if grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | grep -viE "favicon" | head -5 | grep -q .; then
               grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | head -20
@@ -157,6 +161,21 @@ jobs:
               adb exec-out screencap -p > before$t.png; before=before$t.png
             done
             if [ "$inside" = "1" ]; then
+              adb logcat -c
+              adb shell input keyevent 20; sleep 3
+              fl=$(adb logcat -d | grep "v2 focus" | tail -1)
+              echo "detail focus after one down: $fl"
+              case "$fl" in
+                *شغل*) echo "detail screen: one down reaches the play button" ;;
+                *) FAIL_REASON="one down on the detail screen did not reach the play button"; return 1 ;;
+              esac
+              adb shell input keyevent 22; sleep 2
+              fr=$(adb logcat -d | grep "v2 focus" | tail -1)
+              echo "detail focus after right: $fr"
+              case "$fr" in
+                *متابعة*) echo "detail screen: right reaches the follow button" ;;
+                *) FAIL_REASON="right on the detail screen did not reach the follow button"; return 1 ;;
+              esac
               adb shell input keyevent 4; sleep 4
               if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
                 adb logcat -d > crash-log.txt || true
@@ -165,7 +184,7 @@ jobs:
               fi
               echo "inner screen opened, Back stayed inside"
             else
-              echo "NOTE: no inner screen opened from the first three cards, the Back check is skipped"
+              FAIL_REASON="no inner screen opened from the first three cards"; return 1
             fi
             return 0
           }
@@ -175,7 +194,7 @@ jobs:
             echo "=== gate attempt $attempt ==="
             if check; then ok=1; break; fi
             case "$FAIL_REASON" in
-              "the app is not running after start"|"the app stopped after pressing OK"|"the app was already gone before the OK press"|"the APK did not install")
+              "the app is not running after start"|"the app stopped after pressing OK"|"the app was already gone before the OK press"|"the APK did not install"|"the screen did not change on the second down"|"no inner screen opened from the first three cards")
                 echo "NOTE: attempt $attempt failed in the emulator, not in the app ($FAIL_REASON) - trying once more"
                 adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
                 adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
