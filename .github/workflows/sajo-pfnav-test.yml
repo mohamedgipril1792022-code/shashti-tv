@@ -1,0 +1,154 @@
+name: sajo-pfnav test
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release tag that holds the APK to test
+        default: latest
+permissions:
+  contents: write
+jobs:
+  pf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the published APK
+        run: |
+          curl -sL -o shashti-tv.apk "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/shashti-tv.apk"
+          ls -l shashti-tv.apk
+          sha256sum shashti-tv.apk | tee sha.txt
+      - name: Prepare the emulator check
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          cat > pf.sh <<'SH'
+          set -u
+          exec > >(tee pf.log) 2>&1
+          fail(){ echo "PF FAIL: $1"; exit 1; }
+          adb wait-for-device
+          for i in $(seq 1 60); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            sleep 2
+          done
+          adb install -r shashti-tv.apk || fail "the APK did not install"
+          adb shell wm size 1280x720; adb shell wm density 213
+          adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+          adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+          adb shell appops set com.shashti.tv POST_NOTIFICATION allow >/dev/null 2>&1 || true
+          # cut the network so the self-test video cannot load: the app must then show the failure panel
+          adb shell svc wifi disable >/dev/null 2>&1 || true
+          adb shell svc data disable >/dev/null 2>&1 || true
+          adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+          adb root >/dev/null 2>&1 || true
+          sleep 2
+          adb shell ip link set eth0 down >/dev/null 2>&1 || true
+          sleep 3
+          if adb shell ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then echo "NOTE: the emulator still has a route"; else echo "network is off"; fi
+          adb logcat -c
+          adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 >/dev/null
+          sleep 25
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            adb shell uiautomator dump /sdcard/p0.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/p0.xml 2>/dev/null > p0.xml || true
+            if grep -q "اختبار المشغل" p0.xml; then ok=1; echo "the local card is on screen (try $i)"; break; fi
+            sleep 10
+          done
+          [ "$ok" = "1" ] || fail "the self-test card is not on screen"
+          adb shell input tap 1160 450; sleep 8
+          ok=0
+          for i in 1 2 3 4 5; do
+            adb shell uiautomator dump /sdcard/p1.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/p1.xml 2>/dev/null > p1.xml || true
+            if grep -qE "▶ شغّل|☆ متابعة" p1.xml; then ok=1; echo "the detail screen is open (try $i)"; break; fi
+            sleep 8
+          done
+          [ "$ok" = "1" ] || fail "the detail screen did not open"
+          adb logcat -c
+          adb shell input keyevent 23
+          sleep 14
+          adb exec-out screencap -p > pf-panel.png
+          adb shell uiautomator dump /sdcard/p2.xml >/dev/null 2>&1 || true
+          adb shell cat /sdcard/p2.xml 2>/dev/null > p2.xml || true
+          adb logcat -d > pf-panel.txt || true
+          grep -E "sajo-play|probe code|FAIL " pf-panel.txt | tail -12 || true
+          grep -q "المشغل مش راضي يفتح" p2.xml || fail "the failure panel did not appear"
+          grep -q "جرّب تاني" p2.xml || fail "the retry button is not in the panel"
+          grep -q "افتح في صفحة الموقع" p2.xml || fail "the site button is not in the panel"
+          echo "the panel is on screen with both buttons"
+          adb logcat -c
+          adb shell input keyevent 20; sleep 3
+          adb exec-out screencap -p > pf-down.png
+          adb logcat -d > pf-down.txt || true
+          grep -E "pfnav|focus r" pf-down.txt | tail -8 || true
+          grep -q "pfnav down -> 1" pf-down.txt || fail "down did not move the focus to the site button"
+          if grep -q "متابعة" pf-down.txt; then fail "the focus went to a button hidden under the panel"; fi
+          echo "down moved the focus to the site button, nothing under the panel took it"
+          adb logcat -c
+          adb shell input keyevent 20; sleep 3
+          adb logcat -d > pf-down2.txt || true
+          if grep -q "pfnav down" pf-down2.txt; then fail "a second down moved past the last button"; fi
+          echo "a second down stayed on the last button"
+          adb logcat -c
+          adb shell input keyevent 19; sleep 3
+          adb logcat -d > pf-up.txt || true
+          grep -q "pfnav up -> 0" pf-up.txt || fail "up did not bring the focus back to the retry button"
+          echo "up came back to the retry button"
+          adb logcat -c
+          adb shell input keyevent 23; sleep 12
+          adb logcat -d > pf-retry.txt || true
+          grep -E "play retry|playOrFallback|probe code" pf-retry.txt | tail -6 || true
+          grep -qE "play retry|probe code" pf-retry.txt || fail "OK on the retry button did not run the player again"
+          echo "OK on the retry button ran the player again"
+          adb shell input keyevent 20; sleep 3
+          adb logcat -c
+          adb shell input keyevent 23; sleep 8
+          adb logcat -d > pf-site.txt || true
+          grep -E "play fallback page|pfnav" pf-site.txt | tail -6 || true
+          grep -q "play fallback page" pf-site.txt || fail "OK on the site button did not open the site page"
+          echo "OK on the site button opened the site page"
+          adb exec-out screencap -p > pf-site.png
+          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app died during the panel test"
+          echo "PF PASS: the panel is a nav screen of its own and OK runs the button it is on"
+          SH
+          cat pf.sh
+      - name: Run the panel test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: bash pf.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pf-shots
+          path: |
+            pf-panel.png
+            pf-down.png
+            pf-site.png
+            p0.xml
+            p1.xml
+            p2.xml
+            pf-panel.txt
+            pf-down.txt
+            pf-down2.txt
+            pf-up.txt
+            pf-retry.txt
+            pf-site.txt
+            sha.txt
+            pf.log
+      - name: Publish the check to the shots tag
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shots
+          name: emulator shots
+          make_latest: false
+          prerelease: true
+          files: |
+            pf-panel.png
+            pf-down.png
+            pf-site.png
+            pf.log
