@@ -1,0 +1,85 @@
+name: sajo-play2 patch
+on:
+  push:
+    branches: [sajo-play2]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: apply the patch to main
+        run: |
+          python3 -c "
+          import base64
+          b=''.join([
+          'aW1wb3J0IGlvLCByZSwgc3lzCgpyb290ID0gJy4nCk1BID0gcm9vdCArICcvYW5kcm9pZC9hcHAvc3JjL21haW4vamF2YS9jb20v',
+          'c2hhc2h0aS90di9NYWluQWN0aXZpdHkuamF2YScKU1AgPSByb290ICsgJy9hbmRyb2lkL2FwcC9zcmMvbWFpbi9qYXZhL2NvbS9z',
+          'aGFzaHRpL3R2L1Nham9QbGF5LmphdmEnCkhUID0gcm9vdCArICcvd2ViL2luZGV4Lmh0bWwnCgpkZWYgcmQocCk6CiAgICByZXR1',
+          'cm4gaW8ub3BlbihwLCBlbmNvZGluZz0ndXRmLTgnKS5yZWFkKCkKCmRlZiB3cihwLCBzKToKICAgIGlvLm9wZW4ocCwgJ3cnLCBl',
+          'bmNvZGluZz0ndXRmLTgnLCBuZXdsaW5lPSdcbicpLndyaXRlKHMpCgojIC0tLSAxKSBNYWluQWN0aXZpdHk6IHRoZSB0d28gYnJp',
+          'ZGdlIG1ldGhvZHMgdGhlIHBhZ2UgYWxyZWFkeSBjYWxscyAtLS0KcyA9IHJkKE1BKQppZiAncHVibGljIFN0cmluZyBwbGF5VXJs',
+          'KCcgaW4gczoKICAgIHByaW50KCdNQTogYWxyZWFkeSBwYXRjaGVkJykKZWxzZToKICAgIGFuY2hvciA9ICcgICAgICAgIC8qKiBz',
+          'YWpvLWdhdGU0OicKICAgIGFzc2VydCBzLmNvdW50KGFuY2hvcikgPT0gMSwgJ01BIGFuY2hvcicKICAgIGlucyA9ICgKICAgICAg',
+          'ICAnICAgICAgICAvKiogc2Fqby1wbGF5MjogdGhlIGluLWFwcCBwbGF5ZXIuIFRoZSBwYWdlIGFza3MgZm9yIGEgbG9jYWwgdXJs',
+          'IChwcm94eSBhZGRzIFJlZmVyZXIsIHBhc3NlcyBSYW5nZSkuICovXG4nCiAgICAgICAgJyAgICAgICAgQEphdmFzY3JpcHRJbnRl',
+          'cmZhY2VcbicKICAgICAgICAnICAgICAgICBwdWJsaWMgU3RyaW5nIHBsYXlVcmwoU3RyaW5nIHdhdGNoVXJsKSB7XG4nCiAgICAg',
+          'ICAgJyAgICAgICAgICAgIHRyeSB7IHJldHVybiBTYWpvUGxheS5wbGF5VXJsKHdhdGNoVXJsKTsgfVxuJwogICAgICAgICcgICAg',
+          'ICAgICAgICBjYXRjaCAoVGhyb3dhYmxlIHQpIHsgTWFpbkFjdGl2aXR5LnRoaXMuZGlhZygicGxheVVybCBFUlIgIiArIHQpOyBy',
+          'ZXR1cm4gIiI7IH1cbicKICAgICAgICAnICAgICAgICB9XG4nCiAgICAgICAgJ1xuJwogICAgICAgICcgICAgICAgIC8qKiBzYWpv',
+          'LXBsYXkyOiBkb3dubG9hZCB0aGUgZXBpc29kZSB0aHJvdWdoIHRoZSBzYW1lIGNoYWluLiAqL1xuJwogICAgICAgICcgICAgICAg',
+          'IEBKYXZhc2NyaXB0SW50ZXJmYWNlXG4nCiAgICAgICAgJyAgICAgICAgcHVibGljIHZvaWQgZG93bmxvYWRWaWRlbyhmaW5hbCBT',
+          'dHJpbmcgdXJsLCBmaW5hbCBTdHJpbmcgbmFtZSkge1xuJwogICAgICAgICcgICAgICAgICAgICB0cnkgeyBTYWpvUGxheS5kb3du',
+          'bG9hZChNYWluQWN0aXZpdHkudGhpcywgdXJsLCBuYW1lKTsgfVxuJwogICAgICAgICcgICAgICAgICAgICBjYXRjaCAoVGhyb3dh',
+          'YmxlIHQpIHsgTWFpbkFjdGl2aXR5LnRoaXMuZGlhZygiZG93bmxvYWRWaWRlbyBFUlIgIiArIHQpOyB9XG4nCiAgICAgICAgJyAg',
+          'ICAgICAgfVxuJwogICAgICAgICdcbicKICAgICkKICAgIHMgPSBzLnJlcGxhY2UoYW5jaG9yLCBpbnMgKyBhbmNob3IsIDEpCiAg',
+          'ICB3cihNQSwgcykKICAgIHByaW50KCdNQTogcGF0Y2hlZCcpCgojIC0tLSAyKSBTYWpvUGxheTogdGhlIENETiBhbnN3ZXJzIGFw',
+          'cGxpY2F0aW9uL29jdGV0LXN0cmVhbSBhbmQgPHZpZGVvPiByZWZ1c2VzIGl0IC0tLQpzID0gcmQoU1ApCm9sZCA9ICcgICAgICAg',
+          'ICAgICBTdHJpbmcgY3QgPSBjLmdldENvbnRlbnRUeXBlKCkgPT0gbnVsbCA/ICJ2aWRlby9tcDQiIDogYy5nZXRDb250ZW50VHlw',
+          'ZSgpOycKaWYgJ3Nham8tcGxheTInIGluIHM6CiAgICBwcmludCgnU1A6IGFscmVhZHkgcGF0Y2hlZCcpCmVsc2U6CiAgICBhc3Nl',
+          'cnQgcy5jb3VudChvbGQpID09IDEsICdTUCBhbmNob3InCiAgICBuZXcgPSAoJyAgICAgICAgICAgIFN0cmluZyBjdCA9IGMuZ2V0',
+          'Q29udGVudFR5cGUoKTsgICAvKiBzYWpvLXBsYXkyOiB0aGUgY2RuIGFuc3dlcnMgYXBwbGljYXRpb24vb2N0ZXQtc3RyZWFtIGFu',
+          'ZCA8dmlkZW8+IHJlZnVzZXMgaXQgKi9cbicKICAgICAgICAgICAnICAgICAgICAgICAgaWYgKGN0ID09IG51bGwgfHwgY3QuaXNF',
+          'bXB0eSgpIHx8IGN0LnRvTG93ZXJDYXNlKCkuc3RhcnRzV2l0aCgiYXBwbGljYXRpb24vb2N0ZXQtc3RyZWFtIikpIGN0ID0gInZp',
+          'ZGVvL21wNCI7JykKICAgIHMgPSBzLnJlcGxhY2Uob2xkLCBuZXcsIDEpCiAgICB3cihTUCwgcykKICAgIHByaW50KCdTUDogcGF0',
+          'Y2hlZCcpCgojIC0tLSAzKSBwYWdlOiB0aGUgaW4tYXBwIHBsYXllciBpcyB0aGUgcGF0aCwgbm8gbGVhdmluZyB0aGUgYXBwIG9u',
+          'IHR2IC0tLQpzID0gcmQoSFQpCmlmICdmdW5jdGlvbiBwbGF5T3JGYWxsYmFjaygnIGluIHM6CiAgICBwcmludCgnSFQ6IGFscmVh',
+          'ZHkgcGF0Y2hlZCcpCmVsc2U6CiAgICBMID0gcy5zcGxpdCgnXG4nKQogICAgaSA9IFtrIGZvciBrLCB4IGluIGVudW1lcmF0ZShM',
+          'KSBpZiAic2hlZXQucXVlcnlTZWxlY3RvcignI3BsYXknKS5hZGRFdmVudExpc3RlbmVyKCdjbGljayciIGluIHhdCiAgICBhc3Nl',
+          'cnQgbGVuKGkpID09IDEsICdIVCBwbGF5IGhhbmRsZXInCiAgICBMW2lbMF1dID0gIiAgICAgIHNoZWV0LnF1ZXJ5U2VsZWN0b3Io',
+          'JyNwbGF5JykuYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLCBmdW5jdGlvbigpeyBwbGF5T3JGYWxsYmFjayh3YXRjaCwgdCk7IH0p',
+          'OyIKICAgIGogPSBbayBmb3IgaywgeCBpbiBlbnVtZXJhdGUoTCkgaWYgJ2VwIGZhbGxiYWNrIHBhZ2UnIGluIHhdCiAgICBhc3Nl',
+          'cnQgbGVuKGopID09IDEsICdIVCBlcHMgaGFuZGxlcicKICAgIExbalswXV0gPSAiICAgICAgICAgIHBsYXlPckZhbGxiYWNrKGIu',
+          'ZGF0YXNldC53LCB0ICsgKGxibCA/ICcgXHUwMGI3ICcgKyBsYmwgOiAnJykpOyIKICAgIGsgPSBbbiBmb3IgbiwgeCBpbiBlbnVt',
+          'ZXJhdGUoTCkgaWYgeC5zdGFydHN3aXRoKCcgIGZ1bmN0aW9uIG9wZW5JdGVtKGl0KXsnKV0KICAgIGFzc2VydCBsZW4oaykgPT0g',
+          'MSwgJ0hUIG9wZW5JdGVtJwogICAgZm4gPSBbCiAgICAgICAgIiAgLyogc2Fqby1wbGF5MjogdGhlIGluLWFwcCBwbGF5ZXIgY29t',
+          'ZXMgZmlyc3QuIE9uIHRoZSB0diB0aGUgcGFnZSBuZXZlciBsZWF2ZXMgZm9yIHRoZSBzaXRlIHBhZ2U6IiwKICAgICAgICAiICAg',
+          'ICBvbmUgcmV0cnksIHRoZW4gYSBtZXNzYWdlLiAqLyIsCiAgICAgICAgIiAgZnVuY3Rpb24gcGxheU9yRmFsbGJhY2sodywgdCl7',
+          'IiwKICAgICAgICAiICAgIHNheSgnXHUwNjI4XHUwNjRhXHUwNjQxXHUwNjJhXHUwNjJkIFx1MDYyN1x1MDY0NFx1MDY0NVx1MDYz',
+          'NFx1MDYzYVx1MDY0NFx1MjAyNicpOyIsCiAgICAgICAgIiAgICBzZXRUaW1lb3V0KGZ1bmN0aW9uKCl7IiwKICAgICAgICAiICAg',
+          'ICAgaWYocGxheVdhdGNoKHcsIHQpKSByZXR1cm47IiwKICAgICAgICAiICAgICAgaWYoUEhPTkUpeyBsb2coJ3BsYXkgZmFsbGJh',
+          'Y2sgcGFnZSAnICsgdyk7IHNheSgnXHUwNjI4XHUwNjQxXHUwNjJhXHUwNjJkIFx1MDYyN1x1MDY0NFx1MDYzNVx1MDY0MVx1MDYy',
+          'ZFx1MDYyOVx1MjAyNicpOyBsb2NhdGlvbi5ocmVmID0gdzsgcmV0dXJuOyB9IiwKICAgICAgICAiICAgICAgbG9nKCdwbGF5IHJl',
+          'dHJ5ICcgKyB3KTsiLAogICAgICAgICIgICAgICBzZXRUaW1lb3V0KGZ1bmN0aW9uKCl7IiwKICAgICAgICAiICAgICAgICBpZihw',
+          'bGF5V2F0Y2godywgdCkpIHJldHVybjsiLAogICAgICAgICIgICAgICAgIHNheSgnXHUwNjI3XHUwNjQ0XHUwNjQ1XHUwNjM0XHUw',
+          'NjNhXHUwNjQ0IFx1MDY0NVx1MDYzNCBcdTA2MzFcdTA2MjdcdTA2MzZcdTA2NGEgXHUwNjRhXHUwNjQxXHUwNjJhXHUwNjJkIFx1',
+          'MDBiNyBcdTA2MmNcdTA2MzFcdTA2NTFcdTA2MjggXHUwNjJhXHUwNjI3XHUwNjQ2XHUwNjRhJyk7IiwKICAgICAgICAiICAgICAg',
+          'fSwgMTIwMCk7IiwKICAgICAgICAiICAgIH0sIDYwKTsiLAogICAgICAgICIgIH0iLAogICAgICAgICIiLAogICAgXQogICAgTFtr',
+          'WzBdOmtbMF1dID0gZm4KICAgIHdyKEhULCAnXG4nLmpvaW4oTCkpCiAgICBwcmludCgnSFQ6IHBhdGNoZWQnKQpwcmludCgnZG9u',
+          'ZScpCg=='
+          ])
+          exec(base64.b64decode(b).decode())
+          "
+      - name: commit to main
+        run: |
+          git config user.name "sajo-bot"
+          git config user.email "sajo-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; exit 0; fi
+          git commit -m "sajo-play2: the first-episode button opens the in-app player"
+          git push origin HEAD:main
