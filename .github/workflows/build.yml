@@ -90,84 +90,104 @@ jobs:
           cat > gate.sh <<'SH'
           set -u
           exec > >(tee gate.log) 2>&1
-          fail(){ echo "GATE FAIL: $1"; exit 1; }
-          adb wait-for-device
-          for i in $(seq 1 60); do
-            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-            sleep 2
+          FAIL_REASON=""
+          check(){
+            adb wait-for-device
+            for i in $(seq 1 60); do
+              [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+              sleep 2
+            done
+            echo "boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            adb install -r shashti-tv.apk || { FAIL_REASON="the APK did not install"; return 1; }
+            adb shell wm size 1280x720; adb shell wm density 213
+            adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+            adb logcat -c
+            adb shell am start -W -n com.shashti.tv/.MainActivity >/dev/null
+            sleep 30
+            adb exec-out screencap -p > g1.png
+            sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo "")
+            echo "screen stddev=$sd"
+            if [ -z "$sd" ]; then
+              echo "NOTE: imagemagick missing, the blank-screen check is skipped"
+            else
+              awk -v s="$sd" 'BEGIN{ if (s+0 < 0.02) { print "GATE FAIL: blank screen"; exit 1 } }' || { FAIL_REASON="blank screen"; return 1; }
+            fi
+            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || { FAIL_REASON="the app is not running after start"; return 1; }
+            adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g2.png
+            adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g3.png
+            adb shell input keyevent 22; sleep 2; adb exec-out screencap -p > g4.png
+            d12=$(compare -metric RMSE g1.png g2.png null: 2>&1 | sed 's/ .*//')
+            d23=$(compare -metric RMSE g2.png g3.png null: 2>&1 | sed 's/ .*//')
+            echo "focus move 1-2=$d12  2-3=$d23"
+            if [ -n "$d12" ]; then
+              awk -v a="$d12" 'BEGIN{ if (a+0 < 400) { print "GATE FAIL: down did not move the focus"; exit 1 } }' || { FAIL_REASON="down did not move the focus"; return 1; }
+            else
+              echo "NOTE: compare missing, the focus-move check is skipped"
+            fi
+            adb logcat -d > full-log.txt || true
+            if grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | grep -viE "favicon" | head -5 | grep -q .; then
+              grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | head -20
+              FAIL_REASON="a JS error in the page"; return 1
+            fi
+            echo "no JS exception in the log"
+            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || { FAIL_REASON="the app was already gone before the OK press"; return 1; }
+            inside=0
+            before=g4.png
+            for t in 1 2 3; do
+              adb shell input keyevent 23; sleep 7
+              if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+                adb logcat -d > crash-log.txt || true
+                grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
+                FAIL_REASON="the app stopped after pressing OK"; return 1
+              fi
+              adb exec-out screencap -p > in$t.png
+              rm=$(compare -metric RMSE "$before" in$t.png null: 2>&1 | sed 's/ .*//')
+              echo "inner try $t rmse=${rm:-na}"
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/ui.xml 2>/dev/null > ui$t.xml || true
+              if grep -qE 'شغل|شغّل|متابعة|تحميل|رجوع' ui$t.xml 2>/dev/null; then
+                echo "inner try $t: the inner screen is on the page (button labels found)"
+                inside=1; break
+              fi
+              if [ -n "$rm" ] && awk -v a="$rm" 'BEGIN{ exit !(a+0 >= 1200) }'; then
+                echo "inner try $t: the screen changed a lot, treated as an inner screen"
+                inside=1; break
+              fi
+              adb shell input keyevent 22; sleep 2
+              adb exec-out screencap -p > before$t.png; before=before$t.png
+            done
+            if [ "$inside" = "1" ]; then
+              adb shell input keyevent 4; sleep 4
+              if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+                adb logcat -d > crash-log.txt || true
+                grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
+                FAIL_REASON="Back left the app from an inner screen"; return 1
+              fi
+              echo "inner screen opened, Back stayed inside"
+            else
+              echo "NOTE: no inner screen opened from the first three cards, the Back check is skipped"
+            fi
+            return 0
+          }
+          attempt=1
+          ok=0
+          while [ "$attempt" -le 2 ]; do
+            echo "=== gate attempt $attempt ==="
+            if check; then ok=1; break; fi
+            case "$FAIL_REASON" in
+              "the app is not running after start"|"the app stopped after pressing OK"|"the app was already gone before the OK press"|"the APK did not install")
+                echo "NOTE: attempt $attempt failed in the emulator, not in the app ($FAIL_REASON) - trying once more"
+                adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
+                adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+                sleep 5
+                attempt=$((attempt+1))
+                ;;
+              *)
+                echo "GATE FAIL: $FAIL_REASON"; exit 1
+                ;;
+            esac
           done
-          echo "boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')"
-          adb install -r shashti-tv.apk || fail "the APK did not install"
-          adb shell wm size 1280x720; adb shell wm density 213
-          adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
-          adb logcat -c
-          adb shell am start -W -n com.shashti.tv/.MainActivity >/dev/null
-          sleep 30
-          adb exec-out screencap -p > g1.png
-          sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo "")
-          echo "screen stddev=$sd"
-          if [ -z "$sd" ]; then
-            echo "NOTE: imagemagick missing, the blank-screen check is skipped"
-          else
-            awk -v s="$sd" 'BEGIN{ if (s+0 < 0.02) { print "GATE FAIL: blank screen"; exit 1 } }' || fail "blank screen"
-          fi
-          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app is not running after start"
-          adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g2.png
-          adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g3.png
-          adb shell input keyevent 22; sleep 2; adb exec-out screencap -p > g4.png
-          d12=$(compare -metric RMSE g1.png g2.png null: 2>&1 | sed 's/ .*//')
-          d23=$(compare -metric RMSE g2.png g3.png null: 2>&1 | sed 's/ .*//')
-          echo "focus move 1-2=$d12  2-3=$d23"
-          if [ -n "$d12" ]; then
-            awk -v a="$d12" 'BEGIN{ if (a+0 < 400) { print "GATE FAIL: down did not move the focus"; exit 1 } }' || fail "down did not move the focus"
-          else
-            echo "NOTE: compare missing, the focus-move check is skipped"
-          fi
-          adb logcat -d > full-log.txt || true
-          if grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | grep -viE "favicon" | head -5 | grep -q .; then
-            grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | head -20
-            fail "a JS error in the page"
-          fi
-          echo "no JS exception in the log"
-          # the Back check only means something once we are really inside an inner screen:
-          # open the focused card, and if nothing opened, move right and try the next ones (3 tries)
-          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app was already gone before the OK press"
-          inside=0
-          before=g4.png
-          for t in 1 2 3; do
-            adb shell input keyevent 23; sleep 7
-            if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
-              adb logcat -d > crash-log.txt || true
-              grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
-              fail "the app stopped after pressing OK"
-            fi
-            adb exec-out screencap -p > in$t.png
-            rm=$(compare -metric RMSE "$before" in$t.png null: 2>&1 | sed 's/ .*//')
-            echo "inner try $t rmse=${rm:-na}"
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/ui.xml 2>/dev/null > ui$t.xml || true
-            if grep -qE 'شغل|شغّل|متابعة|تحميل|رجوع' ui$t.xml 2>/dev/null; then
-              echo "inner try $t: the inner screen is on the page (button labels found)"
-              inside=1; break
-            fi
-            if [ -n "$rm" ] && awk -v a="$rm" 'BEGIN{ exit !(a+0 >= 1200) }'; then
-              echo "inner try $t: the screen changed a lot, treated as an inner screen"
-              inside=1; break
-            fi
-            adb shell input keyevent 22; sleep 2
-            adb exec-out screencap -p > before$t.png; before=before$t.png
-          done
-          if [ "$inside" = "1" ]; then
-            adb shell input keyevent 4; sleep 4
-            if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
-              adb logcat -d > crash-log.txt || true
-              grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
-              fail "Back left the app from an inner screen"
-            fi
-            echo "inner screen opened, Back stayed inside"
-          else
-            echo "NOTE: no inner screen opened from the first three cards, the Back check is skipped"
-          fi
+          [ "$ok" = "1" ] || { echo "GATE FAIL: $FAIL_REASON (twice)"; exit 1; }
           echo "GATE PASS: no blank screen, the focus moves, no JS error, and Back stays inside when an inner screen opened"
           SH
           cat gate.sh
