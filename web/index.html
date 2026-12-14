@@ -71,7 +71,7 @@
     flex-wrap:wrap; min-width:0; max-width:100%}
   .brand{font-weight:900; font-size:26px} .brand span{color:var(--accent)}
   /* sajo-home: اللوجو فوق على اليمين بنفس ألوان الأيقونة، والبحث تحته */
-  header{flex-direction:column; align-items:stretch; gap:10px; padding:12px 34px}
+  header{flex-direction:column; align-items:stretch; gap:10px; padding:18px 34px 12px}   /* sajo-navrow: مساحة أعلى للوجو عشان القص من فوق على التلفزيون */
   header .hrow{display:flex; align-items:center; justify-content:space-between; gap:14px}
   .logo{display:flex; align-items:baseline; gap:1px; font-weight:900; font-size:31px;
     direction:ltr; letter-spacing:0; line-height:1.05}
@@ -1430,20 +1430,30 @@
     if(!curEl){ if(list.length) setFocus(list[0].el); return !!list.length; }
     var cr = contentRect(curEl); if(!cr) return false;
     var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
-    var best = null, bestScore = 1e9;
+    var best = null, bestScore = 1e9, bestCol = null, bestColScore = 1e9;
     for(var i = 0; i < list.length; i++){
       var el = list[i].el;
       if(el === curEl) continue;
       var r = list[i]; if(!r) continue;
       var x = r.left + r.width / 2, y = r.top + r.height / 2;
       var dx = x - cx, dy = y - cy, primary, secondary;
+      /* sajo-navrow: يمين/شمال جوّه نفس الصف بس، ومفيش قفز لصف تاني */
+      var sameRow = Math.abs(y - cy) <= Math.max(28, Math.min(cr.height, r.height) * 0.55);
+      var sameCol = Math.abs(x - cx) <= Math.max(40, Math.min(cr.width, r.width) * 0.6);
       if(dir === 'right'){ if(dx <= 8) continue; primary = dx; secondary = Math.abs(dy); }
       else if(dir === 'left'){ if(dx >= -8) continue; primary = -dx; secondary = Math.abs(dy); }
       else if(dir === 'down'){ if(dy <= 8) continue; primary = dy; secondary = Math.abs(dx); }
       else { if(dy >= -8) continue; primary = -dy; secondary = Math.abs(dx); }
       var score = primary + secondary * 2.5;
-      if(score < bestScore){ bestScore = score; best = el; }
+      if(dir === 'left' || dir === 'right'){
+        if(!sameRow) continue;
+        if(score < bestScore){ bestScore = score; best = el; }
+      } else {
+        if(score < bestScore){ bestScore = score; best = el; }
+        if(sameCol && score < bestColScore){ bestColScore = score; bestCol = el; }
+      }
     }
+    if(dir !== 'left' && dir !== 'right' && bestCol) best = bestCol;   /* فوق/تحت: نفس العمود الأول */
     if(!best) return false;
     spatialSync(best);
     setFocus(best);
