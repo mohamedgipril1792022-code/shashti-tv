@@ -266,6 +266,9 @@
   const VERSION={n:'١٤٠٣',date:'١٣-١٢-٢٠٢٦',created:'الحد ١٣ ديسمبر ٢٠٢٦ – ٤:٢٥ م'};
   var LS = window.localStorage;
 
+  /* sajo-selftest: only the emulator gate turns this on (an intent extra), users never see it */
+  var SELFTEST = (function(){ try{ return !!(window.Android && Android.selftest && Android.selftest() === 1); }catch(e){ return false; } })();
+  var SELFTEST_MP4 = 'https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/main/web/selftest.mp4';
   var PHONE = (function(){
     try { if(window.Android && Android.isTv) return !Android.isTv(); } catch(e){}
     return window.matchMedia('(max-width: 900px)').matches;
@@ -954,6 +957,12 @@
     invalidateRects();   /* sajo-navperf */
     rows = [];
     ROWS_EL.innerHTML = '';
+    if(SELFTEST){   /* sajo-selftest */
+      var rsel = addRow('اختبار المشغل');
+      rsel.loaded = true;
+      fillRow(rsel, [{ u: SELFTEST_MP4, t: 'اختبار المشغل', p: '', sub: 'فيديو ٦ ثواني' }]);
+      return;
+    }
     heroFilled = false;
     /* sajo-phone4: الهيرو/المعاينة اتشال خالص، فون وبوكس: الصفحة تبدأ بالصفوف */
     var oldH = document.getElementById('heroWrap');
@@ -1123,12 +1132,13 @@
     sheet.innerHTML = '<button class="back foc">↩ رجوع</button><div class="meta">بيحمّل…</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
     var wd = watchData()[it.u] || watchData()[it.u.replace(/\/$/, '') + '/'] || null;
-    get(it.u).then(function(html){
+    var pget = /\.mp4(\?|$)/i.test(it.u) ? Promise.resolve('') : get(it.u);   /* sajo-selftest */
+    pget.then(function(html){
       var d = parseTitle(html);
       var t = (d && d.t) || it.t;
       var poster = it.p || (d && d.poster) || '';   /* sajo-phone4: بوستر الكارت اللي اتضغط هو الأول */
       var story = (d && d.story) || '';
-      var watch = (d && d.watch) || (it.u.replace(/\/$/, '') + '/watch/');
+      var watch = (d && d.watch) || (/\.mp4(\?|$)/i.test(it.u) ? it.u : (it.u.replace(/\/$/, '') + '/watch/'));
       var q = (d && d.quals && d.quals.length) ? d.quals.sort().slice(-1)[0] : '';
       var res = (wd && +wd.t > 30) ? fmt(+wd.t) : '';
       log('item ' + t + ' watch=' + watch + ' quals=' + ((d && d.quals) || []).join(','));

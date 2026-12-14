@@ -73,6 +73,7 @@ public final class SajoPlay {
     /** returns {mp4, referer} or null */
     public static String[] resolve(String watchUrl) {
         if (watchUrl == null || watchUrl.isEmpty()) return null;
+        if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{watchUrl, watchUrl};   /* sajo-selftest: a direct video file */
         String page = get(watchUrl, watchUrl, 15000, 20000);
         if (page.isEmpty()) { Log.i("sajo-play", "no watch page"); return null; }
         String vids = pick(page, "<iframe[^>]+src=\"([^\"]+)\"");

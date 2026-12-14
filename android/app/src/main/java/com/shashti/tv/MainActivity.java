@@ -62,6 +62,8 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
+    /** sajo-selftest: the emulator gate starts the app with -e selftest 1; users never set it. */
+    private boolean selftestMode = false;
     private static final int FILE_REQ = 41;
 
     // ---- عدّاد الإعلانات: شريحة صغيرة بتقول كام إعلان اتمنع على الصفحة دي
@@ -3184,7 +3186,9 @@ public class MainActivity extends Activity {
         if (f && customView == null && !web.hasFocus()) web.requestFocus();
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent);
+        if (intent != null && "1".equals(intent.getStringExtra("selftest"))) selftestMode = true;
+    }
 
     /** a tap on the "match in 5 minutes" notification: the first site that answers opens, the rest are the fallback */
     private void openMatchSite() {
@@ -3965,6 +3969,14 @@ public class MainActivity extends Activity {
             if (line == null || !(line.startsWith("GRID poster=") || line.startsWith("RND "))) return;
             final String safe = line.replace('\n', ' ').replace('\r', ' ');
             runOnUiThread(() -> { android.util.Log.i("SajoCatalog", safe); MainActivity.this.diag(safe); });
+        }
+
+        /** sajo-selftest: 1 only when the emulator gate asked for the local test catalogue. */
+        @JavascriptInterface
+        public int selftest() {
+            Intent in = getIntent();
+            if (in != null && "1".equals(in.getStringExtra("selftest"))) return 1;
+            return selftestMode ? 1 : 0;
         }
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
