@@ -3031,7 +3031,12 @@ public class MainActivity extends Activity {
     }
 
     // phone + YouTube: the video keeps playing with the phone locked or the app in the background
-    private boolean ytBackground() { return !isTv && pageHost != null && (pageHost.endsWith("youtube.com") || pageHost.equals("youtu.be")); }
+    private volatile boolean ytEmbed = false;
+    private boolean ytBackground() {
+        if (isTv) return false;
+        if (ytEmbed) return true;
+        return pageHost != null && (pageHost.endsWith("youtube.com") || pageHost.equals("youtu.be"));
+    }
 
     // phone + YouTube only: a playing video keeps playing with the screen off or the app in the background
     private volatile boolean activityPaused = false;
@@ -3720,6 +3725,11 @@ public class MainActivity extends Activity {
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
         @JavascriptInterface public boolean isTv() { return isTv; }
+        @JavascriptInterface public void ytKeep(int on) {
+            ytEmbed = (on == 1);
+            diag("ytKeep " + on + " paused=" + activityPaused);
+            if (on != 1 && activityPaused) ui.post(() -> stopKeeping());
+        }
         @JavascriptInterface public int screenPct() { return MainActivity.this.screenPct(); }
         @JavascriptInterface public void setScreenPct(int v) { MainActivity.this.setScreenPct(v); }
         @JavascriptInterface public String versionName() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
