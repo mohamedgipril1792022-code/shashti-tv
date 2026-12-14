@@ -201,7 +201,7 @@ jobs:
                 adb shell input keyevent 23; sleep 8
                 adb shell uiautomator dump /sdcard/c.xml >/dev/null 2>&1 || true
                 adb shell cat /sdcard/c.xml 2>/dev/null > c.xml || true
-                if grep -qE "شغّل|متابعة" c.xml; then
+                if grep -qE "▶ شغّل|☆ متابعة|★ بتتابعه|الحلقات \(" c.xml; then
                   sheet_ok=1; echo "sheet: a movie card opened the detail sheet on try $ct"; break
                 fi
                 echo "sheet: card try $ct did not open a detail sheet"
