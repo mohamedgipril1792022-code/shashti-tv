@@ -131,11 +131,16 @@ jobs:
           echo "no JS exception in the log"
           # the Back check only means something once we are really inside an inner screen:
           # open the focused card, and if nothing opened, move right and try the next ones (3 tries)
+          [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app was already gone before the OK press"
           inside=0
           before=g4.png
           for t in 1 2 3; do
             adb shell input keyevent 23; sleep 7
-            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "the app stopped after pressing OK"
+            if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+              adb logcat -d > crash-log.txt || true
+              grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
+              fail "the app stopped after pressing OK"
+            fi
             adb exec-out screencap -p > in$t.png
             rm=$(compare -metric RMSE "$before" in$t.png null: 2>&1 | sed 's/ .*//')
             echo "inner try $t rmse=${rm:-na}"
@@ -154,7 +159,11 @@ jobs:
           done
           if [ "$inside" = "1" ]; then
             adb shell input keyevent 4; sleep 4
-            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "Back left the app from an inner screen"
+            if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+              adb logcat -d > crash-log.txt || true
+              grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
+              fail "Back left the app from an inner screen"
+            fi
             echo "inner screen opened, Back stayed inside"
           else
             echo "NOTE: no inner screen opened from the first three cards, the Back check is skipped"
