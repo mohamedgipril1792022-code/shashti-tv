@@ -620,48 +620,30 @@
     (nx&&nx.events||[]).forEach(e=>{const w=+new Date((e.strTimestamp||'')+'Z');if(w&&w-now<=14*864e5)mk(e,'pre')});
     (ps&&ps.events||[]).forEach(e=>{const w=+new Date((e.strTimestamp||'')+'Z');if(w&&now-w<=96*36e5)mk(e,'post')});
     return out}
-  /* ---------- كول كورة: مصدر الماتشات ---------- */
-  function koraParse(html){
-    var out = [], re = /<div class="AY_Match([^"]*)">([\s\S]*?)(?=<div class="AY_Match|$)/g, m;
-    while((m = re.exec(html))){
-      var st = (m[1] || '').trim(), blk = m[2] || '';
-      var names = [], nm, nre = /<div class="TM_Name">([^<]*)<\/div>/g;
-      while((nm = nre.exec(blk))) names.push(nm[1].trim());
-      if(names.length < 2) continue;
-      var logos = [], lm, lre = /data-src='([^']+)'/g;
-      while((lm = lre.exec(blk))) logos.push(lm[1]);
-      var tm = (blk.match(/class='MT_Time'[^>]*>([^<]*)</) || [])[1] || '';
-      var ts = +((blk.match(/data-ts='(\d+)'/) || [])[1] || 0);
-      var goals = [], gm, gre = /class="RS-goals">([^<]*)</g;
-      while((gm = gre.exec(blk))) goals.push(gm[1]);
-      var stat = (blk.match(/class='MT_Stat'>([^<]*)</) || [])[1] || '';
-      var link = (blk.match(/<a href="(https:\/\/coolkora\.quest\/match\/[^"]+)"/) || [])[1] || '';
-      var lis = [], li, lire = /<li><span>([^<]*)<\/span><\/li>/g;
-      while((li = lire.exec(blk))) lis.push(li[1].trim());
-      var live = /(^|\s)live(\s|$)/.test(st), done = /(^|\s)finished(\s|$)/.test(st);
-      out.push({ id:link, lg:(lis[2] || lis[lis.length-1] || ''), hn:names[0], an:names[1],
-        hi:logos[0] || '', ai:logos[1] || '',
-        hs:(goals[0] || ''), as:(goals[1] || ''),
-        state:(done ? 'post' : (live ? 'in' : 'pre')),
-        clock:(live ? stat : ''), when:ts || Date.now(),
-        eg:0, link:link, tm:tm });
-    }
-    return out;
-  }
-
   async function matchRefresh(force){
     if(!force&&Date.now()-MATCH.at<20*60e3&&MATCH.list.length){renderMatches();return}
-    var html = '';
-    try { html = await get('https://coolkora.quest/home.php'); } catch(e){ log('kora ERR ' + e); }
-    var out = html ? koraParse(html) : [];
-    log('kora cards=' + out.length);
-    if(!out.length){ renderMatches(); return; }
-    var now = Date.now();
-    var rank = function(m){ return m.state === 'in' ? 0 : (m.state === 'pre' ? 1 : 2); };
-    out.sort(function(a,b){ return rank(a) - rank(b) || (a.state === 'post' ? b.when - a.when : a.when - b.when); });
-    MATCH = { at:now, list:out.slice(0, 16) };
-    try { pushMatchAlerts(out); } catch(e){}
-    try { localStorage.setItem(MATCH_K, JSON.stringify(MATCH)); } catch(e){}
+    const res=await Promise.allSettled(MATCH_LEAGUES.map(([slug])=>fetchJson('https://site.api.espn.com/apis/site/v2/sports/soccer/'+slug+'/scoreboard')));
+    const out=[],now=Date.now();
+    res.forEach((r,i)=>{if(r.status!=='fulfilled'||!r.value)return;
+      (r.value.events||[]).forEach(e=>{try{
+        const c=e.competitions[0],H=c.competitors.find(x=>x.homeAway==='home'),A=c.competitors.find(x=>x.homeAway==='away');
+        if(!H||!A)return;
+        const st=e.status.type,when=+new Date(e.date);
+        if(st.state==='post'&&now-when>20*36e5)return;         // نتايج أقدم من النهاردة بكير مش مهمة
+        if(st.state==='pre'&&when-now>5*864e5)return;           // ولا اللي بعد أكتر من ٥ أيام
+        out.push({id:e.id,lg:MATCH_LEAGUES[i][1],hn:H.team.shortDisplayName||H.team.displayName,an:A.team.shortDisplayName||A.team.displayName,
+          hi:H.team.logo||'',ai:A.team.logo||'',hs:String(H.score==null?'':H.score),as:String(A.score==null?'':A.score),
+          state:st.state,clock:e.status.displayClock||'',when,
+          eg:EG_CLUBS.test(H.team.displayName+' '+A.team.displayName)?1:0,
+          link:(e.links&&e.links[0]&&e.links[0].href)||''});
+      }catch(_){}})});
+    out.push(...await egFetch());
+    if(!out.length){renderMatches();return}                      // every fetch failed: keep the old list
+    const rank=m=>m.state==='in'?0:m.state==='pre'?1:2;
+    out.sort((a,b)=>rank(a)-rank(b)||(b.eg-a.eg)||(a.state==='post'?b.when-a.when:a.when-b.when));
+    MATCH={at:now,list:out.slice(0,16)};
+    try{pushMatchAlerts(out)}catch(e){}
+    try{localStorage.setItem(MATCH_K,JSON.stringify(MATCH))}catch(e){}
     renderMatches();
   }
   /* v184: «الماتش يلاقيك» — إشعار قبل بداية الماتش بـ٥ دقايق: الزمالك والأهلي وبيراميدز، دوري أبطال أوروبا، وقمم الدوري الإنجليزي والإسباني. بيفتح أول موقع كورة بيرد (ياسين تي في الأول) */
