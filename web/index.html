@@ -674,6 +674,7 @@
     log('go -> r' + cur.r + ' i' + cur.i);
   }
   function focusables(){
+    var pf = pfBox(); if(pf) return [].slice.call(pf.querySelectorAll('.foc'));   /* sajo-pfnav */
     if(mode === 'sheet') return [].slice.call(document.getElementById('sheet').querySelectorAll('.foc'));
     var list = [document.getElementById('q').closest('.search'), document.getElementById('gear')];
     rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
@@ -1128,6 +1129,29 @@
   /* sajo-play2: the in-app player comes first. On the tv the page never leaves for the site page:
      one retry, then a message. */
   /* sajo-play3: when the player cannot get the film, the viewer still gets a way to watch it */
+  /* sajo-pfnav: بانل الفشل شاشة تنقل كاملة - فوق/تحت بين الزرارين، وOK ينفّذ اللي عليه الفوكس */
+  function pfBox(){ return document.getElementById('playfail'); }
+  function pfList(){ var b = pfBox(); return b ? [].slice.call(b.querySelectorAll('.foc')) : []; }
+  function pfNav(dir){
+    var list = pfList();
+    if(!list.length) return false;
+    var cur0 = document.querySelector('.focus');
+    var k = list.indexOf(cur0);
+    if(k < 0) k = 0;
+    var step = (dir === 'up' || dir === 'left') ? -1 : 1;
+    var n = Math.max(0, Math.min(list.length - 1, k + step));
+    if(n === k) return false;
+    setFocus(list[n]);
+    log('pfnav ' + dir + ' -> ' + n);
+    return true;
+  }
+  function pfClose(){
+    var b = pfBox();
+    if(!b) return false;
+    b.remove();
+    try { var sh = document.getElementById('sheet'); var pb = sh && sh.querySelector('#play'); if(pb) setFocus(pb); } catch(e){}
+    return true;
+  }
   function showPlayFail(w, t, why){
     var oldp = document.getElementById('playfail'); if(oldp) oldp.remove();
     var box = document.createElement('div');
@@ -1613,7 +1637,14 @@
       if(f){ e.preventDefault(); if(f.tagName === 'INPUT'){ if(f.id === 'q') instantSearch(f.value); return; } f.click(); }
       return;
     }
-    if(k === 'Escape' || code === 4 || code === 27){ if(mode === 'sheet'){ e.preventDefault(); closeSheet(); } return; }
+    if(k === 'Escape' || code === 4 || code === 27){ if(pfClose()){ e.preventDefault(); return; } if(mode === 'sheet'){ e.preventDefault(); closeSheet(); } return; }
+    if(pfBox()){   /* sajo-pfnav */
+      if(k === 'ArrowDown' || code === 20){ e.preventDefault(); pfNav('down'); }
+      else if(k === 'ArrowUp' || code === 19){ e.preventDefault(); pfNav('up'); }
+      else if(k === 'ArrowLeft' || code === 21){ e.preventDefault(); pfNav('left'); }
+      else if(k === 'ArrowRight' || code === 22){ e.preventDefault(); pfNav('right'); }
+      return;
+    }
     /* sajo-sheet-nav: the movie screen used to answer up/down only, so left/right did nothing there */
     if(mode === 'sheet'){
       if(k === 'ArrowDown' || code === 20){ e.preventDefault(); sheetNav('down'); }
@@ -1664,6 +1695,7 @@
   document.addEventListener('click', function(e){
     var sh = document.getElementById('sheet');
     if(!sh || !sh.classList.contains('on')) return;
+    if(pfBox()) return;   /* sajo-pfnav */
     if(e.target && e.target.closest && e.target.closest('button')) return;
     if(e.clientY < window.innerHeight - 130) return;
     var pb = sh.querySelector('#play');
