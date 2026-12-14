@@ -30,7 +30,7 @@ jobs:
       - name: Give this build its own version number and date
         id: ver
         run: |
-          code=$(cat ci/test-version)
+          code=$(head -1 ci/test-version | tr -dc 0-9)
           at=$(date +%s)
           sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
           sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
