@@ -121,6 +121,14 @@ jobs:
               awk -v s="$sd" 'BEGIN{ if (s+0 < 0.02) { print "GATE FAIL: blank screen"; exit 1 } }' || { FAIL_REASON="blank screen"; return 1; }
             fi
             [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || { FAIL_REASON="the app is not running after start"; return 1; }
+            # the site behind the home can be slow: wait until its rows are really on screen
+            for hw in 1 2 3 4 5 6 7 8; do
+              adb shell uiautomator dump /sdcard/h.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/h.xml 2>/dev/null > h.xml || true
+              if grep -qE "يوتيوب|عرب سيد|يلا شوت|ابحث" h.xml; then echo "home: the rows are on screen (try $hw)"; break; fi
+              echo "home: the rows are not there yet (try $hw)"
+              sleep 10
+            done
             adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g2.png
             adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g3.png
             adb shell input keyevent 22; sleep 2; adb exec-out screencap -p > g4.png
