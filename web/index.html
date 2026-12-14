@@ -1059,17 +1059,46 @@
       '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>';
     document.body.appendChild(p);
     PL = p;
+    try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
     p.querySelector('#pclose').addEventListener('click', closePlayer);
     p.querySelector('#pdl').addEventListener('click', function(){
       try { Android.downloadVideo(watchUrl, title || 'episode'); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
     });
     return true;
   }
+  /* sajo-media: OK = play/pause, right = +30s, left = -30s, on the player that is on screen */
+  window.__sajoYtVideo = function(){
+    var v = document.querySelector('#player video') || document.querySelector('video.html5-main-video');
+    if(!v){ var vs = document.querySelectorAll('video'); for(var i=0;i<vs.length;i++){ if(vs[i].duration > 0){ v = vs[i]; break; } } }
+    return v || null;
+  };
+  window.__sajoAct = function(op, n){
+    try{
+      var v = window.__sajoYtVideo();
+      if(v){
+        if(op === 'toggle'){ if(v.paused){ v.play(); } else { v.pause(); } return v.paused ? 'paused' : 'playing'; }
+        var d = (typeof v.duration === 'number' && v.duration > 0) ? v.duration : 0;
+        var t = (op === 'rel') ? (v.currentTime + n) : n;
+        if(t < 0) t = 0;
+        if(d && t > d) t = d - 0.5;
+        v.currentTime = t;
+        return 'seek ' + Math.round(t);
+      }
+      var f = document.querySelector('#player iframe');
+      if(f && f.contentWindow){
+        var post = function(func, args){ f.contentWindow.postMessage(JSON.stringify({event:'command', func:func, args:args||[]}), '*'); };
+        if(op === 'toggle'){ post('playVideo'); return 'sent play'; }
+        if(op === 'rel'){ post('getCurrentTime'); post(n > 0 ? 'seekTo' : 'seekTo', [Math.max(0, n)]); return 'sent seek'; }
+      }
+      return 'none';
+    }catch(e){ return 'ERR ' + e; }
+  };
   function closePlayer(){
     try { if(window.Android && Android.ytKeep) Android.ytKeep(0); } catch(e){}
     if(!PL) return;
     try { var v = PL.querySelector('video'); if(v){ v.pause(); v.src = ''; } } catch(e){}
     PL.remove(); PL = null;
+    try{ if(window.Android && Android.playerState) Android.playerState(0); }catch(e){}
   }
 
   /* sajo-play2: the in-app player comes first. On the tv the page never leaves for the site page:
@@ -1253,11 +1282,12 @@
     closeSheet();
     var p = document.createElement('div');
     p.id = 'player';
-    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1" ' +
+    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1" ' +
       'allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="flex:1;width:100%;border:0;background:#000"></iframe>' +
       '<div class="pbar"><button id="pclose">✕ قفل</button></div>';
     document.body.appendChild(p);
     PL = p;
+    try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
     p.querySelector('#pclose').addEventListener('click', closePlayer);
     try { if(window.Android && Android.ytKeep) Android.ytKeep(1); } catch(e){}
     log('yt play ' + id + ' ' + t);

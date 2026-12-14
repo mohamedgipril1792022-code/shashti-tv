@@ -930,6 +930,21 @@ public class MainActivity extends Activity {
             final int fc = code;
             if (web != null) web.postDelayed(() -> uiDiag("key" + fc), 900);
         }
+        /* sajo-media: on a youtube watch page the remote drives the video itself */
+        if (ytWatchPage() && customView == null && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            int ym = -1;
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) ym = 0;
+            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) ym = 1;
+            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) ym = 2;
+            if (ym >= 0) {
+                if (ym == 0) { ytMediaCmd("toggle", 0); showMediaBar("\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641"); }
+                else if (ym == 1) { ytMediaCmd("rel", 30); showMediaBar("\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629"); }
+                else { ytMediaCmd("rel", -30); showMediaBar("\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629"); }
+                cursor.setVisibility(View.GONE);
+                return true;
+            }
+        }
         if (ytTvPage() && customView == null && code != KeyEvent.KEYCODE_MENU && code != KeyEvent.KEYCODE_GUIDE) {
             // YouTube TV: the remote drives it exactly like the YouTube app on a TV box (no mouse)
             if (cursor.getVisibility() == View.VISIBLE) cursor.setVisibility(View.GONE);
@@ -1285,7 +1300,8 @@ public class MainActivity extends Activity {
     /** صفحة المشغل نفسها بقت فول سكرين (زر الفول سكرين بتاعها أو __shFs) — بيتحدث من الجافاسكريبت */
     private boolean fsPage = false;
     /** إحنا في وضع المشاهدة: إما اللاعب مكبّر بتاعنا أو الصفحة نفسها في فول سكرين */
-    private boolean playerMode() { return stretched || fsPage; }
+    private volatile boolean pagePlayer = false;   /* sajo-media: a player is open in the page */
+    private boolean playerMode() { return stretched || fsPage || pagePlayer; }
     private android.widget.TextView mediaBar;
     private final Runnable hideBar = () -> { if (mediaBar != null) mediaBar.setVisibility(View.GONE); };
 
@@ -2753,6 +2769,22 @@ public class MainActivity extends Activity {
         for (String d : NAV_OK) if (FilterEngine.onDomain(host, d)) return true;
         return false;
     }
+    /** sajo-media: a youtube watch page (the mobile player the app routes to). */
+    private boolean ytWatchPage() {
+        String u = web == null ? null : web.getUrl();
+        if (u == null || !u.contains("/watch")) return false;
+        return isYt(Uri.parse(u).getHost());
+    }
+
+    /** sajo-media: play/pause and 30s seeks on the video of the page on screen. */
+    private void ytMediaCmd(String op, int d) {
+        String body = op.equals("toggle")
+                ? "var v=window.__sajoYtVideo&&window.__sajoYtVideo();if(!v)return 'none';if(v.paused){v.play();}else{v.pause();}return v.paused?'paused':'playing';"
+                : "var v=window.__sajoYtVideo&&window.__sajoYtVideo();if(!v)return 'none';var t=v.currentTime+(" + d + ");if(t<0)t=0;if(v.duration&&t>v.duration)t=v.duration-0.5;v.currentTime=t;return 'seek'+Math.round(t);";
+        try { web.evaluateJavascript("(function(){" + body + "})()", v -> android.util.Log.i("sajo-media", op + " " + d + " -> " + v)); }
+        catch (Throwable t) { android.util.Log.i("sajo-media", "ERR " + t); }
+    }
+
     private boolean ytTvPage() { String u = web.getUrl(); return ytTv() && u != null && isYt(Uri.parse(u).getHost()) && Uri.parse(u).getPath() != null && Uri.parse(u).getPath().startsWith("/tv"); }
 
     /** YouTube's TV page has no text field: its search screen takes the query in the address hash. */
@@ -3934,6 +3966,10 @@ public class MainActivity extends Activity {
             final String safe = line.replace('\n', ' ').replace('\r', ' ');
             runOnUiThread(() -> { android.util.Log.i("SajoCatalog", safe); MainActivity.this.diag(safe); });
         }
+
+        /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
+        @JavascriptInterface
+        public void playerState(int on) { pagePlayer = (on == 1); }
 
         /** sajo-play2: the in-app player. The page asks for a local url (proxy adds Referer, passes Range). */
         @JavascriptInterface
