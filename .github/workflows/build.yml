@@ -151,95 +151,54 @@ jobs:
             fi
             echo "no JS exception in the log"
             [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || { FAIL_REASON="the app was already gone before the OK press"; return 1; }
-            inside=0
-            before=g4.png
-            for t in 1 2 3; do
-              adb shell input keyevent 23; sleep 7
-              if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
-                adb logcat -d > crash-log.txt || true
-                grep -iE "FATAL|AndroidRuntime|chromium|SIGSEGV|Force finishing" crash-log.txt | tail -40 || true
-                FAIL_REASON="the app stopped after pressing OK"; return 1
-              fi
-              adb exec-out screencap -p > in$t.png
-              rm=$(compare -metric RMSE "$before" in$t.png null: 2>&1 | sed 's/ .*//')
-              echo "inner try $t rmse=${rm:-na}"
-              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-              adb shell cat /sdcard/ui.xml 2>/dev/null > ui$t.xml || true
-              if grep -qE 'شغل|شغّل|متابعة|تحميل|رجوع' ui$t.xml 2>/dev/null; then
-                echo "inner try $t: the inner screen is on the page (button labels found)"
-                inside=1; break
-              fi
-              if [ -n "$rm" ] && awk -v a="$rm" 'BEGIN{ exit !(a+0 >= 1200) }'; then
-                echo "inner try $t: the screen changed a lot, treated as an inner screen"
-                inside=1; break
-              fi
-              adb shell input keyevent 22; sleep 2
-              adb exec-out screencap -p > before$t.png; before=before$t.png
-            done
-            if [ "$inside" = "1" ]; then
-              adb exec-out screencap -p > d1.png
-              adb shell input keyevent 20; sleep 3
-              adb exec-out screencap -p > d2.png
-              dd=$(compare -metric RMSE d1.png d2.png null: 2>&1 | sed 's/ .*//')
-              echo "detail: one down changed the screen by rmse=${dd:-na}"
-              adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
-              adb shell cat /sdcard/ui2.xml 2>/dev/null > ui2.xml || true
-              if grep -qE 'شغل|شغّل' ui2.xml 2>/dev/null; then echo "detail: the play button is on screen"; fi
-              if [ -n "$dd" ] && awk -v a="$dd" 'BEGIN{ exit !(a+0 < 80) }'; then
-                FAIL_REASON="one down on the detail screen did not move the focus"; return 1
-              fi
-              echo "detail screen: one down moved the focus"
-              adb shell input keyevent 22; sleep 2
-              adb exec-out screencap -p > d3.png
-              dr=$(compare -metric RMSE d2.png d3.png null: 2>&1 | sed 's/ .*//')
-              echo "detail: one right changed the screen by rmse=${dr:-na}"
-              if [ -n "$dr" ] && awk -v a="$dr" 'BEGIN{ exit !(a+0 < 80) }'; then
-                FAIL_REASON="right on the detail screen did not move the focus"; return 1
-              fi
-              echo "detail screen: right moved the focus"
-              echo "inner screen opened, Back stayed inside"
-              # sajo-play2: the first-episode button must open the in-app player, with real video bytes behind it.
-              # a detail sheet is recognised only by its own buttons in the a11y dump, walking down the home rows;
-              # a card that opens a website is left with Back and the next row is tried.
-              adb shell input keyevent 4; sleep 3
-              adb shell input keyevent 20; sleep 1
-              adb shell input keyevent 20; sleep 2
-              sheet_ok=0
-              for ct in 1 2 3 4 5 6 7 8 9 10; do
-                adb shell input keyevent 23; sleep 8
-                adb shell uiautomator dump /sdcard/c.xml >/dev/null 2>&1 || true
-                adb shell cat /sdcard/c.xml 2>/dev/null > c.xml || true
-                if grep -qE "▶ شغّل|☆ متابعة|★ بتتابعه|الحلقات \(" c.xml; then
-                  sheet_ok=1; echo "sheet: a movie card opened the detail sheet on try $ct"; break
-                fi
-                echo "sheet: card try $ct did not open a detail sheet"
-                adb shell input keyevent 4; sleep 2
-                adb shell input keyevent 20; sleep 2
-              done
-              if [ "$sheet_ok" != "1" ]; then FAIL_REASON="no movie card opened a detail sheet"; return 1; fi
-              player_ok=0
-              for pt in 1 2; do
-                adb logcat -c
-                adb shell input keyevent 23; sleep 14
-                if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
-                  adb logcat -d > play-crash.txt || true
-                  grep -iE "FATAL|AndroidRuntime" play-crash.txt | tail -20 || true
-                  FAIL_REASON="the app stopped when the play button was pressed"; return 1
-                fi
-                adb exec-out screencap -p > p$pt.png
-                adb logcat -d > play-log.txt || true
-                grep -E "SajoV2|sajo-play|CONSOLE" play-log.txt | tail -25 || true
-                if grep -qE "proxy code=2[0-9][0-9]" play-log.txt; then player_ok=1; break; fi
-                echo "player try $pt: the in-app player did not open"
-              done
-              if [ "$player_ok" != "1" ]; then FAIL_REASON="the play button did not open the in-app player with video"; return 1; fi
-              adb shell uiautomator dump /sdcard/pl.xml >/dev/null 2>&1 || true
-              adb shell cat /sdcard/pl.xml 2>/dev/null > pl.xml || true
-              if grep -qE "قفل|تحميل الحلقة" pl.xml 2>/dev/null; then echo "player: the in-app player buttons are on screen"; fi
-              echo "player: the in-app player opened and the proxy served the video"
-            else
-              FAIL_REASON="no inner screen opened from the first three cards"; return 1
+            # sajo-selftest: the app carries its own one-card catalogue, so the gate walks the real
+            # path with the remote instead of hunting for a card on an external site.
+            adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
+            sleep 3
+            adb logcat -c
+            adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 >/dev/null
+            sleep 14
+            adb exec-out screencap -p > st0.png
+            adb shell uiautomator dump /sdcard/st1.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/st1.xml 2>/dev/null > st1.xml || true
+            if ! grep -q "اختبار المشغل" st1.xml; then FAIL_REASON="the self-test card is not on screen"; return 1; fi
+            echo "selftest: the local card is on screen"
+            adb shell input keyevent 23; sleep 6
+            adb shell uiautomator dump /sdcard/st2.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/st2.xml 2>/dev/null > st2.xml || true
+            if ! grep -q "▶ شغّل" st2.xml; then FAIL_REASON="the detail screen did not open from the card"; return 1; fi
+            echo "selftest: the detail screen opened with the play button"
+            adb logcat -c
+            adb shell input keyevent 23; sleep 14
+            adb exec-out screencap -p > st-play.png
+            adb logcat -d > st-play.txt || true
+            grep -E "sajo-play|sajo-key" st-play.txt | tail -12 || true
+            if ! grep -qE "proxy code=2[0-9][0-9]" st-play.txt; then FAIL_REASON="the in-app player did not open the video (no proxy bytes)"; return 1; fi
+            echo "selftest: the in-app player opened and the proxy served the video"
+            adb logcat -c
+            adb shell input keyevent 23; sleep 5
+            adb logcat -d > st-pause.txt || true
+            grep -E "sajo-key" st-pause.txt | tail -6 || true
+            if ! grep -q "act toggle 0" st-pause.txt || ! grep -q "paused" st-pause.txt; then FAIL_REASON="OK did not pause the video"; return 1; fi
+            echo "selftest: OK paused the video"
+            adb logcat -c
+            adb shell input keyevent 22; sleep 4
+            adb logcat -d > st-right.txt || true
+            grep -E "sajo-key" st-right.txt | tail -6 || true
+            if ! grep -q "act rel 30" st-right.txt; then FAIL_REASON="right did not seek +30s"; return 1; fi
+            echo "selftest: right seeked +30s"
+            adb logcat -c
+            adb shell input keyevent 21; sleep 4
+            adb logcat -d > st-left.txt || true
+            grep -E "sajo-key" st-left.txt | tail -6 || true
+            if ! grep -q "act rel -30" st-left.txt; then FAIL_REASON="left did not seek -30s"; return 1; fi
+            echo "selftest: left seeked -30s"
+            adb exec-out screencap -p > st1.png
+            adb shell input keyevent 4; sleep 4
+            if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+              FAIL_REASON="Back left the app from the player"; return 1
             fi
+            echo "selftest: Back stayed inside the app"
             return 0
           }
           attempt=1
@@ -261,7 +220,7 @@ jobs:
             esac
           done
           [ "$ok" = "1" ] || { echo "GATE FAIL: $FAIL_REASON (twice)"; exit 1; }
-          echo "GATE PASS: no blank screen, the focus moves, the in-app player opens with video, no JS error, and Back stays inside when an inner screen opened"
+          echo "GATE PASS: no blank screen, the focus moves, no JS error, and the local self-test walked card -> detail -> player -> pause -> seek 30s"
           SH
           cat gate.sh
       - name: Gate - run the check on the emulator
@@ -280,12 +239,15 @@ jobs:
             g2.png
             g3.png
             g4.png
-            p1.png
-            p2.png
-            pl.xml
-            c.xml
-            play-log.txt
-            card-log.txt
+            st0.png
+            st1.png
+            st-play.png
+            st1.xml
+            st2.xml
+            st-play.txt
+            st-pause.txt
+            st-right.txt
+            st-left.txt
             gate-sha.txt
             gate.log
       - name: Gate - publish the check to the shots tag so a failure can be read
@@ -301,12 +263,15 @@ jobs:
             g2.png
             g3.png
             g4.png
-            p1.png
-            p2.png
-            pl.xml
-            c.xml
-            play-log.txt
-            card-log.txt
+            st0.png
+            st1.png
+            st-play.png
+            st1.xml
+            st2.xml
+            st-play.txt
+            st-pause.txt
+            st-right.txt
+            st-left.txt
             gate-sha.txt
             gate.log
       - name: Keep this version in a release of its own
