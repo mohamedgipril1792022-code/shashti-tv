@@ -1,0 +1,62 @@
+name: Sajo - the gear is drawn in the page, not as a font character
+on:
+  push:
+    branches: [sajo-gear]
+    paths:
+      - .github/workflows/sajo-gear.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the gear icon
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-gear" in s:
+              print("already patched"); raise SystemExit(0)
+
+          svg = ('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" '
+                 'stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/>'
+                 '<path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 '
+                 '1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83'
+                 'l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87'
+                 'l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 '
+                 '1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4'
+                 'h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>')
+
+          old = '<div class="gear" id="gear" title="الإعدادات">⚙</div>'
+          new = '<div class="gear" id="gear" title="الإعدادات">' + svg + '</div>'
+          if s.count(old) != 1:
+              raise SystemExit("gear html anchor %d" % s.count(old))
+          s = s.replace(old, new, 1)
+
+          css_anchor = "  .search{max-width:none}"
+          css_new = NL.join([
+              "  .search{max-width:none}",
+              "  /* sajo-gear: أيقونة الترس بقت SVG جوه الصفحة، لأن الحرف ⚙ مش موجود في خط التلفزيون */",
+              "  .gear svg{display:block; width:22px; height:22px}",
+              "  .gear{display:flex; align-items:center; justify-content:center}",
+          ])
+          if s.count(css_anchor) != 1:
+              raise SystemExit("gear css anchor %d" % s.count(css_anchor))
+          s = s.replace(css_anchor, css_new, 1)
+
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-gear" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "The gear is an inline SVG so the TV font cannot leave it empty (sajo-gear)"; git push origin HEAD:main; fi
+          git log --oneline -1
