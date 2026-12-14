@@ -32,17 +32,6 @@
   /* ---------- الشكل المتفرد ---------- */
   body.light header{background:linear-gradient(180deg,#ffffff 62%,rgba(255,255,255,.92)); border-bottom:1px solid #e3eaf3}
   #heroWrap{margin:4px 0 6px}
-  /* sajo-brand: SAJO TV في نص الشاشة فوق الصفوف، حروف ملزوقة، بتتكتب حرف ورا التاني أول مرة بس */
-  #brandRow{display:flex; align-items:center; justify-content:center; gap:0; padding:12px 0 8px;
-    font-weight:900; font-size:28px; letter-spacing:0; word-spacing:0; line-height:1.1; pointer-events:none}
-  #brandRow .bw{display:inline-flex; letter-spacing:0; word-spacing:0}
-  #brandRow .tv{color:var(--gold); margin-inline-start:12px}
-  #brandRow .bl{display:inline-block; opacity:0; transform:translateY(8px);
-    transition:opacity .18s ease, transform .18s ease}
-  #brandRow .bl.on{opacity:1; transform:none}
-  #brandRow.done .bl{opacity:1; transform:none; transition:none}
-  body.phone #brandRow{font-size:23px; padding:10px 0 6px}
-  #brandRow{direction:ltr; unicode-bidi:isolate}   /* sajo-brand4: الصفحة rtl، والاسم لازم يتقري من الشمال لليمين */
   .hero{position:relative; height:240px; border-radius:22px; overflow:hidden; background:var(--row);
     border:2px solid transparent; transition:transform .18s, border-color .18s}
   .hero img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.92}
@@ -81,6 +70,17 @@
     padding:14px 34px; background:linear-gradient(180deg,#0b0f14 62%,rgba(11,15,20,.86));
     flex-wrap:wrap; min-width:0; max-width:100%}
   .brand{font-weight:900; font-size:26px} .brand span{color:var(--accent)}
+  /* sajo-home: اللوجو فوق على اليمين بنفس ألوان الأيقونة، والبحث تحته */
+  header{flex-direction:column; align-items:stretch; gap:10px; padding:12px 34px}
+  header .hrow{display:flex; align-items:center; justify-content:space-between; gap:14px}
+  .logo{display:flex; align-items:baseline; gap:1px; font-weight:900; font-size:31px;
+    direction:ltr; letter-spacing:0; line-height:1.05}
+  .logo .l1{color:#ff8a3d} .logo .l2{color:#9b7bff} .logo .l3{color:#3fc6d4} .logo .l4{color:#ff6fae}
+  .logo .tv{font-size:13px; font-weight:900; color:#7a86ff; border:2px solid #7a86ff;
+    border-radius:8px; padding:1px 7px; margin-inline-start:9px; align-self:center}
+  .search{max-width:none}
+  body.phone .logo{font-size:24px}
+  body.phone .search{flex:1 1 auto; order:0}
   .search{flex:1 1 220px; min-width:0; max-width:640px; display:flex; align-items:center; gap:10px;
     background:var(--row); border:2px solid transparent; border-radius:14px; padding:10px 16px}
   .search.focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(255,213,79,.18)}
@@ -229,9 +229,11 @@
 <body>
 <div id="app">
   <header>
-    <div class="brand">ساجو<span>.</span></div>
+    <div class="hrow">
+      <div class="logo" aria-label="Sajo TV"><span class="l1">S</span><span class="l2">a</span><span class="l3">j</span><span class="l4">o</span><span class="tv">TV</span></div>
+      <div class="gear" id="gear" title="الإعدادات">⚙</div>
+    </div>
     <div class="search" id="searchBox"><input id="q" placeholder="ابحث في المحفوظ أو الموقع…" autocomplete="off"></div>
-    <div class="gear" id="gear" title="الإعدادات">⚙</div>
   </header>
   <div id="banner"><span id="bannerText"></span><button class="btn foc" id="bannerBtn">بدّل الموقع الأساسي</button></div>
   <main id="rows"></main>
@@ -907,27 +909,20 @@
     var oldH = document.getElementById('heroWrap');
     if(oldH) oldH.parentNode.removeChild(oldH);
     HERO = null;
-    /* sajo-brand: SAJO TV في نص الشاشة، حروف ملزوقة، بتتكتب حرف ورا التاني أول مرة بس */
-    var oldB = document.getElementById('brandRow');
-    if(oldB) oldB.parentNode.removeChild(oldB);
-    var br = document.createElement('div');
-    br.id = 'brandRow';
-    br.innerHTML = '<span class="bw">' +
-      '<span class="bl">S</span><span class="bl">A</span><span class="bl">J</span><span class="bl">O</span>' +
-      '</span><span class="bw tv">' +
-      '<span class="bl">T</span><span class="bl">V</span></span>';
-    ROWS_EL.insertBefore(br, ROWS_EL.firstChild);   /* sajo-brand3: جوه الصفوف مش قبلها، عشان الشريط الثابت ما يغطيهاش */
-    if(window.__brandDone){
-      br.classList.add('done');
-    } else {
-      window.__brandDone = 1;
-      var bls = br.querySelectorAll('.bl');
-      for(var bi=0; bi<bls.length; bi++){
-        (function(el, ix){ setTimeout(function(){ el.classList.add('on'); }, 100 * (ix + 1)); })(bls[bi], bi);
-      }
-    }
     siteOk();
 
+    /* sajo-home: مواقعي أول صف، ويوتيوب أول خانة فيه */
+    var ms = mySites();
+    if(ms.length){
+      ms = ms.slice().sort(function(x, y){
+        var ax = /youtube|يوتيوب/i.test((x.t || '') + ' ' + (x.u || '')) ? 0 : 1;
+        var ay = /youtube|يوتيوب/i.test((y.t || '') + ' ' + (y.u || '')) ? 0 : 1;
+        return ax - ay;
+      });
+      var rm = addRow('مواقعي');
+      rm.loaded = true;
+      fillRow(rm, ms);
+    }
     var fl = follows();
     if(fl.length){
       var rf = addRow('بتتابع');
@@ -940,9 +935,7 @@
     r1.loaded = true;
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
 
-    var ry = addRow('يوتيوب');
-    ry.loaded = true;
-    fillRow(ry, [{ u:'#yt', t:'ابحث في يوتيوب', p:'', yt:1 }]);
+
 
     MROW = addRow('مباريات اليوم');
     MROW.loaded = true;
@@ -983,12 +976,7 @@
       row.pending = base() + pair[1];
     });
 
-    var ms = mySites();
-    if(ms.length){
-      var rm = addRow('مواقعي');
-      rm.loaded = true;
-      fillRow(rm, ms);
-    }
+
 
     var io = new IntersectionObserver(function(entries){
       entries.forEach(function(en){
