@@ -867,12 +867,10 @@
     rows = [];
     ROWS_EL.innerHTML = '';
     heroFilled = false;
+    /* sajo-phone4: الهيرو/المعاينة اتشال خالص، فون وبوكس: الصفحة تبدأ بالصفوف */
     var oldH = document.getElementById('heroWrap');
     if(oldH) oldH.parentNode.removeChild(oldH);
-    var hw = document.createElement('div'); hw.id = 'heroWrap';
-    ROWS_EL.parentNode.insertBefore(hw, ROWS_EL);
-    HERO = { el:hw, strip:hw, items:[], loaded:true };
-    rows.push(HERO);
+    HERO = null;
     siteOk();
 
     var fl = follows();
@@ -991,7 +989,7 @@
     get(it.u).then(function(html){
       var d = parseTitle(html);
       var t = (d && d.t) || it.t;
-      var poster = (d && d.poster) || it.p;
+      var poster = it.p || (d && d.poster) || '';   /* sajo-phone4: بوستر الكارت اللي اتضغط هو الأول */
       var story = (d && d.story) || '';
       var watch = (d && d.watch) || (it.u.replace(/\/$/, '') + '/watch/');
       var q = (d && d.quals && d.quals.length) ? d.quals.sort().slice(-1)[0] : '';
@@ -1008,6 +1006,7 @@
         '<div class="acts">' +
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
+          (PHONE ? '<button class="big alt foc" id="dl1">⬇ تحميل</button>' : '') +   /* sajo-phone4 */
         '</div>' +
         /* sajo-ep2: a card with nothing on it is not shown at all, and an empty episodes row is
            hidden with its counter. The focus list only takes what is really on screen. */
@@ -1037,19 +1036,11 @@
         this.classList.toggle('on', on);
         say(on ? 'تمت الإضافة لبتتابع' : 'شلناه من بتتابع');
       });
-      if(PHONE){
-        var bar = document.createElement('div');
-        bar.id = 'playBar';
-        bar.className = 'on';
-        bar.innerHTML = '<button class="big" id="play2">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
-          '<button class="big alt" id="dl2">⬇ تحميل</button>';
-        bar.querySelector('#dl2').addEventListener('click', function(){
-          try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
-        });
-        document.body.appendChild(bar);
-        bar.querySelector('#play2').addEventListener('click', function(){ if(!playWatch(watch, t)){ log('play fallback page ' + watch); say('بفتح الصفحة…'); location.href = watch; } });
-        sheet.style.paddingBottom = '120px';
-      }
+      /* sajo-phone4: شريط الأزرار المكرر اتشال، والتحميل بقى في نفس صف شغّل/متابعة */
+      var dl1 = sheet.querySelector('#dl1');
+      if(dl1) dl1.addEventListener('click', function(){
+        try { Android.downloadVideo(watch, t); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
+      });
       setFocus(sheet.querySelector('.back'));
       cur = { r:0, i:0 };
     });
