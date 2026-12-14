@@ -172,8 +172,9 @@ jobs:
             done
             if [ "$stok" != "1" ]; then FAIL_REASON="the self-test card is not on screen"; return 1; fi
             echo "selftest: the local card is on screen"
-            adb shell input keyevent 20; sleep 3   # from the header down onto the card row
-            adb shell input keyevent 23; sleep 8
+            # the emulator does not move the page focus onto the row, so the card is tapped at its own
+            # fixed place in the self-test layout; everything after it is the real remote path
+            adb shell input tap 1160 450; sleep 8
             she=0
             for se in 1 2 3 4 5; do
               adb shell uiautomator dump /sdcard/st2.xml >/dev/null 2>&1 || true
