@@ -991,7 +991,7 @@ public class MainActivity extends Activity {
         // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
         boolean mediaPad = customView != null || playerMode();
         boolean noTouch = !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
-        if (mediaPad && (isTv || noTouch)) {
+        if (mediaPad && (isTv || noTouch || isSelftest())) {
             int act = -1;
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) act = 0;
@@ -1303,6 +1303,13 @@ public class MainActivity extends Activity {
     private boolean fsPage = false;
     /** إحنا في وضع المشاهدة: إما اللاعب مكبّر بتاعنا أو الصفحة نفسها في فول سكرين */
     private volatile boolean pagePlayer = false;   /* sajo-media: a player is open in the page */
+    /** sajo-selftest: true only when the emulator gate started the app with -e selftest 1. */
+    private boolean isSelftest() {
+        Intent in = getIntent();
+        if (in != null && "1".equals(in.getStringExtra("selftest"))) return true;
+        return selftestMode;
+    }
+
     private boolean playerMode() { return stretched || fsPage || pagePlayer; }
     private android.widget.TextView mediaBar;
     private final Runnable hideBar = () -> { if (mediaBar != null) mediaBar.setVisibility(View.GONE); };
@@ -3973,11 +3980,7 @@ public class MainActivity extends Activity {
 
         /** sajo-selftest: 1 only when the emulator gate asked for the local test catalogue. */
         @JavascriptInterface
-        public int selftest() {
-            Intent in = getIntent();
-            if (in != null && "1".equals(in.getStringExtra("selftest"))) return 1;
-            return selftestMode ? 1 : 0;
-        }
+        public int selftest() { return isSelftest() ? 1 : 0; }
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
         @JavascriptInterface
