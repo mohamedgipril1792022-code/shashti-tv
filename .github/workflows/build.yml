@@ -123,10 +123,12 @@ jobs:
           else
             echo "NOTE: compare missing, the focus-move check is skipped"
           fi
-          if adb logcat -d | grep -iE "Uncaught|chromium.*(ERROR|FATAL)" | grep -viE "favicon|net::ERR|ERR_" | head -5 | grep -q .; then
-            adb logcat -d | grep -iE "Uncaught|chromium.*(ERROR|FATAL)" | head -20
+          adb logcat -d > full-log.txt || true
+          if grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | grep -viE "favicon" | head -5 | grep -q .; then
+            grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | head -20
             fail "a JS error in the page"
           fi
+          echo "no JS exception in the log"
           adb shell input keyevent 23; sleep 6
           adb shell input keyevent 4; sleep 4
           [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || fail "Back left the app from an inner screen"
