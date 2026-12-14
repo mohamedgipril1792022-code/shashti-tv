@@ -1,0 +1,69 @@
+name: Sajo v2 - phone layout in the same page (TV untouched)
+on:
+  push:
+    branches: [sajo-phone]
+    paths:
+      - .github/workflows/sajo-phone.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Patch the phone layer
+        run: |
+          python3 - <<'PY'
+          import io
+          NL = "\n"
+          p = "web/index.html"
+          s = io.open(p, encoding="utf-8").read()
+          if "sajo-phone" in s:
+              print("already patched"); raise SystemExit(0)
+
+          anchor_css = "  body.phone .card:active{transform:scale(.97)}"
+          css = NL.join([
+              "  body.phone .card:active{transform:scale(.97)}",
+              "  /* sajo-phone: الشريط ثابت فوق، الهيرو بانر صغير، ومقاسات لمس مريحة. كل ده على الفون بس. */",
+              "  body.phone header{position:fixed; inset-inline:0; top:0; z-index:60; padding:8px 12px; gap:8px;",
+              "    background:linear-gradient(180deg,#0b0f14 78%,rgba(11,15,20,.94)); box-shadow:0 6px 18px rgba(0,0,0,.35)}",
+              "  body.phone .hero{height:150px; border-radius:16px}",
+              "  body.phone .hero .hi{padding:10px 14px}",
+              "  body.phone .hero h1{font-size:19px; line-height:1.25}",
+              "  body.phone .hero .k{font-size:11px}",
+              "  body.phone .hero .ok{padding:8px 16px; font-size:15px}",
+              "  body.phone .strip{-webkit-overflow-scrolling:touch}",
+              "  body.phone .strip.hstrip{scroll-snap-type:x mandatory}",
+              "  body.phone .row h2{font-size:17px}",
+              "  @media (max-width:420px){ body.phone .strip{grid-template-columns:repeat(2,minmax(0,1fr))} }",
+          ])
+          if s.count(anchor_css) != 1:
+              raise SystemExit("css anchor %d" % s.count(anchor_css))
+          s = s.replace(anchor_css, css, 1)
+
+          anchor_js = "  document.body.classList.toggle('phone', PHONE);"
+          js = NL.join([
+              "  document.body.classList.toggle('phone', PHONE);",
+              "  /* sajo-phone: الشريط بقى ثابت، فالصفحة لازم تعرف ارتفاعه عشان ما يغطيش أول صف */",
+              "  if(PHONE){",
+              "    var _hd = document.querySelector('header');",
+              "    var _fixTop = function(){ try { var mn = document.querySelector('main'); if(_hd && mn) mn.style.paddingTop = (_hd.offsetHeight + 10) + 'px'; } catch(e){} };",
+              "    _fixTop(); window.addEventListener('resize', _fixTop); setTimeout(_fixTop, 600); setTimeout(_fixTop, 1600);",
+              "  }",
+          ])
+          if s.count(anchor_js) != 1:
+              raise SystemExit("js anchor %d" % s.count(anchor_js))
+          s = s.replace(anchor_js, js, 1)
+          io.open(p, "w", encoding="utf-8").write(s)
+          print("patched")
+          PY
+          grep -c "sajo-phone" web/index.html
+          git config user.name "sajo-build"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then echo "already on main"; else git commit -m "Phone layout in the same page: fixed header, banner hero, touch sizes; the TV stays as it is (sajo-phone)"; git push origin HEAD:main; fi
+          git log --oneline -1
