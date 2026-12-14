@@ -1,0 +1,37 @@
+name: sajo-v2 preview
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'build run to take the APK from'
+        required: true
+        default: '49277152307'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: shashti-tv-apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Show what was taken
+        run: |
+          ls -l
+          sha256sum shashti-tv.apk | tee sha.txt
+      - name: Publish to the v2 preview tag
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2
+          name: Sajo TV preview v2
+          body: |
+            نسخة معاينة فيها إصلاح المشغل الداخلي (زرار «شغّل» بيفتح المشغل جوه التطبيق).
+            دي **مش** النسخة اللي على latest.
+          prerelease: true
+          make_latest: false
+          files: |
+            shashti-tv.apk
+            sha.txt
