@@ -1,0 +1,56 @@
+name: sajo-settings patch
+on:
+  push:
+    branches: [sajo-settings]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: apply
+        run: |
+          python3 -c "
+          import base64
+          b=''.join([
+          'aW1wb3J0IGlvCgpIVCA9ICcuL3dlYi9pbmRleC5odG1sJwpzID0gaW8ub3BlbihIVCwgZW5jb2Rpbmc9J3V0Zi04JykucmVhZCgp',
+          'CgppZiAnc2Fqby1zZXR0aW5ncycgaW4gczoKICAgIHByaW50KCdIVDogYWxyZWFkeSBwYXRjaGVkJykKZWxzZToKICAgICMgMSkg',
+          'dGhlIGdlYXIgYW5kIGV2ZXJ5IGhlYWRlciBpdGVtIG11c3Qgc2hvdyB0aGUgZm9jdXMgdGhlIGNhcmRzIHVzZQogICAgb2xkX2Nz',
+          'cyA9ICcgIC5nZWFyLmZvY3Vze2JvcmRlci1jb2xvcjp2YXIoLS1nb2xkKTsgYmFja2dyb3VuZDojMWIyNDMxfScKICAgIGFzc2Vy',
+          'dCBzLmNvdW50KG9sZF9jc3MpID09IDEsICgnZ2VhciBjc3MnLCBzLmNvdW50KG9sZF9jc3MpKQogICAgbmV3X2NzcyA9ICgnICAu',
+          'Z2Vhci5mb2N1c3tib3JkZXItY29sb3I6dmFyKC0tZ29sZCk7IGJhY2tncm91bmQ6IzI0MzA0MDsgb3V0bGluZTozcHggc29saWQg',
+          'I2ZmY2Y0MDsgb3V0bGluZS1vZmZzZXQ6M3B4OyBib3gtc2hhZG93OjAgMCAwIDZweCByZ2JhKDI1NSwyMDcsNjQsLjE4KX0gICAv',
+          'KiBzYWpvLXNldHRpbmdzICovXG4nCiAgICAgICAgICAgICAgICcgIGJvZHkubGlnaHQgLmdlYXIuZm9jdXN7YmFja2dyb3VuZDoj',
+          'ZTZlZWZifVxuJwogICAgICAgICAgICAgICAnICAuc2VhcmNoLmZvY3Vze291dGxpbmU6M3B4IHNvbGlkICNmZmNmNDA7IG91dGxp',
+          'bmUtb2Zmc2V0OjNweH0nKQogICAgcyA9IHMucmVwbGFjZShvbGRfY3NzLCBuZXdfY3NzLCAxKQoKICAgICMgMikgYSBzY3JlZW4g',
+          'd2l0aCBubyBhY3RzL2VwaXNvZGVzIHJvd3MgKHRoZSBzZXR0aW5ncykgc3RpbGwgbmF2aWdhdGVzLCBpbiBvbmUgbGlzdAogICAg',
+          'YW5jaG9yID0gIiAgZnVuY3Rpb24gc2hlZXROYXYoZGlyKXsiCiAgICBhc3NlcnQgcy5jb3VudChhbmNob3IpID09IDEsICgnc2hl',
+          'ZXROYXYnLCBzLmNvdW50KGFuY2hvcikpCiAgICBpbnMgPSAoCiAgICAgICAgIiAgZnVuY3Rpb24gc2hlZXROYXYoZGlyKXtcbiIK',
+          'ICAgICAgICAiICAgIHZhciByb3dzMCA9IHNoZWV0TmF2Um93cygpO1xuIgogICAgICAgICIgICAgaWYocm93czAubGVuZ3RoIDwg',
+          'Mil7ICAgLyogc2Fqby1zZXR0aW5nczog2KfZhNil2LnYr9in2K/Yp9iqINmF2KfZhNmH2KfYtCDYtdmB2YjZgdiMINmB2KfZhNiq',
+          '2YbZgtmEINmC2KfZitmF2Kkg2YjYp9it2K/YqSDZgdmI2YIv2KrYrdiqICovXG4iCiAgICAgICAgIiAgICAgIHZhciBsaXN0MCA9',
+          'IGZvY3VzYWJsZXMoKTtcbiIKICAgICAgICAiICAgICAgaWYobGlzdDAubGVuZ3RoIDwgMikgcmV0dXJuIGZhbHNlO1xuIgogICAg',
+          'ICAgICIgICAgICB2YXIgY3VyMCA9IGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IoJy5mb2N1cycpO1xuIgogICAgICAgICIgICAgICB2',
+          'YXIgazAgPSBsaXN0MC5pbmRleE9mKGN1cjApO1xuIgogICAgICAgICIgICAgICBpZihrMCA8IDApIGswID0gMDtcbiIKICAgICAg',
+          'ICAiICAgICAgdmFyIHN0ZXAwID0gKGRpciA9PT0gJ3VwJyB8fCBkaXIgPT09ICdsZWZ0JykgPyAtMSA6IDE7XG4iCiAgICAgICAg',
+          'IiAgICAgIHZhciBuMCA9IE1hdGgubWF4KDAsIE1hdGgubWluKGxpc3QwLmxlbmd0aCAtIDEsIGswICsgc3RlcDApKTtcbiIKICAg',
+          'ICAgICAiICAgICAgaWYobjAgPT09IGswKSByZXR1cm4gZmFsc2U7XG4iCiAgICAgICAgIiAgICAgIHNldEZvY3VzKGxpc3QwW24w',
+          'XSk7XG4iCiAgICAgICAgIiAgICAgIHJldHVybiB0cnVlO1xuIgogICAgICAgICIgICAgfSIKICAgICkKICAgIHMgPSBzLnJlcGxh',
+          'Y2UoYW5jaG9yLCBpbnMsIDEpCgogICAgaW8ub3BlbihIVCwgJ3cnLCBlbmNvZGluZz0ndXRmLTgnLCBuZXdsaW5lPSdcbicpLndy',
+          'aXRlKHMpCiAgICBwcmludCgnSFQ6IHBhdGNoZWQnKQpwcmludCgnZG9uZScpCg=='
+          ])
+          exec(base64.b64decode(b).decode())
+          "
+      - name: commit
+        run: |
+          git config user.name "sajo-bot"
+          git config user.email "sajo-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; exit 0; fi
+          git commit -m "sajo-settings: the settings screen navigates and the gear shows its focus"
+          git push origin HEAD:main
