@@ -9,7 +9,7 @@ adb shell wm size 1280x720; adb shell wm density 213
 adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
 timeout 60 adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1; sleep 25
 # ---- 1) play the test film a little so it lands in continue watching
-adb shell input tap 1160 450; sleep 8; k 23 3; k 23 2; k 4 3; k 4 3; k 4 4
+adb shell input tap 1160 450; sleep 8; k 23 5; k 23 2; adb logcat -d | grep -E "sajo-key: act|progress|cw" | tail -4 | sed "s/^/PLAY: /"; k 4 3; k 4 3; k 4 4
 shot h1-home; txt h1-home HOME1
 adb logcat -c
 for i in 1 2 3; do k 20 1; done
