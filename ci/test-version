@@ -1,2 +1,2 @@
 1543
-# 2026-12-15 round 4 (b): our own player is back and improved — it catches the real stream (m3u8/mp4) from the site page in a hidden view and plays it with hls.js; plus long OK delete, seek time, 5-minute rule, watched bar, voice, rtl settings, row end
+# round 4 (b2): build fix
