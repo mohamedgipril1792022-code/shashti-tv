@@ -1074,9 +1074,9 @@ public class MainActivity extends Activity {
                         okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); okUp = false;
                         /* sajo-cwdel2: many remotes send no repeats while OK is held, so a timer judges the hold too */
                         web.removeCallbacks(longOkRun);
-                        web.postDelayed(longOkRun, 550);
+                        web.postDelayed(longOkRun, 420);
                     }
-                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 450) longOkRun.run();
+                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 380) longOkRun.run();
                     return true;
                 }
                 if (e.getAction() == KeyEvent.ACTION_UP) {
@@ -1084,7 +1084,7 @@ public class MainActivity extends Activity {
                     web.removeCallbacks(longOkRun);
                     final long dt = okDownTime; final int okc = code;
                     // a remote that sends the press late: the time between down and up still tells a hold
-                    if (!okLongDone && okDownTime != 0 && e.getEventTime() - okDownTime >= 550) longOkRun.run();
+                    if (!okLongDone && okDownTime != 0 && e.getEventTime() - okDownTime >= 420) longOkRun.run();
                     if (okLongDone) {
                         // not on a card: the long press is an ordinary press after all
                         web.postDelayed(() -> {
