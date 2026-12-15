@@ -96,6 +96,9 @@ public class MainActivity extends Activity {
     private volatile boolean okHeld = false, okLongDone = false;
     private long okDownTime = 0;
     private volatile boolean okUp = true;
+    private volatile int okAnswer = 0;          // 0 waiting for the page, 1 it asked, 2 not on a card
+    private volatile boolean okUpWaiting = false;
+    private int okCode = KeyEvent.KEYCODE_DPAD_CENTER;
     private final Runnable longOkRun = () -> {
         if (okLongDone) return;
         okLongDone = true;
@@ -109,14 +112,11 @@ public class MainActivity extends Activity {
         });
     };
     /** sajo-cwdel3: what OK held down does once it is let go (only after the page has answered) */
-    private volatile int okAnswer = 0;          // 0 waiting for the page, 1 it asked, 2 not on a card
-    private volatile boolean okUpWaiting = false;
     private void okFinish() {
         final long dt = okDownTime; final int okc = okCode;
         if (okAnswer == 2) { web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, okc, 0)); web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, okc, 0)); }
         okHeld = false; okLongDone = false;
     }
-    private int okCode = KeyEvent.KEYCODE_DPAD_CENTER;
     private long lastPlayerTap = 0, pressStart = 0, lastToast = 0, lastMediaOk = 0, lastOkUp = 0;
     /** sajo-full: the page whose full screen the user left with Back (no automatic full screen there again) */
     private String autoFsOff = null, autoFsDone = null;
