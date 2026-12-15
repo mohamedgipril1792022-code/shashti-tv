@@ -1405,6 +1405,29 @@ public class MainActivity extends Activity {
         try { return new org.json.JSONObject(getSharedPreferences("adblock", MODE_PRIVATE).getString("watch", "{}")); }
         catch (Exception e) { return new org.json.JSONObject(); }
     }
+    /** sajo-cwgone: what he took off continue watching: key -> {t: where it was, at: when} (kept 60 days) */
+    private org.json.JSONObject watchGone() {
+        try { return new org.json.JSONObject(getSharedPreferences("adblock", MODE_PRIVATE).getString("watchgone", "{}")); }
+        catch (Exception e) { return new org.json.JSONObject(); }
+    }
+    private void putGone(org.json.JSONObject gone) {
+        try {
+            long old = System.currentTimeMillis() - 60L * 24 * 3600 * 1000;
+            java.util.ArrayList<String> drop = new java.util.ArrayList<>();
+            java.util.Iterator<String> it = gone.keys();
+            while (it.hasNext()) { String k = it.next(); org.json.JSONObject g = gone.optJSONObject(k); if (g == null || g.optLong("at") < old) drop.add(k); }
+            for (String k : drop) gone.remove(k);
+            getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watchgone", gone.toString()).commit();
+        } catch (Exception ignored) { }
+    }
+    private static void goneAdd(org.json.JSONObject gone, String k, double t) {
+        if (k == null || k.isEmpty()) return;
+        try {
+            org.json.JSONObject g = gone.optJSONObject(k);
+            double t0 = g == null ? 0 : g.optDouble("t", 0);
+            gone.put(k, new org.json.JSONObject().put("t", Math.max(t, t0)).put("at", System.currentTimeMillis()));
+        } catch (Exception ignored) { }
+    }
 
     private synchronized void saveWatch(String url, double t, double d, String title, String next) {
         saveWatch(url, t, d, title, next, "");
@@ -1415,6 +1438,15 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject all = watchAll();
             org.json.JSONObject o = all.optJSONObject(url);
+            /* sajo-cwgone: a video he took off the list stays off, unless he really watches on (2 minutes past where it was) */
+            if (o == null) {
+                org.json.JSONObject gone = watchGone();
+                org.json.JSONObject g = gone.optJSONObject(url);
+                if (g != null) {
+                    if (t <= g.optDouble("t", 0) + 120) return;
+                    gone.remove(url); putGone(gone);
+                }
+            }
             /* sajo-cw5: a minute's peek does not crowd the list: a video joins it after 5 minutes (one already there keeps updating) */
             if (o == null && t < (minDur(url) <= 3 ? 1 : 300)) return;
             if (o == null) o = new org.json.JSONObject();
@@ -4330,20 +4362,60 @@ public class MainActivity extends Activity {
             try {
                 org.json.JSONArray ka = new org.json.JSONArray(keysJson);
                 java.util.HashSet<String> want = new java.util.HashSet<>();
-                for (int i = 0; i < ka.length(); i++) { String k = normKey(ka.optString(i)); if (k != null) want.add(k); }
+                java.util.ArrayList<String> titles = new java.util.ArrayList<>();
+                for (int i = 0; i < ka.length(); i++) {
+                    String raw = ka.optString(i);
+                    if (raw.startsWith("title:")) { titles.add(raw); continue; }
+                    want.add(raw);
+                    String k = normKey(raw); if (k != null) want.add(k);
+                }
                 synchronized (MainActivity.this) {
-                    org.json.JSONObject all = watchAll();
+                    org.json.JSONObject all = watchAll(), gone = watchGone();
                     java.util.ArrayList<String> drop = new java.util.ArrayList<>();
                     java.util.Iterator<String> it = all.keys();
-                    while (it.hasNext()) { String k = it.next(); if (want.contains(normKey(k))) drop.add(k); }
-                    for (String k : drop) all.remove(k);
+                    while (it.hasNext()) { String k = it.next(); if (want.contains(k) || want.contains(normKey(k))) drop.add(k); }
+                    double tmax = 0;
+                    for (String k : drop) {
+                        org.json.JSONObject o = all.optJSONObject(k);
+                        double t = o == null ? 0 : o.optDouble("t", 0);
+                        tmax = Math.max(tmax, t);
+                        goneAdd(gone, k, t); goneAdd(gone, normKey(k), t);
+                        all.remove(k);
+                    }
+                    for (String w : want) goneAdd(gone, w, tmax);
+                    for (String tk : titles) goneAdd(gone, tk, tmax);
                     n = drop.size();
-                    getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+                    // commit, not apply: the list is drawn again right after, from what is written now
+                    getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).commit();
+                    putGone(gone);
                 }
-                MainActivity.this.diag("CW forget " + n);
+                MainActivity.this.diag("CW forget " + n + " of " + ka.length());
             } catch (Exception e) { MainActivity.this.diag("CW forget ERR " + e.getClass().getSimpleName()); }
             return n;
         }
+        /** sajo-cwall: «امسح الكل» — every card off continue watching */
+        @JavascriptInterface
+        public int forgetAll() {
+            int n = 0;
+            try {
+                synchronized (MainActivity.this) {
+                    org.json.JSONObject all = watchAll(), gone = watchGone();
+                    java.util.Iterator<String> it = all.keys();
+                    while (it.hasNext()) {
+                        String k = it.next(); org.json.JSONObject o = all.optJSONObject(k);
+                        double t = o == null ? 0 : o.optDouble("t", 0);
+                        goneAdd(gone, k, t); goneAdd(gone, normKey(k), t);
+                        n++;
+                    }
+                    getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", "{}").commit();
+                    putGone(gone);
+                }
+                MainActivity.this.diag("CW forget all " + n);
+            } catch (Exception e) { MainActivity.this.diag("CW forget all ERR " + e.getClass().getSimpleName()); }
+            return n;
+        }
+        @JavascriptInterface
+        public String watchGoneList() { return watchGone().toString(); }
         /** sajo-seektime: the player that moved tells where it is now, shown with the seek line */
         @JavascriptInterface
         public void seekPos(double t, double d) { runOnUiThread(() -> showSeekTime(t, d)); }
@@ -4461,6 +4533,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setYtMode(int m) { getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("ytmode", m).apply(); }
+        /** sajo-ytchoice: is SmartTube (YouTube without the ads) on the box */
+        @JavascriptInterface
+        public boolean smartTubeInstalled() {
+            for (String p : new String[]{"org.smarttube.stable", "org.smarttube.beta", "com.liskovsoft.smarttubetv.beta", "com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv"}) {
+                try { getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception ignored) { }
+            }
+            return false;
+        }
 
         @JavascriptInterface
         public boolean ytApp() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ytapp", true); }

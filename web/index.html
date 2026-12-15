@@ -538,7 +538,9 @@
     Object.keys(data).forEach(function(u){
       var o = data[u] || {}, k = normKey(u), prev = out[k];
       var img = o.img || o.poster || o.p || (prev && (prev.img || prev.poster || prev.p)) || '';
+      var raws = (prev && prev.__raw) || [];
       if(!prev || (+o.at || 0) > (+prev.at || 0)){ var c = {}; for(var x in o) c[x] = o[x]; out[k] = c; }
+      raws.push(u); out[k].__raw = raws;   /* sajo-cwgone: the addresses as stored, so a removal finds every one */
       if(img && !out[k].img) out[k].img = img;
     });
     return out;
@@ -560,8 +562,12 @@
     var h = hostOf2(u);
     return /myseed/i.test(h) || h === hostOf2(base()) || /raw\.githubusercontent\.com/.test(h) || /\.mp4(\?|$)/i.test(u);
   }
+  function watchGoneMap(){
+    try { return JSON.parse((window.Android && Android.watchGoneList) ? (Android.watchGoneList() || '{}') : '{}') || {}; } catch(e){ return {}; }
+  }
   function continueItems(){
-    var data = watchData(), byKey = {}, byTitle = {}, poster = {};
+    var data = watchData(), byKey = {}, byTitle = {}, poster = {}, gone = watchGoneMap();
+    function goneT(k){ var g = gone[k]; return g ? (+g.t || 0) : -1; }
     try { allCached().forEach(function(it){ if(it && it.t){ poster[it.t] = it.p || ''; poster[cleanTitle(it.t)] = it.p || ''; } }); } catch(e){}
     /* newest first: a second record of the same video (same address or same name) only lends its picture */
     var keys = Object.keys(data).sort(function(a, b){ return (+(data[b] || {}).at || 0) - (+(data[a] || {}).at || 0); });
@@ -574,17 +580,21 @@
       if(genericTitle(title)) title = siteNameOf(u);
       var m = title.match(/^(.*?)\s*(?:الحلقة|حلقة)\s*([0-9]+|[٠-٩]+)/);
       var series = m ? m[1].replace(/[\s·▶|\-–:]+$/, '').trim() : title;
+      /* sajo-cwgone: taken off the list: it stays off until he watches 2 more minutes of it */
+      var raws0 = o.__raw || [u], gt = Math.max(goneT(u), goneT('title:' + series));
+      raws0.forEach(function(r){ gt = Math.max(gt, goneT(r)); });
+      if(gt >= 0 && t <= gt + 120) return;
       var ep = m ? m[2] : '';
       var key = m ? ('s:' + series) : ('u:' + u);
       var tkey = 't:' + series.replace(/\s+/g, ' ').toLowerCase();
       var img = o.img || o.poster || o.p || poster[series] || poster[title] || poster[o.title] || '';
       var prev = byKey[key] || byTitle[tkey];
-      if(prev){ if(!prev.p && img) prev.p = img; prev.keys.push(u); return; }
+      if(prev){ if(!prev.p && img) prev.p = img; (o.__raw || [u]).forEach(function(r){ if(prev.keys.indexOf(r) < 0) prev.keys.push(r); }); return; }
       var ytv = (u.match(/^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/) || [])[1] || '';
       if(ytv && !img) img = 'https://i.ytimg.com/vi/' + ytv + '/hqdefault.jpg';
       var card = { u:u, ytv:ytv, t:series, p:img, ep:ep, at:+o.at || 0, prog: d ? Math.min(1, t / d) : 0,
                    sub: ep ? ('الحلقة ' + ep) : (d > t + 60 ? ('باقي ' + Math.round((d - t) / 60) + ' دقيقة') : ''),
-                   resume:(t > 30 ? fmt(t) : ''), keys:[u] };
+                   resume:(t > 30 ? fmt(t) : ''), keys:(o.__raw || [u]).slice() };
       byKey[key] = card; byTitle[tkey] = card;
     });
     var items = []; var seen = [];
@@ -1019,7 +1029,7 @@
       /* sajo-eps: لو مفيش بوستر، بلوك بلون العلامة وفيه أول حرف من الاسم بدل مساحة فاضية */
       var ph = document.createElement('div');
       ph.className = 'ph';
-      ph.textContent = (((it.t || '?').trim().charAt(0)) || '?');
+      ph.textContent = it.cwAll ? '🗑' : ((((it.t || '?').trim().charAt(0)) || '?'));
       img.addEventListener('error', function(){ c.classList.add('plain'); if(img.parentNode === c){ c.replaceChild(ph, img); } });
       if(it.p) img.src = it.p;
       if(it.yt){ var yic = document.createElement('div'); yic.className = 'yticon'; yic.textContent = '\u25b6'; c.appendChild(yic); }
@@ -1041,6 +1051,7 @@
       }
       if(it.keys) c.__cw = it;   /* sajo-cwdel: a long OK on this card offers to take it off the list */
       c.addEventListener('click', function(){
+        if(it.cwAll){ cwAsk(it, c); return; }   /* sajo-cwall */
         if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; }
         else if(it.keys && !catalogUrl(it.u)){ log('cw open site ' + it.u); location.href = it.u; }   /* sajo-cwsite: its own page, where the app resumes it */
         else { openItem(it); }
@@ -1121,7 +1132,7 @@
       rsel.loaded = true;
       fillRow(rsel, [{ u: SELFTEST_WATCH, t: 'اختبار المشغل', p: '', sub: 'رابط فيه مسافات' }]);
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
-      if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws); }
+      if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
       if(pt && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest ' + pt); setTimeout(function(){ playOrFallback(pt, 'اختبار مشغلنا'); }, 2500); }
       return;
@@ -1155,6 +1166,7 @@
     var cw = continueItems();
     var r1 = addRow('كمّل اللي بدأته');
     r1.loaded = true;
+    if(cw.length) cw = cw.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }]);   /* sajo-cwall */
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
 
 
@@ -1799,6 +1811,9 @@
     var ver = '';
     try { ver = (window.Android && Android.versionName) ? (Android.versionName() || '') : ''; } catch(e){}
     var tp = themePref();
+    var ytm = 0, stOk = false;
+    try { ytm = Android.ytMode ? Android.ytMode() : 0; } catch(e){}
+    try { stOk = !!(Android.smartTubeInstalled && Android.smartTubeInstalled()); } catch(e){}
     sheet.innerHTML =
       '<button class="back foc">↩ رجوع</button><h1>الإعدادات</h1>' +
 
@@ -1822,6 +1837,12 @@
       '<div class="sect">المشغل والتحميل</div>' +
       '<div class="field"><span>الحلقة اللي بعدها</span><button class="btn foc ' + (an ? 'on' : '') + '" id="an">' + (an ? 'شغّالة' : 'مقفولة') + '</button></div>' +
       '<div class="field"><span>تخطي المقدمة</span><button class="btn foc ' + (intro ? 'on' : '') + '" id="intro">' + (intro ? 'شغّال' : 'مقفول') + '</button></div>' +
+      /* sajo-ytchoice: YouTube's own app shows its ads; SmartTube is the same YouTube without them */
+      (window.Android && Android.setYtMode && !PHONE ?
+        '<div class="field"><span>يوتيوب يفتح في</span>' +
+          '<button class="btn foc ' + (ytm !== 2 ? 'on' : '') + '" id="ytA">تطبيق يوتيوب</button>' +
+          '<button class="btn foc ' + (ytm === 2 ? 'on' : '') + '" id="ytS">SmartTube (من غير إعلانات)</button>' +
+          '<span class="meta" id="ytSt">' + (stOk ? 'SmartTube متنصّب' : 'SmartTube مش متنصّب') + '</span></div>' : '') +
       '<div class="field"><span>الكتالوج المحفوظ</span><span class="meta">' + allCached().length + ' عنوان</span>' +
         '<button class="btn foc" id="cc">امسح</button></div>' +
 
@@ -1845,6 +1866,15 @@
         '<div class="qrh">امسح الكود بالموبايل عشان تفتح صفحة التحميل</div></div>' +
       '<div class="about">ساجو TV — نسخة ' + esc(VERSION.n) + ' · ' + esc(VERSION.date) + '</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
+    (function(){   /* sajo-ytchoice */
+      var a = sheet.querySelector('#ytA'), b = sheet.querySelector('#ytS');
+      if(!a || !b) return;
+      a.addEventListener('click', function(){ Android.setYtMode(0); a.classList.add('on'); b.classList.remove('on'); say('يوتيوب هيفتح في تطبيق يوتيوب'); });
+      b.addEventListener('click', function(){
+        Android.setYtMode(2); b.classList.add('on'); a.classList.remove('on');
+        say(stOk ? 'يوتيوب هيفتح في SmartTube' : 'SmartTube مش متنصّب، فهيفتح تطبيق يوتيوب لحد ما تنصّبه');
+      });
+    })();
     var inp = sheet.querySelector('#burl');
     inp.addEventListener('change', function(){
       var v = inp.value.trim();
@@ -2160,16 +2190,23 @@
     box.id = 'cwask';
     box.innerHTML = '<div class="q"></div><div class="row2">' +
       '<button class="big foc" id="cwyes">🗑 امسحه</button><button class="big alt foc" id="cwno">لأ، سيبه</button></div>';
-    box.querySelector('.q').textContent = 'تمسح «' + (it.t || '') + '» من كمّل المشاهدة؟';
+    box.querySelector('.q').textContent = it.cwAll ? 'تمسح كل اللي في «كمّل اللي بدأته»؟' : ('تمسح «' + (it.t || '') + '» من كمّل المشاهدة؟');
     document.body.appendChild(box);
     box.querySelector('#cwno').addEventListener('click', function(){ cwAskClose(card); });
     box.querySelector('#cwyes').addEventListener('click', function(){
       var n = 0;
-      try { n = Android.forgetWatch(JSON.stringify(it.keys || [it.u])); } catch(e){ log('forget ERR ' + e); }
+      try {
+        if(it.cwAll){
+          var ks = [];
+          continueItems().forEach(function(c){ (c.keys || []).forEach(function(k){ ks.push(k); }); ks.push('title:' + c.t); });
+          n = Android.forgetWatch(JSON.stringify(ks));
+          n += (Android.forgetAll ? Android.forgetAll() : 0);
+        } else n = Android.forgetWatch(JSON.stringify((it.keys || [it.u]).concat(['title:' + (it.t || '')])));
+      } catch(e){ log('forget ERR ' + e); }
       cwAskClose();
       if(mode === 'sheet'){ try { closeSheet(); } catch(e){} }
       log('cw forget ' + (it.keys || []).join(' ') + ' -> ' + n);
-      say('اتمسح من كمّل المشاهدة');
+      say(it.cwAll ? 'اتمسحت قايمة كمّل المشاهدة' : 'اتمسح من كمّل المشاهدة');
       buildHome();
     });
     setFocus(box.querySelector('#cwno'));

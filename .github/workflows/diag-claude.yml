@@ -1,0 +1,54 @@
+name: claude diag
+# Walks an APK on the emulator (home, settings, sites, back, search, resume) and saves shots + log.
+on:
+  push:
+    branches: [claude/project-thread-a353vf]
+    paths: [".github/workflows/diag-claude.yml", "diag/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: claude-diag
+  cancel-in-progress: true
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+      - name: Get the APK from a build run (when diag/run names one)
+        id: runid
+        run: echo "id=$(cat diag/run 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.runid.outputs.id != ''
+        with:
+          name: shashti-tv-apk
+          run-id: ${{ steps.runid.outputs.id }}
+          github-token: ${{ github.token }}
+          path: fromrun
+      - name: Get the APK
+        run: |
+          if [ -f fromrun/shashti-tv.apk ]; then cp fromrun/shashti-tv.apk app.apk; ls -l app.apk; mkdir -p out; exit 0; fi
+          tag=$(cat diag/tag 2>/dev/null || echo latest); f=$(cat diag/file 2>/dev/null || echo shashti-tv.apk)
+          curl -sfL "https://github.com/${{ github.repository }}/releases/download/$tag/$f" -o app.apk
+          ls -l app.apk; mkdir -p out
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: bash diag/walk.sh
+      - uses: softprops/action-gh-release@v2
+        if: always()
+        with:
+          tag_name: claude-diag
+          name: claude diag shots
+          prerelease: true
+          make_latest: false
+          files: out/*
