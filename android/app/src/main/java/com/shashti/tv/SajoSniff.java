@@ -154,7 +154,8 @@ final class SajoSniff {
         final Map<String, String> copy = hd == null ? new HashMap<>() : new HashMap<>(hd);
         if (path.endsWith(".m3u8") || path.endsWith(".mpd") || low.contains(".m3u8?") || low.contains("mpegurl")) {
             Log.i("sajo-play", "sniff got stream " + u);
-            h.post(() -> finish(u, copy, path.endsWith(".mpd") ? "mpd" : "hls", true));
+            final String kind = path.endsWith(".mpd") ? "mpd" : "hls";
+            h.post(() -> finish(u, copy, kind, true));
         } else if (path.endsWith(".mp4") || path.endsWith(".webm")) {
             if (mp4 == null) {
                 Log.i("sajo-play", "sniff saw file " + u);

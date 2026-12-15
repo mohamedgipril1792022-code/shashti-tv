@@ -4290,13 +4290,13 @@ public class MainActivity extends Activity {
                 answered[0] = true;
                 SajoSniff.stop();
                 String w = (u == null || u.isEmpty()) ? (why != null && !why.isEmpty() ? why : whyNot[0]) : why;
-                diag("PLAY " + id + " " + (u == null || u.isEmpty() ? "none " : "ok ") + w + " " + watchUrl);
+                MainActivity.this.diag("PLAY " + id + " " + (u == null || u.isEmpty() ? "none " : "ok ") + w + " " + watchUrl);
                 web.evaluateJavascript("window.__sajoPlayGot&&__sajoPlayGot(" + id + "," + org.json.JSONObject.quote(u == null ? "" : u)
                         + "," + org.json.JSONObject.quote(w == null ? "" : w) + ")", null);
             });
             new Thread(() -> {
                 String u = "";
-                try { u = SajoPlay.playUrl(watchUrl); } catch (Throwable t) { diag("playUrl ERR " + t); }
+                try { u = SajoPlay.playUrl(watchUrl); } catch (Throwable t) { MainActivity.this.diag("playUrl ERR " + t); }
                 answer.a(u, u.isEmpty() ? SajoPlay.lastErr : "page");
             }).start();
             if (watchUrl == null || !watchUrl.startsWith("http") || watchUrl.toLowerCase().endsWith(".mp4")) { answer.a("", "مفيش صفحة"); return; }
@@ -4304,6 +4304,7 @@ public class MainActivity extends Activity {
                 if (playReq != id) return;
                 SajoSniff.start(MainActivity.this, root, adblock, watchUrl, web.getSettings().getUserAgentString(), 13000, (media, hd, why) -> {
                     if (media == null) { answer.a("", why); return; }
+                    if ("mpd".equals(why)) { answer.a("", "صيغة الفيديو مش مدعومة"); return; }
                     new Thread(() -> {
                         java.util.Map<String, String> sess = hd == null ? new java.util.HashMap<>() : hd;
                         String bad = SajoPlay.check(media, sess);
