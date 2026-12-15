@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private FrameLayout root;
+    private interface PlayAns { void a(String u, String why); }
+    private volatile int playReq = -1;   /* sajo-sniff: the play request the page still waits for */
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
     private ValueCallback<Uri[]> fileCallback;
@@ -241,6 +243,7 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 WebResourceResponse a = assets.shouldInterceptRequest(r.getUrl());
                 if (a != null) return a;
+                if (r.getUrl().toString().startsWith(SajoPlay.HLS_BASE)) return SajoPlay.intercept(r.getUrl());   /* sajo-sniff */
                 String page = pageHost;
                 if (page == null || r.isForMainFrame()) return null;
                 String m = adblock.match(r.getUrl().toString(), page, typeOf(r));
@@ -563,7 +566,7 @@ public class MainActivity extends Activity {
     }
 
     /** Resource type for the filter rules (WebView does not tell it, so it is worked out from the request). */
-    private static int typeOf(WebResourceRequest r) {
+    static int typeOf(WebResourceRequest r) {
         Map<String, String> h = r.getRequestHeaders();
         String accept = h == null ? null : h.get("Accept");
         if (accept != null && accept.contains("text/html")) return FilterEngine.SUBDOCUMENT;
@@ -3255,7 +3258,7 @@ public class MainActivity extends Activity {
         "document.addEventListener('click',function(e){try{var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/^https?:/i.test(a.href))window.__sajoTap={u:a.href,t:Date.now()}}catch(x){}},true);" +
         "document.addEventListener('timeupdate',function(e){if(e.target&&e.target.tagName==='VIDEO'&&!e.target.paused)window.__sajoLP=Date.now()},true);" +
         "function fsnow(){try{if(window.top!==window)return;var f=!!(document.fullscreenElement||document.webkitFullscreenElement||window.__shFs);" +
-        "if(!f){var v=document.querySelector('video');if(v&&!v.paused&&v.readyState>2){var r=v.getBoundingClientRect(),w=window.innerWidth||1,h=window.innerHeight||1;if(r.width*r.height>=0.55*w*h)f=true}}" +
+        "if(!f){var v=document.querySelector('video');if(v&&(!v.paused||v.currentTime>0.5)&&v.readyState>=2){var r=v.getBoundingClientRect(),w=window.innerWidth||1,h=window.innerHeight||1;if(r.width*r.height>=0.55*w*h)f=true}}" +
         "if(f!==window.__sajoFs){window.__sajoFs=f;if(window.Android&&Android.fsChanged)Android.fsChanged(f)}}catch(e){}}" +
         "document.addEventListener('keydown',function(e){try{if(window.top!==window)return;if(!window.__sajoFs)return;var k=e.keyCode;" +
         "if(k===13||k===32||k===179){window.__sajoAct&&__sajoAct('toggle',0);e.preventDefault()}" +
@@ -4271,6 +4274,59 @@ public class MainActivity extends Activity {
         public String playUrl(String watchUrl) {
             try { return SajoPlay.playUrl(watchUrl); }
             catch (Throwable t) { MainActivity.this.diag("playUrl ERR " + t); return ""; }
+        }
+
+        /** sajo-sniff: the file is looked for two ways at once — reading the page, and catching the stream that the
+            site's own player asks for in a hidden page. The first that answers wins; the page gets __sajoPlayGot(id,url,why). */
+        @JavascriptInterface
+        public void playUrlAsync(final String watchUrl, final int id) {
+            playReq = id;
+            final boolean[] answered = {false};
+            final java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(2);
+            final String[] whyNot = {""};
+            final PlayAns answer = (u, why) -> runOnUiThread(() -> {
+                if (playReq != id || answered[0]) return;
+                if ((u == null || u.isEmpty()) && left.decrementAndGet() > 0) { if (why != null && !why.isEmpty()) whyNot[0] = why; return; }
+                answered[0] = true;
+                SajoSniff.stop();
+                String w = (u == null || u.isEmpty()) ? (why != null && !why.isEmpty() ? why : whyNot[0]) : why;
+                diag("PLAY " + id + " " + (u == null || u.isEmpty() ? "none " : "ok ") + w + " " + watchUrl);
+                web.evaluateJavascript("window.__sajoPlayGot&&__sajoPlayGot(" + id + "," + org.json.JSONObject.quote(u == null ? "" : u)
+                        + "," + org.json.JSONObject.quote(w == null ? "" : w) + ")", null);
+            });
+            new Thread(() -> {
+                String u = "";
+                try { u = SajoPlay.playUrl(watchUrl); } catch (Throwable t) { diag("playUrl ERR " + t); }
+                answer.a(u, u.isEmpty() ? SajoPlay.lastErr : "page");
+            }).start();
+            if (watchUrl == null || !watchUrl.startsWith("http") || watchUrl.toLowerCase().endsWith(".mp4")) { answer.a("", "مفيش صفحة"); return; }
+            runOnUiThread(() -> {
+                if (playReq != id) return;
+                SajoSniff.start(MainActivity.this, root, adblock, watchUrl, web.getSettings().getUserAgentString(), 13000, (media, hd, why) -> {
+                    if (media == null) { answer.a("", why); return; }
+                    new Thread(() -> {
+                        java.util.Map<String, String> sess = hd == null ? new java.util.HashMap<>() : hd;
+                        String bad = SajoPlay.check(media, sess);
+                        if (!bad.isEmpty()) { answer.a("", bad); return; }
+                        answer.a(SajoPlay.playCaptured(media, sess), "sniff-" + why);
+                    }).start();
+                });
+            });
+        }
+
+        /** the self-test only: a watch page the walk asks the player to open (adb ... -e selftest 1 -e playtest URL) */
+        @JavascriptInterface
+        public String playTest() {
+            if (!isSelftest()) return "";
+            Intent in = getIntent();
+            String u = in == null ? null : in.getStringExtra("playtest");
+            return u == null ? "" : u;
+        }
+
+        @JavascriptInterface
+        public void playCancel() {
+            playReq = -1;
+            runOnUiThread(SajoSniff::stop);
         }
 
         /** sajo-play3: why the last play attempt failed, for the message on screen. */

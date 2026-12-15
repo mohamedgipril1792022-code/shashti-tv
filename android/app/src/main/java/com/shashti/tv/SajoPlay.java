@@ -202,6 +202,199 @@ public final class SajoPlay {
         }
     }
 
+    /* ---------- sajo-sniff: a stream caught from the site's own player ---------- */
+
+    /** the headers the site's player sent with the stream (Referer, Origin, User-Agent), by a short id in the proxy url */
+    private static final java.util.Map<String, java.util.Map<String, String>> SESS =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<String, java.util.Map<String, String>>());
+    private static int sessSeq = 0;
+
+    private static String hdr(java.util.Map<String, String> m, String k) {
+        if (m == null) return null;
+        for (java.util.Map.Entry<String, String> e : m.entrySet())
+            if (e.getKey() != null && e.getKey().equalsIgnoreCase(k)) return e.getValue();
+        return null;
+    }
+
+    private static void applyHeaders(HttpURLConnection c, String url, java.util.Map<String, String> sess, String referer) {
+        String ua = hdr(sess, "User-Agent");
+        c.setRequestProperty("User-Agent", ua != null && !ua.isEmpty() ? ua : UA);
+        c.setRequestProperty("Accept", "*/*");
+        String ref = hdr(sess, "Referer");
+        if (ref == null || ref.isEmpty()) ref = referer;
+        if (ref != null && !ref.isEmpty()) c.setRequestProperty("Referer", ref);
+        String org = hdr(sess, "Origin");
+        if (org != null && !org.isEmpty()) c.setRequestProperty("Origin", org);
+        if (sess != null) {
+            try {
+                String ck = android.webkit.CookieManager.getInstance().getCookie(url);
+                if (ck != null && !ck.isEmpty()) c.setRequestProperty("Cookie", ck);
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** reads the start of a caught stream with the player's own headers: "" when it answers, else the reason */
+    public static String check(String media, java.util.Map<String, String> sess) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(urlSafe(media)).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(true);
+            applyHeaders(c, media, sess, null);
+            boolean list = isList(media, null);
+            if (!list) c.setRequestProperty("Range", "bytes=0-2047");
+            int code = c.getResponseCode();
+            Log.i("sajo-play", "check code=" + code + " " + media);
+            if (code != 200 && code != 206) return "السيرفر رفض (" + code + ")";
+            InputStream in = c.getInputStream();
+            byte[] b = new byte[list ? 65536 : 2048];
+            int n, tot = 0;
+            while (tot < b.length && (n = in.read(b, tot, b.length - tot)) > 0) tot += n;
+            in.close();
+            String head = new String(b, 0, tot, "UTF-8");
+            if (list || head.startsWith("#EXTM3U")) {
+                String up = head.toUpperCase();
+                if (up.contains("SAMPLE-AES") || up.contains("WIDEVINE") || up.contains("KEYFORMAT=\"COM.")) return "الفيديو محمي";
+                if (!head.startsWith("#EXTM3U")) return "الملف مش قايمة فيديو";
+                return "";
+            }
+            return tot > 500 ? "" : "الملف فاضي";
+        } catch (Throwable t) {
+            Log.i("sajo-play", "check ERR " + t + " " + media);
+            return "السيرفر مش بيرد";
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** a local url for a stream caught from the page: /m.m3u8?.. for a list (hls), /v?.. for a file */
+    public static String playCaptured(String media, java.util.Map<String, String> sess) {
+        int port = startProxy();
+        if (port <= 0) return "";
+        String id;
+        synchronized (SESS) { id = "s" + (++sessSeq); SESS.put(id, sess == null ? new java.util.HashMap<String, String>() : sess); }
+        boolean list = isList(media, null);
+        return list ? pageUrl(media, id, true) : localUrl(port, media, id, false);
+    }
+
+    private static String localUrl(int port, String media, String sid, boolean list) {
+        try {
+            return "http://127.0.0.1:" + port + (list ? "/m.m3u8" : "/v") + "?s=" + sid + "&u=" + URLEncoder.encode(media, "UTF-8");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /* a stream list and its pieces are served from the launcher page's own address (the app answers them itself),
+       so hls.js reads them as same-site requests with no cross-site or local-network checks in the way */
+    static final String HLS_BASE = "https://appassets.androidplatform.net/sajo-hls/";
+
+    private static String pageUrl(String media, String sid, boolean list) {
+        try {
+            return HLS_BASE + (list ? "m.m3u8" : "v") + "?s=" + sid + "&u=" + URLEncoder.encode(media, "UTF-8");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** answers /sajo-hls/ requests of the launcher page (called from shouldInterceptRequest, off the UI thread) */
+    public static android.webkit.WebResourceResponse intercept(android.net.Uri uri) {
+        String u = uri.getQueryParameter("u"), sid = uri.getQueryParameter("s");
+        if (u == null || u.isEmpty()) return null;
+        if (sid == null) sid = "x";
+        java.util.Map<String, String> sess = SESS.get(sid);
+        java.util.Map<String, String> rh = new java.util.HashMap<>();
+        rh.put("Access-Control-Allow-Origin", "*");
+        rh.put("Cache-Control", "no-store");
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(urlSafe(u)).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(25000);
+            c.setInstanceFollowRedirects(true);
+            applyHeaders(c, u, sess, null);
+            int code = c.getResponseCode();
+            String ct = c.getContentType();
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            if (code >= 400) {
+                Log.i("sajo-play", "hls code=" + code + " " + u);
+                c.disconnect();
+                return new android.webkit.WebResourceResponse("text/plain", "utf-8", code, "Error", rh, new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            if (path.endsWith("/m.m3u8") || isList(u, ct)) {
+                InputStream lb = c.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] bb = new byte[16384];
+                int k;
+                while (bo.size() < 4000000 && (k = lb.read(bb)) > 0) bo.write(bb, 0, k);
+                lb.close();
+                String body = bo.toString("UTF-8");
+                String base = c.getURL() != null ? c.getURL().toString() : u;
+                c.disconnect();
+                String out = body.startsWith("#EXTM3U") ? rewriteList(body, base, sid) : body;
+                Log.i("sajo-play", "hls list code=" + code + " lines=" + body.split("\n").length + " " + u);
+                return new android.webkit.WebResourceResponse("application/vnd.apple.mpegurl", "utf-8", 200, "OK", rh,
+                        new java.io.ByteArrayInputStream(out.getBytes("UTF-8")));
+            }
+            if (ct == null || ct.isEmpty() || ct.toLowerCase().startsWith("application/octet-stream") || ct.toLowerCase().startsWith("image/")) ct = "video/mp2t";
+            int sc = ct.indexOf(';');
+            if (sc > 0) ct = ct.substring(0, sc).trim();
+            String cl = c.getHeaderField("Content-Length");
+            if (cl != null) rh.put("Content-Length", cl);
+            if (hlsLogged++ < 3) Log.i("sajo-play", "hls piece code=" + code + " ct=" + ct + " len=" + cl);
+            final HttpURLConnection fc = c;
+            c = null;
+            InputStream body = new java.io.FilterInputStream(fc.getInputStream()) {
+                @Override public void close() throws java.io.IOException { try { super.close(); } finally { fc.disconnect(); } }
+            };
+            return new android.webkit.WebResourceResponse(ct, null, 200, "OK", rh, body);
+        } catch (Throwable t) {
+            Log.i("sajo-play", "hls ERR " + t + " " + u);
+            if (c != null) c.disconnect();
+            return new android.webkit.WebResourceResponse("text/plain", "utf-8", 502, "Bad Gateway", rh, new java.io.ByteArrayInputStream(new byte[0]));
+        }
+    }
+    private static int hlsLogged = 0;
+
+    private static boolean isList(String url, String ct) {
+        if (ct != null && ct.toLowerCase().contains("mpegurl")) return true;
+        if (url == null) return false;
+        String p = url.toLowerCase();
+        int q = p.indexOf('?');
+        if (q > 0) p = p.substring(0, q);
+        return p.endsWith(".m3u8") || p.endsWith(".m3u");
+    }
+
+    /** every address inside a list goes back through the proxy, made absolute against the list's own address */
+    private static String rewriteList(String body, String base, String sid) {
+        StringBuilder out = new StringBuilder();
+        java.util.regex.Pattern uri = java.util.regex.Pattern.compile("URI=\"([^\"]+)\"");
+        for (String line : body.split("\r?\n")) {
+            String t = line.trim();
+            if (t.isEmpty()) { out.append('\n'); continue; }
+            if (t.startsWith("#")) {
+                java.util.regex.Matcher m = uri.matcher(t);
+                StringBuffer sb = new StringBuffer();
+                while (m.find()) {
+                    String abs = resolveUrl(base, m.group(1));
+                    m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement("URI=\"" + pageUrl(abs, sid, isList(abs, null)) + "\""));
+                }
+                m.appendTail(sb);
+                out.append(sb).append('\n');
+            } else {
+                String abs = resolveUrl(base, t);
+                out.append(pageUrl(abs, sid, isList(abs, null))).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    private static String resolveUrl(String base, String rel) {
+        try { return new URL(new URL(urlSafe(base)), rel.trim()).toString(); }
+        catch (Throwable t) { return rel; }
+    }
+
     /* ---------- the proxy ---------- */
 
     private static synchronized int startProxy() {
@@ -260,24 +453,51 @@ public final class SajoPlay {
             String first = req.split("\r?\n")[0];
             Log.i("sajo-play", "req " + first + " range=" + range);
             String path = first.split(" ").length > 1 ? first.split(" ")[1] : "";
-            String u = param(path, "u"), r = param(path, "r");
-            if (u.isEmpty()) { write(s.getOutputStream(), "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", null); return; }
+            if (first.startsWith("OPTIONS")) {
+                write(s.getOutputStream(), "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nContent-Length: 0\r\n\r\n", null);
+                return;
+            }
+            String u = param(path, "u"), r = param(path, "r"), sid = param(path, "s");
+            java.util.Map<String, String> sess = sid.isEmpty() ? null : SESS.get(sid);
+            if (u.isEmpty()) { write(s.getOutputStream(), "HTTP/1.1 404 Not Found\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n", null); return; }
             HttpURLConnection c = (HttpURLConnection) new URL(urlSafe(u)).openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(25000);
-            c.setRequestProperty("User-Agent", UA);
-            c.setRequestProperty("Accept", "*/*");
-            if (!r.isEmpty()) c.setRequestProperty("Referer", r);
+            c.setInstanceFollowRedirects(true);
+            applyHeaders(c, u, sess, r);
             if (!range.isEmpty()) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
+            if (path.startsWith("/m.m3u8") || isList(u, c.getContentType())) {
+                /* sajo-sniff: a playlist — its addresses are rewritten so every piece comes back through here */
+                InputStream lb = code >= 400 ? null : c.getInputStream();
+                String body = "";
+                if (lb != null) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] bb = new byte[16384];
+                    int k;
+                    while (bo.size() < 4000000 && (k = lb.read(bb)) > 0) bo.write(bb, 0, k);
+                    lb.close();
+                    body = bo.toString("UTF-8");
+                }
+                c.disconnect();
+                String base = c.getURL() != null ? c.getURL().toString() : u;
+                byte[] outb = (body.startsWith("#EXTM3U") ? rewriteList(body, base, sid.isEmpty() ? "x" : sid) : body).getBytes("UTF-8");
+                Log.i("sajo-play", "proxy list code=" + code + " lines=" + body.split("\n").length);
+                write(s.getOutputStream(), "HTTP/1.1 " + (code >= 400 ? code + " Error" : "200 OK") + "\r\nContent-Type: application/vnd.apple.mpegurl\r\n"
+                        + "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nContent-Length: " + outb.length + "\r\nConnection: close\r\n\r\n", outb);
+                return;
+            }
             String ct = c.getContentType();   /* sajo-play2: the cdn answers application/octet-stream and <video> refuses it */
-            if (ct == null || ct.isEmpty() || ct.toLowerCase().startsWith("application/octet-stream")) ct = "video/mp4";
+            boolean seg = sess != null && !(u.toLowerCase().contains(".mp4") || u.toLowerCase().contains(".webm"));
+            if (ct == null || ct.isEmpty() || ct.toLowerCase().startsWith("application/octet-stream")) ct = seg ? "video/mp2t" : "video/mp4";
+            if (seg && ct.toLowerCase().startsWith("image/")) ct = "video/mp2t";   /* some hosts dress the pieces up as pictures */
             String cr = c.getHeaderField("Content-Range");
             String cl = c.getHeaderField("Content-Length");
             StringBuilder h = new StringBuilder();
             h.append("HTTP/1.1 ").append(code).append(code == 206 ? " Partial Content" : " OK").append("\r\n");
             h.append("Content-Type: ").append(ct).append("\r\n");
             h.append("Accept-Ranges: bytes\r\n");
+            h.append("Access-Control-Allow-Origin: *\r\n");
             if (cr != null) h.append("Content-Range: ").append(cr).append("\r\n");
             if (cl != null) h.append("Content-Length: ").append(cl).append("\r\n");
             h.append("Connection: close\r\n\r\n");

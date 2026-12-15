@@ -298,7 +298,7 @@
   var SELFTEST = (function(){ try{ return !!(window.Android && Android.selftest && Android.selftest() === 1); }catch(e){ return false; } })();
   var SELFTEST_MP4 = 'https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/main/web/selftest.mp4';
   /* sajo-play4: صفحة اختبار فيها رابط فيه مسافات - نفس شكل الفيلم اللي كان بيفشل */
-  var SELFTEST_WATCH = 'https://mohamedgipril1792022-code.github.io/shashti-tv/selftest-watch.html';   /* sajo-noplayer: a real page, opened like a site's */
+  var SELFTEST_WATCH = 'https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/main/web/selftest-watch.html';
   var PHONE = (function(){
     try { if(window.Android && Android.isTv) return !Android.isTv(); } catch(e){}
     return window.matchMedia('(max-width: 900px)').matches;
@@ -1049,6 +1049,8 @@
       fillRow(rsel, [{ u: SELFTEST_WATCH, t: 'اختبار المشغل', p: '', sub: 'رابط فيه مسافات' }]);
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws); }
+      var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
+      if(pt && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest ' + pt); setTimeout(function(){ playOrFallback(pt, 'اختبار مشغلنا'); }, 2500); }
       return;
     }
     heroFilled = false;
@@ -1144,8 +1146,83 @@
   /* ---------- مشغلنا: بروكسي محلي بيحط Referer ويمرّر Range ---------- */
   var PL = null;
   var PLAYCTX = null;   /* sajo-cw2: what is playing — its continue-watching key, picture and name */
-  /* sajo-noplayer: our own player is gone (its trial failed on his box): every video opens in the site's own
-     player, where the app's remote keys, auto full screen and continue watching work */
+  function playWatch(watchUrl, title, got){
+    if(!got && !(window.Android && Android.playUrl)) return false;
+    var u = got || '';
+    if(!u){ try { u = Android.playUrl(watchUrl); } catch(e){ log('play ERR ' + e); } }
+    log('play url=' + (u ? 'yes' : 'no') + ' ' + watchUrl);
+    if(!u) return false;
+    closePlayer();
+    var p = document.createElement('div');
+    p.id = 'player';
+    var isHls = /\/m\.m3u8\?/.test(u);   /* sajo-sniff: a stream list caught from the site's player plays through hls.js */
+    p.innerHTML = '<video' + (isHls ? '' : ' src="' + esc(u) + '"') + ' autoplay playsinline></video>' +
+      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>';
+    document.body.appendChild(p);
+    PL = p;
+    /* sajo-full: the video takes the whole screen as soon as it plays; Back shows the bar again, OK twice hides it */
+    (function(){
+      var v = p.querySelector('video'); if(!v) return;
+      var ctx = PLAYCTX || { k:normKey(watchUrl), p:'', t:title }, lastSave = 0, resumed = false;
+      v.addEventListener('playing', function once(){ v.removeEventListener('playing', once); playerFull(true); });
+      /* continue watching: start where it was left, and keep the place while it plays */
+      v.addEventListener('loadedmetadata', function(){
+        if(resumed) return; resumed = true;
+        try {
+          var o = watchData()[ctx.k] || {}, t0 = +o.t || 0, d0 = v.duration || +o.d || 0;
+          try { console.log('sajo-resume key=' + ctx.k + ' t=' + t0 + ' d=' + d0); } catch(x){}
+          if(t0 > (SELFTEST ? 1 : 30) && (!d0 || t0 < d0 * 0.97)){ v.currentTime = Math.max(0, t0 - (SELFTEST ? 0 : 3)); say('كمّلنا من ' + fmt(t0)); try { console.log('sajo-resume seek ' + v.currentTime); } catch(x){} }
+        } catch(e){}
+      });
+      function save(force){
+        try {
+          if(!(window.Android && Android.progressKey)) return;
+          var now = Date.now();
+          if(!force && now - lastSave < 5000) return;
+          if(!(v.duration > 0) || !(v.currentTime > 1)) return;
+          lastSave = now;
+          Android.progressKey(ctx.k, v.currentTime, v.duration, '', String(ctx.t || title || ''), String(ctx.p || ''));
+        } catch(e){}
+      }
+      v.addEventListener('timeupdate', function(){ save(false); });
+      v.addEventListener('pause', function(){ save(true); });
+      v.addEventListener('seeked', function(){ save(true); });
+      p.__save = function(){ save(true); };
+    })();
+    try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
+    p.querySelector('#pclose').addEventListener('click', closePlayer);
+
+    /* sajo-play5: لو الفيديو نفسه فشل يتحمّل (شبكة أو سيرفر) ماينفعش نسيب المشغل ميت من غير مخرج */
+    (function(){
+      var v = p.querySelector('video');
+      if(!v) return;
+      var done = false, tick = 0;
+      function fail(reason){
+        if(done) return;
+        done = true;
+        if(tick){ try { clearInterval(tick); } catch(e){} }
+        try { log('player video fail ' + reason); } catch(e){}
+        try { closePlayer(); } catch(e){}
+        autoFallback(watchUrl, title);
+      }
+      v.addEventListener('error', function(){ fail('الفيديو مش بيتحمّل'); });
+      tick = setInterval(function(){
+        if(done) return;
+        try { if(v.readyState >= 2 || v.currentTime > 0.3){ done = true; clearInterval(tick); } } catch(e){}
+      }, 1000);
+      setTimeout(function(){
+        if(done) return;
+        var rs = 0;
+        try { rs = v.readyState; } catch(e){}
+        if(rs < 2) fail('الفيديو مش بيتحمّل');
+      }, 10000);   /* sajo-fast: no picture in 10 s: the site's own player takes over */
+    })();
+    if(isHls){ hlsAttach(p.querySelector('video'), u); var dlb = p.querySelector('#pdl'); if(dlb) dlb.style.display = 'none'; }
+    p.querySelector('#pdl').addEventListener('click', function(){
+      try { Android.downloadVideo(watchUrl, title || 'episode'); this.textContent = '⬇ بيتحمّل…'; } catch(e){ log('dl ERR ' + e); }
+    });
+    return true;
+  }
   /* sajo-media: OK = play/pause, right = +30s, left = -30s, on the player that is on screen */
   window.__sajoYtVideo = function(){
     var v = document.querySelector('#player video') || document.querySelector('video.html5-main-video');
@@ -1181,11 +1258,50 @@
     if(v){ if(on) v.removeAttribute('controls'); else v.setAttribute('controls', ''); }
     return true;
   }
+  /* sajo-sniff: hls.js comes from the app itself, and only when a stream list needs it */
+  var HLSLOAD = null;
+  function hlsLib(cb){
+    if(window.Hls) return cb();
+    if(HLSLOAD){ HLSLOAD.push(cb); return; }
+    HLSLOAD = [cb];
+    var sc = document.createElement('script');
+    function go(){ var l = HLSLOAD || []; HLSLOAD = null; for(var i=0;i<l.length;i++){ try { l[i](); } catch(e){} } }
+    sc.src = 'hls.min.js'; sc.onload = go; sc.onerror = function(){ log('hls load ERR'); go(); };
+    document.head.appendChild(sc);
+  }
+  function hlsAttach(v, u){
+    hlsLib(function(){
+      if(!v || !document.body.contains(v)) return;
+      if(window.Hls && Hls.isSupported()){
+        var h = new Hls({ maxBufferLength: 30, backBufferLength: 30 });
+        v.__hls = h;
+        h.on(Hls.Events.ERROR, function(e, d){
+          try { log('hls ' + d.type + ' ' + d.details + (d.fatal ? ' fatal' : '')); } catch(x){}
+          if(!d.fatal) return;
+          if(d.type === Hls.ErrorTypes.MEDIA_ERROR && !v.__hlsRec){ v.__hlsRec = 1; try { h.recoverMediaError(); } catch(x){} return; }
+          try { h.destroy(); } catch(x){}
+          v.__hls = null;
+          try { v.dispatchEvent(new Event('error')); } catch(x){}
+        });
+        h.on(Hls.Events.MANIFEST_PARSED, function(e, d){
+          try { log('hls ok levels=' + (d && d.levels ? d.levels.length : 0)); } catch(x){}
+          try { var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); } catch(x){}
+        });
+        h.loadSource(u);
+        h.attachMedia(v);
+      } else if(v.canPlayType('application/vnd.apple.mpegurl')){
+        v.src = u;
+      } else {
+        log('hls not supported');
+        try { v.dispatchEvent(new Event('error')); } catch(x){}
+      }
+    });
+  }
   function closePlayer(){
     try { if(window.Android && Android.ytKeep) Android.ytKeep(0); } catch(e){}
     if(!PL) return;
     try { if(PL.__save) PL.__save(); } catch(e){}
-    try { var v = PL.querySelector('video'); if(v){ v.pause(); v.src = ''; } } catch(e){}
+    try { var v = PL.querySelector('video'); if(v){ if(v.__hls){ try { v.__hls.destroy(); } catch(x){} v.__hls = null; } v.pause(); v.removeAttribute('src'); try { v.load(); } catch(x){} } } catch(e){}
     PL.remove(); PL = null;
     try{ if(window.Android && Android.playerState) Android.playerState(0); }catch(e){}
   }
@@ -1216,11 +1332,56 @@
     try { var sh = document.getElementById('sheet'); var pb = sh && sh.querySelector('#play'); if(pb) setFocus(pb); } catch(e){}
     return true;
   }
+  function showPlayFail(w, t, why){
+    var oldp = document.getElementById('playfail'); if(oldp) oldp.remove();
+    var box = document.createElement('div');
+    box.id = 'playfail';
+    box.setAttribute('style', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px;color:#fff');
+    box.innerHTML = '<div id="pfwhy" style="font-size:26px;text-align:center"></div>' +
+      '<button class="big foc" id="pfretry" style="font-size:24px;padding:14px 34px">↻ جرّب تاني</button>' +
+      '<button class="big alt foc" id="pfsite" style="font-size:24px;padding:14px 34px">↗ افتح في صفحة الموقع</button>';
+    document.body.appendChild(box);
+    box.querySelector('#pfwhy').textContent = why ? ('المشغل مش راضي يفتح · ' + why) : 'المشغل مش راضي يفتح';
+    box.querySelector('#pfretry').addEventListener('click', function(){ box.remove(); playOrFallback(w, t); });
+    box.querySelector('#pfsite').addEventListener('click', function(){ box.remove(); log('play fallback page ' + w); location.href = w; });
+    try { setFocus(box.querySelector('#pfretry')); } catch(e){}
+  }
+
+  /* sajo-fallback: our player could not play it: the site's own player opens by itself (Back on the message stops it) */
   var FB = 0;
+  function autoFallback(w, t){
+    log('play auto fallback ' + w);
+    say('المشغل ده مش شغّال مع الفيلم ده — بفتح مشغل الموقع…');
+    clearTimeout(FB);
+    FB = setTimeout(function(){ FB = 0; location.href = w; }, 1500);
+  }
+  /* sajo-sniff: the app looks for the real video link in the background (from the page itself, or by letting the
+     site's player start out of sight and catching the link it asks for). The page is never frozen meanwhile:
+     the answer comes back by itself, and Back cancels it. */
+  var PLAYWAIT = null, PLAYSEQ = 0;
+  window.__sajoPlayGot = function(id, u, why){
+    if(!PLAYWAIT || PLAYWAIT.id !== id) return;
+    var pw = PLAYWAIT; PLAYWAIT = null;
+    log('play got ' + (u ? 'yes' : 'no') + ' ' + (why || '') + ' ' + pw.w);
+    if(u && playWatch(pw.w, pw.t, u)) return;
+    if(PHONE){ say('بفتح الصفحة…'); location.href = pw.w; return; }
+    autoFallback(pw.w, pw.t);
+  };
   function playOrFallback(w, t){
-    log('play page ' + w);
-    say('بيفتح مشغل الموقع…');
-    location.href = w;
+    say('بيفتح المشغل…');
+    if(window.Android && Android.playUrlAsync){
+      PLAYWAIT = { id: ++PLAYSEQ, w: w, t: t };
+      try { Android.playUrlAsync(w, PLAYWAIT.id); return; } catch(e){ PLAYWAIT = null; log('play async ERR ' + e); }
+    }
+    setTimeout(function(){
+      if(playWatch(w, t)) return;
+      if(PHONE){ log('play fallback page ' + w); say('بفتح الصفحة…'); location.href = w; return; }
+      log('play retry ' + w);
+      setTimeout(function(){
+        if(playWatch(w, t)) return;
+        autoFallback(w, t);
+      }, 1200);
+    }, 60);
   }
 
   function openItem(it){
@@ -1786,6 +1947,7 @@
   window.__sajoBack = function(){
     try {
       if(cwAskClose()){ buildHome(); return 1; }   /* sajo-cwdel */
+      if(PLAYWAIT){ PLAYWAIT = null; try { Android.playCancel(); } catch(e){} say('اتلغى'); return 1; }   /* sajo-sniff */
       if(FB){ clearTimeout(FB); FB = 0; say('اتلغى'); return 1; }
       if(PL){ if(PL.classList.contains('full')) playerFull(false); else closePlayer(); return 1; }
       if(mode === 'sheet'){ closeSheet(); return 1; }

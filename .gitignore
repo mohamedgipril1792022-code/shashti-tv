@@ -3,4 +3,5 @@ android/.gradle/
 # copied from web/ at build time (the rest of assets/ is ours and is kept in git)
 android/app/src/main/assets/index.html
 android/app/src/main/assets/icon-192.png
+android/app/src/main/assets/hls.min.js
 android/beta/src/main/assets/ubo/

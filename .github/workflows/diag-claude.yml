@@ -21,6 +21,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
       - name: Get the APK from a build run (when diag/run names one)
         id: runid
         run: echo "id=$(cat diag/run 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
