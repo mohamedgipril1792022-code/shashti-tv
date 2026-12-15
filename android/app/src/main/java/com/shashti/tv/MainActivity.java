@@ -970,9 +970,9 @@ public class MainActivity extends Activity {
             if (ym >= 0) {
                 /* sajo-hold: an arrow held down keeps jumping 30 s (every third repeat of the key) */
                 if (e.getRepeatCount() > 0 && e.getRepeatCount() % 3 != 0) { cursor.setVisibility(View.GONE); return true; }
-                if (ym == 0) { ytMediaCmd("toggle", 0, code); showMediaBar("\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641 \u00b7 " + ytKind()); }
-                else if (ym == 1) { ytMediaCmd("rel", 30, code); showMediaBar("\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629 \u00b7 " + ytKind()); }
-                else { ytMediaCmd("rel", -30, code); showMediaBar("\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629 \u00b7 " + ytKind()); }
+                if (ym == 0) { ytMediaCmd("toggle", 0, code); showMediaBar(L_TOGGLE); }
+                else if (ym == 1) { ytMediaCmd("rel", 30, code); showMediaBar(L_FWD); }
+                else { ytMediaCmd("rel", -30, code); showMediaBar(L_BACK); }
                 cursor.setVisibility(View.GONE);
                 return true;
             }
@@ -1030,9 +1030,11 @@ public class MainActivity extends Activity {
             if (act >= 0) {
                 int rc = e.getRepeatCount();
                 if (e.getAction() == KeyEvent.ACTION_DOWN && (rc == 0 || (act != 0 && rc % 3 == 0))) {
+                    /* sajo-osd: our own player draws its own control bar, so the small line stays off there */
+                    boolean ourOsd = customView == null && atHome() && pagePlayer;
                     if (act == 0) {
                         if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0);
-                        showMediaBar("⏯  تشغيل / إيقاف");
+                        if (!ourOsd) showMediaBar(L_TOGGLE);
                         /* sajo-full: OK twice quickly on our own player (Back took it out of full screen): full screen again.
                            The two presses pause and play again, so play/pause stays as it was. */
                         long nowOk = SystemClock.uptimeMillis();
@@ -1040,8 +1042,8 @@ public class MainActivity extends Activity {
                         else if (customView == null && !atHome() && nowOk - lastMediaOk < 450) { refit(); lastMediaOk = 0; }
                         else lastMediaOk = nowOk;
                     }
-                    else if (act == 1) { if (ytHost()) ytMediaCmd("rel", 30, code); else seekAct("rel", 30); showMediaBar("⏩  +٣٠ ثانية"); }
-                    else { if (ytHost()) ytMediaCmd("rel", -30, code); else seekAct("rel", -30); showMediaBar("⏪  −٣٠ ثانية"); }
+                    else if (act == 1) { if (ytHost()) ytMediaCmd("rel", 30, code); else seekAct("rel", 30); if (!ourOsd) showMediaBar(L_FWD); }
+                    else { if (ytHost()) ytMediaCmd("rel", -30, code); else seekAct("rel", -30); if (!ourOsd) showMediaBar(L_BACK); }
                 }
                 cursor.setVisibility(View.GONE);
                 return true;
@@ -1454,6 +1456,8 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /* sajo-osd: plain words, no emoji, so the line reads the same way on every box */
+    static final String L_TOGGLE = "تشغيل / إيقاف", L_FWD = "قدّام ٣٠ ثانية", L_BACK = "رجوع ٣٠ ثانية";
     private String mediaLabel = "";
     private long mediaLabelAt = 0;
     static String clock(double s) {
@@ -1463,9 +1467,10 @@ public class MainActivity extends Activity {
     }
     private void showSeekTime(double t, double d) {
         if (SystemClock.uptimeMillis() - mediaLabelAt > 3000 || mediaLabel.isEmpty()) return;
+        if (!Double.isFinite(t) || t < 0) return;
         String pos = clock(t) + (Double.isFinite(d) && d > 0 ? " / " + clock(d) : "");
         android.util.Log.i("sajo-key", "pos " + pos);
-        showMediaBar(mediaLabel + "   " + pos, false);
+        showMediaBar(mediaLabel + "     \u202A" + pos + "\u202C", false);
     }
     private void showMediaBar(String text) { showMediaBar(text, true); }
     private void showMediaBar(String text, boolean fresh) {
@@ -1474,14 +1479,17 @@ public class MainActivity extends Activity {
             float d = getResources().getDisplayMetrics().density;
             mediaBar = new android.widget.TextView(this);
             mediaBar.setTextColor(0xFFFFFFFF);
-            mediaBar.setTextSize(22);
+            mediaBar.setTextSize(19);
             mediaBar.setGravity(android.view.Gravity.CENTER);
+            /* sajo-osd: an Arabic line (the time inside stays left-to-right), at the top of the screen,
+               away from the subtitles and the site's own control bar at the bottom */
+            mediaBar.setTextDirection(View.TEXT_DIRECTION_RTL);
             mediaBar.setPadding((int) (24 * d), (int) (12 * d), (int) (24 * d), (int) (12 * d));
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
             bg.setColor(0xCC000000); bg.setCornerRadius(18 * d); bg.setStroke((int) (2 * d), 0x66FFFFFF);
             mediaBar.setBackground(bg);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
-            lp.bottomMargin = (int) (36 * d);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = (int) (28 * d);
             root.addView(mediaBar, lp);
         }
         mediaBar.setText(text);
@@ -3001,7 +3009,7 @@ public class MainActivity extends Activity {
             + "if(!v&&out.length)v=out[0];"
             + "var OP='" + op + "',D=" + d + ";"
             + "if(v){if(OP==='toggle'){if(v.paused){v.play();}else{v.pause();}return 'v1 '+(v.paused?'paused':'playing');}"
-            + "var t=v.currentTime+D;if(t<0)t=0;if(v.duration&&t>v.duration)t=v.duration-0.5;v.currentTime=t;return 'v1 seek'+Math.round(t);}"
+            + "var t=v.currentTime+D;if(t<0)t=0;if(v.duration&&t>v.duration)t=v.duration-0.5;v.currentTime=t;return 'v1 seek '+t+' '+(v.duration||0);}"
             + "var f=null,fr=document.querySelectorAll('iframe');"
             + "for(var k=0;k<fr.length;k++){var src=fr[k].src||'';if(/youtube(-nocookie)?\\.com\\/embed/.test(src)||/\\/embed\\//.test(src)){f=fr[k];break;}}"
             + "if(f&&f.contentWindow){var post=function(fn,args){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:args||[]}),'*');}catch(err){}};"
@@ -3014,9 +3022,11 @@ public class MainActivity extends Activity {
                 lastYt = r;
                 android.util.Log.i("sajo-media", op + " " + d + " " + ytKind() + " -> " + r);
                 if (r.startsWith("v0 none")) ytJsKey(fallbackKey);
-                String label = op.equals("toggle") ? "\u23ef  \u062a\u0634\u063a\u064a\u0644 / \u0625\u064a\u0642\u0627\u0641"
-                        : (d > 0 ? "\u23e9  +\u0663\u0660 \u062b\u0627\u0646\u064a\u0629" : "\u23ea  \u2212\u0663\u0660 \u062b\u0627\u0646\u064a\u0629");
-                try { showMediaBar(label + " \u00b7 " + ytKind() + " \u00b7 " + r); } catch (Throwable ignored) { }
+                try {
+                    if (r.startsWith("v1 paused")) showMediaBar("إيقاف مؤقت");
+                    else if (r.startsWith("v1 playing")) showMediaBar("تشغيل");
+                    else if (r.startsWith("v1 seek ")) { String[] q = r.split(" "); showSeekTime(Double.parseDouble(q[2]), Double.parseDouble(q[3])); }
+                } catch (Throwable ignored) { }
             });
         } catch (Throwable t) { android.util.Log.i("sajo-media", "ERR " + t); }
     }
@@ -3232,13 +3242,16 @@ public class MainActivity extends Activity {
         "setTimeout(go,900)})()";
     private static final String SK_JS =
         "(function(){if(window.__sajoSk)return;window.__sajoSk=1;" +
-        "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0,lo=/\\/selftest/.test(location.pathname)?1:60;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(d>lo&&d>bd){bd=d;b=vs[i]}}return b}" +
+        /* sajo-osd: the video on screen that has started wins over a longer hidden one (a preview, a second copy) */
+        "function sc(v){var r=v.getBoundingClientRect(),a=r.width*r.height>4000?2:0;return a+((!v.paused||v.currentTime>0.5)?4:0)}" +
+        "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0,bs=-1,lo=/\\/selftest/.test(location.pathname)?1:60;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(!(d>lo))continue;var s=sc(vs[i]);if(s>bs||(s===bs&&d>bd)){bs=s;bd=d;b=vs[i]}}return b}" +
+        "function rep(v){try{if(sc(v)<6)return;var d=v.duration;window.Android&&Android.seekPos&&Android.seekPos(v.currentTime,isFinite(d)?d:0)}catch(x){}}" +
         "function relay(m){for(var i=0;i<frames.length;i++){try{frames[i].postMessage(m,'*')}catch(e){}}}" +
         "function act(m){var v=main(),r='';" +
         "if(v){try{if(m.op==='rel'){v.currentTime=Math.max(0,Math.min(v.duration-2,v.currentTime+m.n));r='ok'}" +
         "else if(m.op==='abs'){v.currentTime=Math.max(0,Math.min(v.duration-2,m.n));r='ok'}" +
         "else if(m.op==='toggle'){if(v.paused)v.play();else v.pause();r=v.paused?'paused':'playing'}" +
-        "if(m.op==='rel'||m.op==='abs'){try{window.Android&&Android.seekPos&&Android.seekPos(v.currentTime,v.duration)}catch(x){}}}catch(e){}}" +
+        "if(m.op==='rel'||m.op==='abs'){rep(v);v.addEventListener('seeked',function sk(){v.removeEventListener('seeked',sk);rep(v)})}}catch(e){}}" +
         "relay(m);return r}" +
         "window.addEventListener('message',function(e){var m=e.data;if(m&&m.sajoSk){window.__sajoOwn=Date.now();act(m)}});" +
         "window.__sajoAct=function(op,n){window.__sajoOwn=Date.now();return act({sajoSk:1,op:op,n:n})};" +
@@ -3620,7 +3633,15 @@ public class MainActivity extends Activity {
         if (n > 300) n = 300;
         getSharedPreferences("adblock", MODE_PRIVATE).edit().putInt("seekStep", n).apply();
     }
-    private void seekAct(String op, int n) { web.evaluateJavascript("window.__sajoAct&&__sajoAct('" + op + "'," + n + ")", v -> android.util.Log.i("sajo-key", "act " + op + " " + n + " -> " + v)); }
+    private void seekAct(String op, int n) {
+        web.evaluateJavascript("window.__sajoAct&&__sajoAct('" + op + "'," + n + ")", v -> {
+            android.util.Log.i("sajo-key", "act " + op + " " + n + " -> " + v);
+            /* sajo-osd: say what OK really did, when the page can tell */
+            if ("toggle".equals(op) && v != null && L_TOGGLE.equals(mediaLabel) && mediaBar != null && mediaBar.getVisibility() == View.VISIBLE) {
+                if (v.contains("paused")) showMediaBar("إيقاف مؤقت"); else if (v.contains("playing")) showMediaBar("تشغيل");
+            }
+        });
+    }
     private int introEndFor(String host) {
         try { return host == null ? 0 : introMap().optInt(FilterEngine.base(host), 0); } catch (Exception e) { return 0; }
     }

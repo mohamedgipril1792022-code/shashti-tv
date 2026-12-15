@@ -251,6 +251,28 @@
   #player .pbar{display:flex; gap:12px; padding:10px 14px; background:#0b0f14; justify-content:space-between; align-items:center}
   #player .pbar button{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
     padding:10px 18px; font-size:16px; font-family:inherit; cursor:pointer}
+  /* sajo-osd: our player's control bar — title on top, pause sign in the middle, time and progress at the bottom */
+  #player .osd{display:none}
+  #player.full .osd{display:block; position:fixed; inset:0; z-index:3; pointer-events:none; opacity:0; transition:opacity .25s; color:#fff}
+  #player.full .osd.on{opacity:1}
+  #player .osd .otop{position:absolute; top:0; left:0; right:0; padding:26px 48px 70px; direction:rtl; text-align:right;
+    font-size:26px; font-weight:700; background:linear-gradient(rgba(0,0,0,.78),transparent);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 2px 6px #000}
+  #player .osd .omid{position:absolute; top:50%; left:50%; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%;
+    background:rgba(0,0,0,.55); border:2px solid rgba(255,255,255,.35); display:none}
+  #player .osd.paused .omid{display:block}
+  #player .osd .omid:before,#player .osd .omid:after{content:''; position:absolute; top:34px; width:14px; height:52px; background:#fff; border-radius:3px}
+  #player .osd .omid:before{left:38px}
+  #player .osd .omid:after{right:38px}
+  #player .osd .obot{position:absolute; left:0; right:0; bottom:0; padding:80px 48px 30px; background:linear-gradient(transparent,rgba(0,0,0,.85))}
+  #player .osd .omsg{direction:rtl; text-align:center; font-size:22px; font-weight:700; min-height:30px; margin-bottom:12px; text-shadow:0 2px 6px #000}
+  #player .osd .obar{direction:ltr; position:relative; height:8px; border-radius:4px; background:rgba(255,255,255,.25)}
+  #player .osd .obar i{position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:rgba(255,255,255,.35)}
+  #player .osd .obar b{position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--accent)}
+  #player .osd .obar u{position:absolute; top:50%; width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; background:#fff;
+    box-shadow:0 0 0 4px rgba(224,6,19,.45)}
+  #player .osd .otime{direction:ltr; display:flex; justify-content:space-between; margin-top:12px; font-size:22px;
+    font-variant-numeric:tabular-nums; text-shadow:0 2px 6px #000}
   body.phone .sheet{padding:14px 14px 110px}
   body.phone .sheet h1{font-size:22px}
   body.phone .poster{float:none; width:44%; margin:0 0 10px 0}
@@ -1190,9 +1212,12 @@
     p.id = 'player';
     var isHls = /\/m\.m3u8\?/.test(u);   /* sajo-sniff: a stream list caught from the site's player plays through hls.js */
     p.innerHTML = '<video' + (isHls ? '' : ' src="' + esc(u) + '"') + ' autoplay playsinline></video>' +
-      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>';
+      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>' +
+      '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot"><div class="omsg"></div>' +
+      '<div class="obar"><i></i><b></b><u></u></div><div class="otime"><span class="ocur">0:00</span><span class="odur">--:--</span></div></div></div>';
     document.body.appendChild(p);
     PL = p;
+    osdWire(p, (PLAYCTX && PLAYCTX.t) || title || '');
     /* sajo-full: the video takes the whole screen as soon as it plays; Back shows the bar again, OK twice hides it */
     (function(){
       var v = p.querySelector('video'); if(!v) return;
@@ -1256,6 +1281,47 @@
     });
     return true;
   }
+  /* sajo-osd: our player's own control bar. Any key shows it; it hides by itself after 4 s while the film plays
+     and stays while it is paused. */
+  function clockH(s){
+    if(!isFinite(s) || s < 0) s = 0;
+    s = Math.floor(s);
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+    return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2);
+  }
+  function osdWire(p, title){
+    var o = p.querySelector('.osd'), v = p.querySelector('video');
+    if(!o || !v) return;
+    o.querySelector('.otop').textContent = title;
+    function draw(){
+      var d = v.duration, t = v.currentTime, okd = isFinite(d) && d > 0;
+      var f = okd ? Math.max(0, Math.min(1, t / d)) : 0, bf = 0;
+      try { if(okd && v.buffered && v.buffered.length) bf = Math.min(1, v.buffered.end(v.buffered.length - 1) / d); } catch(e){}
+      o.querySelector('.obar b').style.width = (f * 100) + '%';
+      o.querySelector('.obar u').style.left = (f * 100) + '%';
+      o.querySelector('.obar i').style.width = (bf * 100) + '%';
+      o.querySelector('.ocur').textContent = clockH(t);
+      o.querySelector('.odur').textContent = okd ? clockH(d) : '--:--';
+      o.classList.toggle('paused', !!v.paused && t > 0.2);
+    }
+    p.__osdDraw = draw;
+    ['timeupdate', 'durationchange', 'progress', 'seeking', 'seeked'].forEach(function(ev){ v.addEventListener(ev, function(){ if(o.classList.contains('on')) draw(); }); });
+    v.addEventListener('pause', function(){ osdShow(''); });
+    v.addEventListener('play', function(){ draw(); osdShow(''); });
+    v.addEventListener('click', function(){ osdShow(''); });
+  }
+  function osdShow(msg){
+    if(!PL) return false;
+    var o = PL.querySelector('.osd'), v = PL.querySelector('video');
+    if(!o || !v) return false;
+    if(msg !== null && msg !== undefined) o.querySelector('.omsg').textContent = msg;
+    if(PL.__osdDraw) PL.__osdDraw();
+    o.classList.add('on');
+    clearTimeout(o.__t);
+    if(!v.paused) o.__t = setTimeout(function(){ o.classList.remove('on'); o.querySelector('.omsg').textContent = ''; }, 4000);
+    return true;
+  }
+  window.__sajoOsd = function(){ return osdShow(null) ? 'osd' : 'none'; };
   /* sajo-media: OK = play/pause, right = +30s, left = -30s, on the player that is on screen */
   window.__sajoYtVideo = function(){
     var v = document.querySelector('#player video') || document.querySelector('video.html5-main-video');
@@ -1264,16 +1330,22 @@
   };
   window.__sajoAct = function(op, n){
     try{
-      if(op === 'full'){ return playerFull(true) ? 'full' : 'none'; }
+      if(op === 'full'){ var fu = playerFull(true); if(fu) osdShow(''); return fu ? 'full' : 'none'; }
       var v = window.__sajoYtVideo();
       if(v){
-        if(op === 'toggle'){ if(v.paused){ v.play(); } else { v.pause(); } return v.paused ? 'paused' : 'playing'; }
+        var ours = PL && v === PL.querySelector('video');
+        if(op === 'toggle'){
+          if(v.paused){ v.play(); } else { v.pause(); }
+          if(ours) osdShow(v.paused ? 'إيقاف مؤقت' : 'تشغيل');
+          return v.paused ? 'paused' : 'playing';
+        }
         var d = (typeof v.duration === 'number' && v.duration > 0) ? v.duration : 0;
         var t = (op === 'rel') ? (v.currentTime + n) : n;
         if(t < 0) t = 0;
         if(d && t > d) t = d - 0.5;
         v.currentTime = t;
-        try { if(window.Android && Android.seekPos) Android.seekPos(t, d); } catch(e){}   /* the time shows while seeking, in our player too */
+        if(ours) osdShow(op === 'rel' ? (n > 0 ? 'قدّام ٣٠ ثانية' : 'رجوع ٣٠ ثانية') : '');   /* sajo-osd: the bar shows where it went */
+        else { try { if(window.Android && Android.seekPos) Android.seekPos(t, d); } catch(e){} }
         return 'seek ' + Math.round(t);
       }
       var f = document.querySelector('#player iframe');
@@ -1930,6 +2002,14 @@
   var lastKeyAt = 0;   /* sajo-navperf: السهم الممسوك ما ينفّذش كل دوسة */
   document.addEventListener('keydown', function(e){
     var k = e.key, code = e.keyCode;
+    if(PL && PL.classList.contains('full') && !(k === 'Escape' || code === 4 || code === 27)){   /* sajo-osd */
+      e.preventDefault();
+      if(k === 'Enter' || code === 13 || code === 23){ window.__sajoAct('toggle'); return; }
+      if(k === 'ArrowRight' || code === 22){ window.__sajoAct('rel', 30); return; }
+      if(k === 'ArrowLeft' || code === 21){ window.__sajoAct('rel', -30); return; }
+      osdShow(null);
+      return;
+    }
     if(e.repeat && (code === 19 || code === 20 || code === 21 || code === 22)){
       var nowKey = Date.now();
       if(nowKey - lastKeyAt < 60) return;
