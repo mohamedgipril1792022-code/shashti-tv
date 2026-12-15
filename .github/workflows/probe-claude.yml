@@ -1,0 +1,57 @@
+name: claude probe
+on:
+  push:
+    branches: [claude/project-thread-a353vf]
+    paths: [".github/workflows/probe-claude.yml"]
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          mkdir out; cd out
+          UA='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
+          g(){ curl -sL -A "$UA" -o "$2" -w "%{http_code} %{url_effective}\n" "$1"; }
+          g "https://myseed.tv/find/?word=%D8%AF%D8%A7%D9%81%D9%86%D9%8A%D9%86%D9%87" find.html
+          g "https://myseed.tv/" home.html
+          for c in "%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%85%d8%b5%d8%b1%d9%8a%d9%87" arabic-series; do
+            for p in 1 2 3; do
+              if [ $p = 1 ]; then u="https://myseed.tv/category/$c/"; else u="https://myseed.tv/category/$c/page/$p/"; fi
+              g "$u" "cat-$(echo $c|cut -c1-12)-$p.html"
+            done
+          done
+          python3 - <<'PY'
+          import re,glob,html
+          def items(f):
+              s=open(f,encoding='utf-8',errors='ignore').read()
+              return [(html.unescape(t),u) for u,t in re.findall(r'<a[^>]+href="([^"]+)"[^>]*class="movie__block"[^>]*title="([^"]*)"',s)] or [(html.unescape(t),u) for t,u in re.findall(r'class="movie__block"[^>]*?title="([^"]*)"[^>]*?href="([^"]+)"',s)]
+          for f in sorted(glob.glob('*.html')):
+              s=open(f,encoding='utf-8',errors='ignore').read()
+              it=items(f)
+              print('==',f,len(s),'blocks=',s.count('movie__block'),'items=',len(it))
+              for t,u in it[:40]: print('   ',t[:70],'|',u[-70:])
+          s=open('find.html',encoding='utf-8',errors='ignore').read()
+          m=re.findall(r'href="(https?://[^"]+)"[^>]*class="movie__block"',s) or re.findall(r'class="movie__block"[^>]*href="([^"]+)"',s)
+          print('find links',m[:5])
+          h=open('home.html',encoding='utf-8',errors='ignore').read()
+          cats=sorted(set(re.findall(r'href="(https?://[^"]*/category/[^"]+)"',h)))
+          print('home categories',len(cats))
+          for c in cats: print('  CAT',c)
+          open('m.txt','w').write('\n'.join(m[:3]))
+          PY
+          for u in $(head -2 m.txt); do g "$u" item.html; python3 -c "
+          import re,html;s=open('item.html',encoding='utf-8',errors='ignore').read()
+          print('item cats',sorted(set(html.unescape(x) for x in re.findall(r'href=\"(https?://[^\"]*/category/[^\"]+)\"',s)))[:40])
+          print('series links',sorted(set(re.findall(r'href=\"(https?://[^\"]*/(?:series|selary|mosalsal)[^\"]*)\"',s)))[:20])
+          for k in ['breadcrumb','post__cat','tax','genre','series']:
+              i=s.find(k); print(k, s[max(0,i-100):i+500].replace('\n',' ') if i>=0 else '-')
+          "; done
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: claude-probe
+          name: claude probe
+          prerelease: true
+          make_latest: false
+          files: out/*
