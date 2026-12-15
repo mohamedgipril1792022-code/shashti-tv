@@ -1681,6 +1681,9 @@
       else gap = cr.left - (q.left + q.width);
       var ctr = (dir === 'down' || dir === 'up') ? (q.top + q.height / 2 - (cr.top + cr.height / 2)) : (q.left + q.width / 2 - (cr.left + cr.width / 2));
       if(dir === 'down' || dir === 'right'){ if(ctr <= 8) continue; } else if(ctr >= -8) continue;
+      /* sajo-rowend: left/right stay in their own row: at the last card the focus stays there, it never climbs
+         to the row above (that row's cards are only a small gap away, so the old check let them through) */
+      if((dir === 'left' || dir === 'right') && Math.abs(q.top + q.height / 2 - (cr.top + cr.height / 2)) > Math.max(28, Math.min(cr.height, q.height) * 0.55)) continue;
       band.push({ q:q, gap:Math.max(0, gap) });
     }
     if(band.length){
