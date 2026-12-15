@@ -99,11 +99,24 @@ public class MainActivity extends Activity {
     private final Runnable longOkRun = () -> {
         if (okLongDone) return;
         okLongDone = true;
+        okAnswer = 0;
         web.evaluateJavascript("window.__sajoLongOk?__sajoLongOk():'none'", rv -> {
             android.util.Log.i("sajo-key", "long ok -> " + rv);
-            okHeld = rv != null && rv.contains("asked");
+            okHeld = rv != null && (rv.contains("asked") || rv.contains("busy"));
+            okAnswer = okHeld ? 1 : 2;
+            // OK was already let go while the page was answering: off a card it is an ordinary press
+            if (okUp && okUpWaiting) { okUpWaiting = false; okFinish(); }
         });
     };
+    /** sajo-cwdel3: what OK held down does once it is let go (only after the page has answered) */
+    private volatile int okAnswer = 0;          // 0 waiting for the page, 1 it asked, 2 not on a card
+    private volatile boolean okUpWaiting = false;
+    private void okFinish() {
+        final long dt = okDownTime; final int okc = okCode;
+        if (okAnswer == 2) { web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, okc, 0)); web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, okc, 0)); }
+        okHeld = false; okLongDone = false;
+    }
+    private int okCode = KeyEvent.KEYCODE_DPAD_CENTER;
     private long lastPlayerTap = 0, pressStart = 0, lastToast = 0, lastMediaOk = 0, lastOkUp = 0;
     /** sajo-full: the page whose full screen the user left with Back (no automatic full screen there again) */
     private String autoFsOff = null, autoFsDone = null;
@@ -1071,7 +1084,7 @@ public class MainActivity extends Activity {
             if ((isTv || isSelftest()) && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) {
                     if (e.getRepeatCount() == 0) {
-                        okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); okUp = false;
+                        okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); okUp = false; okUpWaiting = false; okAnswer = 0;
                         /* sajo-cwdel2: many remotes send no repeats while OK is held, so a timer judges the hold too */
                         web.removeCallbacks(longOkRun);
                         web.postDelayed(longOkRun, 420);
@@ -1086,11 +1099,10 @@ public class MainActivity extends Activity {
                     // a remote that sends the press late: the time between down and up still tells a hold
                     if (!okLongDone && okDownTime != 0 && e.getEventTime() - okDownTime >= 420) longOkRun.run();
                     if (okLongDone) {
-                        // not on a card: the long press is an ordinary press after all
-                        web.postDelayed(() -> {
-                            if (!okHeld) { web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, okc, 0)); web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, okc, 0)); }
-                            okHeld = false; okLongDone = false;
-                        }, 150);
+                        // not on a card: the long press is an ordinary press after all; on a card it asked, and
+                        // letting go must not press the question's button (sajo-cwdel3: wait for the page's answer)
+                        okCode = okc;
+                        if (okAnswer == 0) okUpWaiting = true; else okFinish();
                         return true;
                     }
                     web.dispatchKeyEvent(new KeyEvent(dt, e.getEventTime(), KeyEvent.ACTION_DOWN, code, 0));

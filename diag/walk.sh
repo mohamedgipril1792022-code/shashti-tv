@@ -13,7 +13,7 @@ tocw(){ adb logcat -c; for i in 1 2 3; do k 20 1; done; adb logcat -d | grep -E 
 # ---- 1) OK held on the card asks; say no
 film; tocw 1
 adb logcat -c; adb shell input keyevent --longpress 23; sleep 3; shot l1-hold; txt l1-hold HOLD
-adb logcat -d | grep -E "cw ask|long ok" | tail -3 | sed 's/^/HOLDLOG: /'
+adb logcat -d | grep -E "cw ask|long ok|SajoV2" | tail -6 | sed 's/^/HOLDLOG: /'
 k 23 2
 # ---- 2) Menu on the card asks; say yes: the row goes away
 adb logcat -c; k 82 3; k 22 1; pic m2-yes; k 23 3; shot m3-after; txt m3-after AFTERMENU
