@@ -54,7 +54,7 @@ final class SajoSniff {
         "var SEL=['.jw-icon-display','.jw-display-icon-container','.vjs-big-play-button','.plyr__control--overlaid','.fp-play','.play-button','.playbtn','.btn-play','#play','.play','[aria-label=\"Play\"]','[aria-label=\"play\"]','button[title*=\"Play\"]'];" +
         "var n=0;function tick(){n++;try{var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++){var v=vs[i];v.muted=true;v.volume=0;if(v.paused&&n%2===0){try{var pr=v.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}}}" +
         "if(n<=12){for(var j=0;j<SEL.length;j++){var b=document.querySelector(SEL[j]);if(b){try{b.click()}catch(e){}break}}}" +
-        "if(window.top===window&&(n===5||n===11)&&!document.querySelector('video,iframe[src*="/vid/"],iframe[src*="/e/"],iframe[src*="embed"],iframe[src*="player"]')){var as=document.querySelectorAll('a,button,li,div');for(var k=0;k<as.length&&k<3000;k++){var t=(as[k].textContent||'').trim();if(t.length<30&&/(سيرفر|مشاهدة|شاهد|Server|Watch)/i.test(t)){try{as[k].click()}catch(e){}break}}}" +
+        "if(window.top===window&&(n===5||n===11)&&!document.querySelector('video,iframe[src*=\"/vid/\"],iframe[src*=\"/e/\"],iframe[src*=\"embed\"],iframe[src*=\"player\"]')){var as=document.querySelectorAll('a,button,li,div');for(var k=0;k<as.length&&k<3000;k++){var t=(as[k].textContent||'').trim();if(t.length<30&&/(سيرفر|مشاهدة|شاهد|Server|Watch)/i.test(t)){try{as[k].click()}catch(e){}break}}}" +
         "}catch(e){}if(n<30)setTimeout(tick,700)}setTimeout(tick,600)})()";
 
     private SajoSniff(Activity act, ViewGroup parent, AdBlock ab, Done cb) {
