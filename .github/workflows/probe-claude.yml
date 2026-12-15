@@ -9,18 +9,18 @@ jobs:
     steps:
       - run: |
           UA='Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-          get(){ curl -sL -m 20 -A "$UA" ${2:+-e "$2"} -o "$3" -w "%{http_code} %{url_effective}" "$1" 2>/dev/null || echo fail; }
-          chk(){ grep -o '.\{0,90\}صيان.\{0,60\}' "$1" | head -2; grep -o 'alert([^)]\{0,90\})' "$1" | head -2; }
-          for home in https://myseed.tv/ https://egydeead.net/ https://topcineema.com/ https://akwam.ss/ https://prstej.hair/home03; do
-            r=$(get "$home" "" h.html); base=$(echo "$r" | awk '{print $2}' | sed -E 's#(https?://[^/]+).*#\1#')
-            echo "#### $home -> $r"
-            links=$(grep -oE 'href="'"$base"'/[^"#]{12,}"' h.html | sed 's/href="//;s/"$//' | grep -viE 'category|/tag/|/page/|\.(css|js|png|jpg|webp)|wp-|feed|login|register|contact|dmca|privacy|/genre|/series/?$|/movies/?$|/year' | sort -u | head -3)
-            for l in $links; do
-              echo "== item $l -> $(get "$l" "$home" i.html)"; chk i.html
-              w=$(grep -oE 'href="[^"]*(/watch|watch\.php|/play)[^"]*"' i.html | head -1 | sed 's/href="//;s/"$//')
-              [ -n "$w" ] && { echo "== watch $w -> $(get "$w" "$l" w.html)"; chk w.html; } || cp i.html w.html
-              for s in $(grep -oE '(src|data-src|data-url|data-link|data-embed|data-server)="https?://[^"]+"' w.html | sed -E 's/^[a-z-]+="//;s/"$//' | grep -viE '\.(js|css|png|jpg|webp|gif|svg)(\?|$)|google|facebook|twitter|cloudflare|jquery|fonts' | sort -u | head -8); do
-                echo "   -- server $s -> $(get "$s" "$w" s.html)"; chk s.html | sed 's/^/      /'
-              done
-            done
+          get(){ curl -sL -m 20 -A "$UA" ${2:+-e "$2"} -o "$3" -w "%{http_code} %{url_effective} %{size_download}" "$1" 2>/dev/null || echo fail; }
+          W='https://myseed.sbs/%d9%81%d9%8a%d9%84%d9%85-7-%d8%af%d9%88%d8%ac%d8%b2-2026/watch/'
+          get "$W" "" w.html >/dev/null
+          echo "--- servers list on the watch page"; grep -oE '<li[^>]*data-[a-z-]+="[^"]+"[^>]*>[^<]{0,40}' w.html | head -12
+          for id in aHR0cHM6Ly92aWRhcmEudG8vZS9vaDdJRWtTZG5UUlI1 aHR0cHM6Ly92b2Uuc3gvZS8wdHlvdnk4OXZ2bGI aHR0cHM6Ly9ieXNlemVqYXRhb3MuY29tL2UvNTR6Ymg0YWhicHY3; do
+            r=$(get "https://m.myseed.pics/vid/?id=$id" "$W" v.html); echo "== vid $id -> $r"
+            grep -o '<title>[^<]*' v.html; grep -o '.\{0,100\}صيان.\{0,80\}' v.html | head -3; grep -oE '<iframe[^>]+' v.html | head -2
+            e=$(echo "$id" | base64 -d 2>/dev/null); r2=$(get "$e" "https://myseed.sbs/" e.html); echo "   -> embed $e -> $r2"
+            grep -o '<title>[^<]*' e.html; grep -o '.\{0,100\}صيان.\{0,80\}' e.html | head -3; grep -oi '.\{0,60\}maintenance.\{0,60\}' e.html | head -2
           done
+          echo "--- egydead watch servers"
+          E='https://egydeead.net/watch/%D8%A7%D9%86%D9%85%D9%8A-black-clover-%D8%A7%D9%84%D9%85%D9%88%D8%B3%D9%85-%D8%A7%D9%84%D8%AB%D8%A7%D9%86%D9%8A-%D8%A7%D9%84%D8%AD%D9%84%D9%82%D8%A9-11-%D9%85%D8%AA%D8%B1%D8%AC%D9%85%D8%A9'
+          curl -sL -m 20 -A "$UA" -X POST -d 'View=1' -o eg.html "$E"; grep -oE 'data-link="[^"]+"' eg.html | head -6
+          for s in $(grep -oE 'data-link="[^"]+"' eg.html | sed 's/data-link="//;s/"$//' | head -5); do r=$(get "$s" "https://egydeead.net/" s.html); echo "   -- $s -> $r"; grep -o '<title>[^<]*' s.html; grep -o '.\{0,100\}صيان.\{0,80\}' s.html | head -2; done
+
