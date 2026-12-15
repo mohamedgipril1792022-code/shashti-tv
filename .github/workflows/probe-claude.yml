@@ -8,15 +8,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          UA_TV='Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-          UA_PC='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-          for u in https://www.ysscores.com/ar/home https://myseed.tv/ https://egydeead.net/ https://topcineema.com/ https://www.tuktukcinemas.com/ https://akwam.ss/ https://prstej.hair/home03 https://coolkora.quest/ https://www.youtube.com/tv; do
-            for ua in "$UA_TV" "$UA_PC"; do
-              c=$(curl -sL -m 25 -A "$ua" -o p.html -w "%{http_code} %{url_effective} %{size_download}" "$u" || echo fail)
-              echo "== $u [${ua:13:10}] -> $c"
-              grep -o '.\{0,80\}صيان.\{0,80\}' p.html | head -3
-              grep -oi '.\{0,60\}maintenance.\{0,60\}' p.html | head -2
-              grep -o 'alert([^)]\{0,80\})' p.html | head -3
-              grep -o '<title>[^<]*' p.html | head -1
+          UA='Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+          get(){ curl -sL -m 20 -A "$UA" ${2:+-e "$2"} -o "$3" -w "%{http_code} %{url_effective}" "$1" 2>/dev/null || echo fail; }
+          chk(){ grep -o '.\{0,90\}صيان.\{0,60\}' "$1" | head -2; grep -o 'alert([^)]\{0,90\})' "$1" | head -2; }
+          for home in https://myseed.tv/ https://egydeead.net/ https://topcineema.com/ https://akwam.ss/ https://prstej.hair/home03; do
+            r=$(get "$home" "" h.html); base=$(echo "$r" | awk '{print $2}' | sed -E 's#(https?://[^/]+).*#\1#')
+            echo "#### $home -> $r"
+            links=$(grep -oE 'href="'"$base"'/[^"#]{12,}"' h.html | sed 's/href="//;s/"$//' | grep -viE 'category|/tag/|/page/|\.(css|js|png|jpg|webp)|wp-|feed|login|register|contact|dmca|privacy|/genre|/series/?$|/movies/?$|/year' | sort -u | head -3)
+            for l in $links; do
+              echo "== item $l -> $(get "$l" "$home" i.html)"; chk i.html
+              w=$(grep -oE 'href="[^"]*(/watch|watch\.php|/play)[^"]*"' i.html | head -1 | sed 's/href="//;s/"$//')
+              [ -n "$w" ] && { echo "== watch $w -> $(get "$w" "$l" w.html)"; chk w.html; } || cp i.html w.html
+              for s in $(grep -oE '(src|data-src|data-url|data-link|data-embed|data-server)="https?://[^"]+"' w.html | sed -E 's/^[a-z-]+="//;s/"$//' | grep -viE '\.(js|css|png|jpg|webp|gif|svg)(\?|$)|google|facebook|twitter|cloudflare|jquery|fonts' | sort -u | head -8); do
+                echo "   -- server $s -> $(get "$s" "$w" s.html)"; chk s.html | sed 's/^/      /'
+              done
             done
           done
