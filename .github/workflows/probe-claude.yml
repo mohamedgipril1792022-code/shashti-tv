@@ -1,0 +1,22 @@
+name: probe sites (claude, temporary)
+on:
+  push:
+    branches: [claude/project-thread-a353vf]
+    paths: [".github/workflows/probe-claude.yml"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA_TV='Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+          UA_PC='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+          for u in https://www.ysscores.com/ar/home https://myseed.tv/ https://egydeead.net/ https://topcineema.com/ https://www.tuktukcinemas.com/ https://akwam.ss/ https://prstej.hair/home03 https://coolkora.quest/ https://www.youtube.com/tv; do
+            for ua in "$UA_TV" "$UA_PC"; do
+              c=$(curl -sL -m 25 -A "$ua" -o p.html -w "%{http_code} %{url_effective} %{size_download}" "$u" || echo fail)
+              echo "== $u [${ua:13:10}] -> $c"
+              grep -o '.\{0,80\}صيان.\{0,80\}' p.html | head -3
+              grep -oi '.\{0,60\}maintenance.\{0,60\}' p.html | head -2
+              grep -o 'alert([^)]\{0,80\})' p.html | head -3
+              grep -o '<title>[^<]*' p.html | head -1
+            done
+          done
