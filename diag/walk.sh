@@ -21,7 +21,7 @@ adb logcat -d | grep -E "cw forget|CW forget|cw ask" | tail -4 | sed 's/^/MENULO
 # ---- 3) the film's screen has a delete button that works
 film; tocw 2
 adb logcat -c; k 23 6; shot s1-sheet; txt s1-sheet SHEET
-for i in 1 2 3 4; do k 21 1; done
+for i in 1 2 3; do k 20 1; done
 adb logcat -d | grep -E "v2 focus|sheet" | tail -2 | sed 's/^/SHEETFOCUS: /'
 pic s2-focus; k 23 2; pic s3-ask; k 22 1; k 23 3; shot s4-after; txt s4-after AFTERSHEET
 adb logcat -d | grep -E "cw forget|CW forget|cw ask" | tail -4 | sed 's/^/SHEETLOG: /'
