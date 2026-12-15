@@ -1473,6 +1473,116 @@ public class MainActivity extends Activity {
         showMediaBar(mediaLabel + "     \u202A" + pos + "\u202C", false);
     }
     private void showMediaBar(String text) { showMediaBar(text, true); }
+
+    /* sajo-osd: our player's control bar is drawn by the app over the page, because on some WebViews a video that
+       fills the screen hides anything the page draws on top of it. Title on top, a pause sign in the middle while
+       paused, and at the bottom the last action, the progress bar and elapsed / total time. Any key shows it; it hides
+       by itself after 4 s while the film plays and stays while it is paused. */
+    private FrameLayout osdView;
+    private android.widget.TextView osdTitle, osdMsg, osdCur, osdDur;
+    private OsdBar osdBar;
+    private View osdPause;
+    private final Runnable osdHide = () -> { if (osdView != null) { osdView.setVisibility(View.GONE); if (osdMsg != null) osdMsg.setText(""); } };
+
+    static final class OsdBar extends View {
+        float f = 0, b = 0;
+        final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        OsdBar(android.content.Context c) { super(c); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight(), r = h / 2f, th = h * 0.36f, y0 = (h - th) / 2f, x0 = r, x1 = w - r, span = Math.max(1, x1 - x0);
+            p.setColor(0x40FFFFFF); c.drawRoundRect(new android.graphics.RectF(x0, y0, x1, y0 + th), th / 2, th / 2, p);
+            p.setColor(0x59FFFFFF); c.drawRoundRect(new android.graphics.RectF(x0, y0, x0 + span * b, y0 + th), th / 2, th / 2, p);
+            p.setColor(0xFFE00613); c.drawRoundRect(new android.graphics.RectF(x0, y0, x0 + span * f, y0 + th), th / 2, th / 2, p);
+            p.setColor(0x73E00613); c.drawCircle(x0 + span * f, h / 2f, r, p);
+            p.setColor(0xFFFFFFFF); c.drawCircle(x0 + span * f, h / 2f, r * 0.62f, p);
+        }
+    }
+    static final class OsdPause extends View {
+        final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        OsdPause(android.content.Context c) { super(c); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight();
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(0x8C000000); c.drawCircle(w / 2, h / 2, Math.min(w, h) / 2 - 2, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(0x59FFFFFF); c.drawCircle(w / 2, h / 2, Math.min(w, h) / 2 - 2, p);
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+            float bw = w * 0.12f, bh = h * 0.42f, gap = w * 0.09f, top = (h - bh) / 2;
+            c.drawRoundRect(new android.graphics.RectF(w / 2 - gap - bw, top, w / 2 - gap, top + bh), 4, 4, p);
+            c.drawRoundRect(new android.graphics.RectF(w / 2 + gap, top, w / 2 + gap + bw, top + bh), 4, 4, p);
+        }
+    }
+
+    private android.widget.TextView osdText(float sp, boolean bold) {
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setTextColor(0xFFFFFFFF); t.setTextSize(sp);
+        if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setShadowLayer(6, 0, 2, 0xFF000000);
+        return t;
+    }
+
+    private void osdBuild() {
+        if (osdView != null) return;
+        float d = getResources().getDisplayMetrics().density;
+        osdView = new FrameLayout(this);
+        osdView.setFocusable(false); osdView.setClickable(false);
+        // top: the title, right-aligned
+        osdTitle = osdText(22, true);
+        osdTitle.setTextDirection(View.TEXT_DIRECTION_RTL);
+        osdTitle.setGravity(android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
+        osdTitle.setSingleLine(true); osdTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        osdTitle.setPadding((int) (36 * d), (int) (20 * d), (int) (36 * d), (int) (44 * d));
+        osdTitle.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xC7000000, 0x00000000}));
+        osdView.addView(osdTitle, new FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP));
+        // middle: the pause sign
+        osdPause = new OsdPause(this);
+        osdView.addView(osdPause, new FrameLayout.LayoutParams((int) (96 * d), (int) (96 * d), android.view.Gravity.CENTER));
+        // bottom: what was just done, the bar, the times
+        android.widget.LinearLayout bot = new android.widget.LinearLayout(this);
+        bot.setOrientation(android.widget.LinearLayout.VERTICAL);
+        bot.setPadding((int) (36 * d), (int) (48 * d), (int) (36 * d), (int) (20 * d));
+        bot.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xD9000000}));
+        osdMsg = osdText(18, true);
+        osdMsg.setTextDirection(View.TEXT_DIRECTION_RTL);
+        osdMsg.setGravity(android.view.Gravity.CENTER);
+        bot.addView(osdMsg, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        osdBar = new OsdBar(this);
+        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(-1, (int) (18 * d));
+        blp.topMargin = (int) (8 * d);
+        bot.addView(osdBar, blp);
+        android.widget.LinearLayout times = new android.widget.LinearLayout(this);
+        times.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        times.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        osdCur = osdText(17, false); osdDur = osdText(17, false);
+        osdDur.setGravity(android.view.Gravity.RIGHT);
+        times.addView(osdCur, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        times.addView(osdDur, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        bot.addView(times, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        osdView.addView(bot, new FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM));
+        osdView.setVisibility(View.GONE);
+        root.addView(osdView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** mode 1 = show (and restart the hide timer), 2 = refresh only while shown, 0 = hide. A null msg keeps the line. */
+    private void osdSet(String title, double t, double dur, double buf, boolean paused, String msg, int mode) {
+        if (mode == 0) { root.removeCallbacks(osdHide); osdHide.run(); return; }
+        if (mode == 2 && (osdView == null || osdView.getVisibility() != View.VISIBLE)) return;
+        osdBuild();
+        boolean okd = Double.isFinite(dur) && dur > 0;
+        if (title != null) osdTitle.setText(title);
+        if (msg != null) osdMsg.setText(msg);
+        osdCur.setText(clock(Double.isFinite(t) ? t : 0));
+        osdDur.setText(okd ? clock(dur) : "--:--");
+        osdBar.f = okd ? (float) Math.max(0, Math.min(1, t / dur)) : 0;
+        osdBar.b = okd && Double.isFinite(buf) ? (float) Math.max(0, Math.min(1, buf / dur)) : 0;
+        osdBar.invalidate();
+        osdPause.setVisibility(paused ? View.VISIBLE : View.GONE);
+        if (mode == 1) {
+            if (mediaBar != null) mediaBar.setVisibility(View.GONE);
+            osdView.setVisibility(View.VISIBLE);
+            osdView.bringToFront();
+            root.removeCallbacks(osdHide);
+            if (!paused) root.postDelayed(osdHide, 4000);
+        } else if (paused) root.removeCallbacks(osdHide);
+    }
     private void showMediaBar(String text, boolean fresh) {
         if (fresh) { mediaLabel = text; mediaLabelAt = SystemClock.uptimeMillis(); }
         if (mediaBar == null) {
@@ -4288,7 +4398,13 @@ public class MainActivity extends Activity {
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
         @JavascriptInterface
-        public void playerState(int on) { pagePlayer = (on == 1); }
+        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); }
+
+        /** sajo-osd: the page tells the app what our player's control bar shows (see osdSet). */
+        @JavascriptInterface
+        public void osd(String title, double t, double d, double buf, boolean paused, String msg, int mode) {
+            runOnUiThread(() -> osdSet(title, t, d, buf, paused, msg, mode));
+        }
 
         /** sajo-play2: the in-app player. The page asks for a local url (proxy adds Referer, passes Range). */
         @JavascriptInterface

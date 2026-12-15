@@ -1289,35 +1289,51 @@
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
     return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2);
   }
+  /* the app draws the bar when it can (some WebViews hide what the page draws over a full-screen video);
+     the page's own bar is only for a WebView without that */
+  function osdNative(){ return !!(window.Android && Android.osd); }
+  function osdState(p){
+    var v = p.querySelector('video'), d = v.duration, bf = 0;
+    try { if(v.buffered && v.buffered.length) bf = v.buffered.end(v.buffered.length - 1); } catch(e){}
+    return { t: v.currentTime || 0, d: (isFinite(d) && d > 0) ? d : 0, b: bf, paused: !!v.paused && v.currentTime > 0.2 };
+  }
   function osdWire(p, title){
     var o = p.querySelector('.osd'), v = p.querySelector('video');
     if(!o || !v) return;
+    p.__osdTitle = title;
     o.querySelector('.otop').textContent = title;
     function draw(){
-      var d = v.duration, t = v.currentTime, okd = isFinite(d) && d > 0;
-      var f = okd ? Math.max(0, Math.min(1, t / d)) : 0, bf = 0;
-      try { if(okd && v.buffered && v.buffered.length) bf = Math.min(1, v.buffered.end(v.buffered.length - 1) / d); } catch(e){}
+      var st = osdState(p), f = st.d ? Math.max(0, Math.min(1, st.t / st.d)) : 0, bf = st.d ? Math.min(1, st.b / st.d) : 0;
+      if(osdNative()){ try { Android.osd(null, st.t, st.d, st.b, st.paused, null, 2); } catch(e){} return; }
       o.querySelector('.obar b').style.width = (f * 100) + '%';
       o.querySelector('.obar u').style.left = (f * 100) + '%';
       o.querySelector('.obar i').style.width = (bf * 100) + '%';
-      o.querySelector('.ocur').textContent = clockH(t);
-      o.querySelector('.odur').textContent = okd ? clockH(d) : '--:--';
-      o.classList.toggle('paused', !!v.paused && t > 0.2);
+      o.querySelector('.ocur').textContent = clockH(st.t);
+      o.querySelector('.odur').textContent = st.d ? clockH(st.d) : '--:--';
+      o.classList.toggle('paused', st.paused);
     }
     p.__osdDraw = draw;
-    ['timeupdate', 'durationchange', 'progress', 'seeking', 'seeked'].forEach(function(ev){ v.addEventListener(ev, function(){ if(o.classList.contains('on')) draw(); }); });
-    v.addEventListener('pause', function(){ osdShow(''); });
-    v.addEventListener('play', function(){ draw(); osdShow(''); });
-    v.addEventListener('click', function(){ osdShow(''); });
+    ['timeupdate', 'durationchange', 'progress', 'seeking', 'seeked'].forEach(function(ev){ v.addEventListener(ev, function(){ if(osdNative() || o.classList.contains('on')) draw(); }); });
+    v.addEventListener('pause', function(){ osdShow(null); });
+    v.addEventListener('play', function(){ osdShow(null); });
+    v.addEventListener('click', function(){ osdShow(null); });
+  }
+  function osdHide(){
+    try { if(osdNative()) Android.osd(null, 0, 0, 0, false, null, 0); } catch(e){}
+    if(PL){ var o = PL.querySelector('.osd'); if(o){ o.classList.remove('on'); clearTimeout(o.__t); } }
   }
   function osdShow(msg){
-    if(!PL) return false;
+    if(!PL || !PL.classList.contains('full')) return false;
     var o = PL.querySelector('.osd'), v = PL.querySelector('video');
     if(!o || !v) return false;
+    if(osdNative()){
+      var st = osdState(PL);
+      try { Android.osd(String(PL.__osdTitle || ''), st.t, st.d, st.b, st.paused, msg === undefined ? null : msg, 1); } catch(e){ log('osd ERR ' + e); }
+      return true;
+    }
     if(msg !== null && msg !== undefined) o.querySelector('.omsg').textContent = msg;
     if(PL.__osdDraw) PL.__osdDraw();
     o.classList.add('on');
-    try { var cs = getComputedStyle(o), rc = o.getBoundingClientRect(); log('osd ' + (msg || '-') + ' disp=' + cs.display + ' op=' + cs.opacity + ' z=' + cs.zIndex + ' box=' + Math.round(rc.width) + 'x' + Math.round(rc.height) + ' full=' + PL.classList.contains('full')); } catch(e){}
     clearTimeout(o.__t);
     if(!v.paused) o.__t = setTimeout(function(){ o.classList.remove('on'); o.querySelector('.omsg').textContent = ''; }, 4000);
     return true;
@@ -1331,7 +1347,7 @@
   };
   window.__sajoAct = function(op, n){
     try{
-      if(op === 'full'){ var fu = playerFull(true); if(fu) osdShow(''); return fu ? 'full' : 'none'; }
+      if(op === 'full'){ return playerFull(true) ? 'full' : 'none'; }
       var v = window.__sajoYtVideo();
       if(v){
         var ours = PL && v === PL.querySelector('video');
@@ -1361,6 +1377,7 @@
   function playerFull(on){
     if(!PL) return false;
     PL.classList.toggle('full', !!on);
+    if(on) osdShow(null); else osdHide();
     var v = PL.querySelector('video');
     if(v){ if(on) v.removeAttribute('controls'); else v.setAttribute('controls', ''); }
     return true;
@@ -1409,6 +1426,7 @@
     if(!PL) return;
     try { if(PL.__save) PL.__save(); } catch(e){}
     try { var v = PL.querySelector('video'); if(v){ if(v.__hls){ try { v.__hls.destroy(); } catch(x){} v.__hls = null; } v.pause(); v.removeAttribute('src'); try { v.load(); } catch(x){} } } catch(e){}
+    osdHide();
     PL.remove(); PL = null;
     try{ if(window.Android && Android.playerState) Android.playerState(0); }catch(e){}
   }
