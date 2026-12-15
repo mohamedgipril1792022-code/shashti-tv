@@ -95,6 +95,15 @@ public class MainActivity extends Activity {
     private long ytBackAt = 0;   // last short BACK on the YouTube TV page (a second press leaves for Sajo)
     private volatile boolean okHeld = false, okLongDone = false;
     private long okDownTime = 0;
+    private volatile boolean okUp = true;
+    private final Runnable longOkRun = () -> {
+        if (okLongDone) return;
+        okLongDone = true;
+        web.evaluateJavascript("window.__sajoLongOk?__sajoLongOk():'none'", rv -> {
+            android.util.Log.i("sajo-key", "long ok -> " + rv);
+            okHeld = rv != null && rv.contains("asked");
+        });
+    };
     private long lastPlayerTap = 0, pressStart = 0, lastToast = 0, lastMediaOk = 0, lastOkUp = 0;
     /** sajo-full: the page whose full screen the user left with Back (no automatic full screen there again) */
     private String autoFsOff = null, autoFsDone = null;
@@ -337,6 +346,7 @@ public class MainActivity extends Activity {
                 }
                 showAdChip();   // كام إعلان اتمنع على الصفحة دي
                 if (pageHost != null) { pageUrl = u; pageTitle = v.getTitle() == null ? "" : v.getTitle(); rescueRetries = 0; pendingRescueUrl = null; }   // the remote's box map: TV only
+                if (pageHost != null) { final String mu = u; v.postDelayed(() -> readMeta(v, mu), 1500); }   // sajo-cwtitle
                 updatePhoneButton();
                 if (pendingAdd != null && atHome()) {
                     final String js = pendingAdd;
@@ -1060,18 +1070,21 @@ public class MainActivity extends Activity {
                (a continue-watching card offers to take itself off the list) */
             if ((isTv || isSelftest()) && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                    if (e.getRepeatCount() == 0) { okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); }
-                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 450) {
-                        okLongDone = true;
-                        web.evaluateJavascript("window.__sajoLongOk?__sajoLongOk():'none'", rv -> {
-                            android.util.Log.i("sajo-key", "long ok -> " + rv);
-                            okHeld = rv != null && rv.contains("asked");
-                        });
+                    if (e.getRepeatCount() == 0) {
+                        okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); okUp = false;
+                        /* sajo-cwdel2: many remotes send no repeats while OK is held, so a timer judges the hold too */
+                        web.removeCallbacks(longOkRun);
+                        web.postDelayed(longOkRun, 550);
                     }
+                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 450) longOkRun.run();
                     return true;
                 }
                 if (e.getAction() == KeyEvent.ACTION_UP) {
+                    okUp = true;
+                    web.removeCallbacks(longOkRun);
                     final long dt = okDownTime; final int okc = code;
+                    // a remote that sends the press late: the time between down and up still tells a hold
+                    if (!okLongDone && okDownTime != 0 && e.getEventTime() - okDownTime >= 550) longOkRun.run();
                     if (okLongDone) {
                         // not on a card: the long press is an ordinary press after all
                         web.postDelayed(() -> {
@@ -1280,6 +1293,64 @@ public class MainActivity extends Activity {
 
     // ---- continue watching: where each episode page was left, and its next episode
     /** v1333: the picture for a continue-watching card: the page og:image, else the video own poster */
+    /* sajo-cwtitle: a page's own line like «نتمنى لك مشاهدة ممتعة» or «الموقع قيد الصيانة» is not the film's name */
+    private static final java.util.regex.Pattern GENERIC_TITLE = java.util.regex.Pattern.compile(
+        "مشاهد[ةه] ممتع|نتمنى ل|قيد الصيان|عذرا|عذراً|جار[يى]? التحميل|يرجى الانتظار|برجاء الانتظار|maintenance|loading|please wait|just a moment|attention required|not found|404|redirect",
+        java.util.regex.Pattern.CASE_INSENSITIVE);
+    static boolean genericTitle(String t, String host) {
+        if (t == null) return true;
+        String x = t.replaceAll("[\\p{So}\\p{Cn}\\x{2764}\\x{FE0F}]", "").trim();
+        if (x.length() < 2) return true;
+        if (GENERIC_TITLE.matcher(x).find()) return true;
+        String h = host == null ? "" : host.replaceFirst("^www\\.", "").toLowerCase(java.util.Locale.ROOT);
+        String lx = x.toLowerCase(java.util.Locale.ROOT);
+        return !h.isEmpty() && (lx.equals(h) || lx.equals(h.replaceFirst("\\.[a-z]+$", "")));
+    }
+    /** the page's best name and picture: og/twitter tags, h1, h2, the title; og:image, the video's picture, a tall picture */
+    private static final String META_JS = "(function(){try{function g(s){var m=document.querySelector(s);return m?((m.getAttribute('content')||m.textContent||'')+'').replace(/\\s+/g,' ').trim():''}"
+        + "var ts=[g('meta[property=\"og:title\"]'),g('meta[name=\"twitter:title\"]'),g('h1'),g('h2'),document.title||''];"
+        + "var img=g('meta[property=\"og:image\"]')||g('meta[name=\"twitter:image\"]');"
+        + "if(!img){var v=document.querySelector('video[poster]');img=(v&&v.poster)||''}"
+        + "if(!img){var b=null,ba=0,is=document.images;for(var i=0;i<is.length&&i<300;i++){var x=is[i],w=x.naturalWidth,h=x.naturalHeight;if(w>=150&&h>=200&&h>=w*1.2&&w*h>ba){ba=w*h;b=x}}if(b)img=b.currentSrc||b.src||''}"
+        + "if(img.indexOf('//')===0)img=location.protocol+img;if(!/^https?:/i.test(img))img='';"
+        + "return JSON.stringify({t:ts,img:img,u:location.href})}catch(e){return ''}})()";
+    /** host -> {url, title, picture} of the last page there that had a real name (the episode page before its player page) */
+    private final java.util.HashMap<String, String[]> hostMeta = new java.util.HashMap<>();
+    private volatile String[] curMeta = null;   // {url, title, picture} of the page on screen
+    private void readMeta(WebView v, String url) {
+        if (v == null || url == null || pageHost == null || url.startsWith("https://appassets.androidplatform.net/")) return;
+        v.evaluateJavascript(META_JS, r -> {
+            try {
+                if (r == null || r.equals("null") || r.length() < 4) return;
+                org.json.JSONObject o = new org.json.JSONObject((String) new org.json.JSONTokener(r).nextValue());
+                String host = Uri.parse(url).getHost(), title = "";
+                org.json.JSONArray ts = o.optJSONArray("t");
+                for (int i = 0; ts != null && i < ts.length(); i++) { String c = ts.optString(i, "").trim(); if (!genericTitle(c, host)) { title = c; break; } }
+                String img = o.optString("img", "");
+                String[] m = new String[]{ url, title, img };
+                curMeta = m;
+                if (!title.isEmpty() && host != null) synchronized (hostMeta) { hostMeta.put(host, m); }
+                android.util.Log.i("sajo-cw", "meta " + host + " t=" + title + " img=" + (img.isEmpty() ? "-" : "yes"));
+            } catch (Exception ignored) { }
+        });
+    }
+    /** the name to keep for this page: its own when it is a real one, else the last real one on the same site */
+    private String goodTitle(String url) {
+        String host = url == null ? null : Uri.parse(url).getHost();
+        if (!genericTitle(pageTitle, host)) return pageTitle;
+        String[] c = curMeta;
+        if (c != null && url != null && normKey(url).equals(normKey(c[0])) && !c[1].isEmpty()) return c[1];
+        String[] h; synchronized (hostMeta) { h = host == null ? null : hostMeta.get(host); }
+        return h != null && !h[1].isEmpty() ? h[1] : null;
+    }
+    private String fallbackImg(String url) {
+        String host = url == null ? null : Uri.parse(url).getHost();
+        String[] c = curMeta;
+        if (c != null && url != null && normKey(url).equals(normKey(c[0])) && !c[2].isEmpty()) return c[2];
+        String[] h; synchronized (hostMeta) { h = host == null ? null : hostMeta.get(host); }
+        return h != null && !h[2].isEmpty() ? h[2] : null;
+    }
+
     private static final String POSTER_JS = "(function(){try{var ms=document.getElementsByTagName('meta'),u='',i,p;"
         + "for(i=0;i<ms.length;i++){p=(ms[i].getAttribute('property')||ms[i].getAttribute('name')||'');"
         + "if(p==='og:image'||p==='twitter:image'){u=ms[i].content||ms[i].getAttribute('content')||'';break}}"
@@ -1337,7 +1408,7 @@ public class MainActivity extends Activity {
             if (o == null) o = new org.json.JSONObject();
             o.put("t", t); o.put("d", d); o.put("at", System.currentTimeMillis());
             if ("music".equals(kind) || "clip".equals(kind)) o.put("contentType", kind);
-            if (title != null && !title.isEmpty()) o.put("title", title);
+            if (title != null && !title.isEmpty() && (!genericTitle(title, Uri.parse(url).getHost()) || o.optString("title", "").isEmpty())) o.put("title", title);
             if (next != null && !next.isEmpty()) o.put("next", next);
             all.put(url, o);
             trimWatch(all);
@@ -4174,7 +4245,7 @@ public class MainActivity extends Activity {
         public void progress(double t, double d) { catalogProgress(t, d, ""); }
         @JavascriptInterface
         public void catalogProgress(double t, double d, String kind) {
-            final String url = normKey(pageUrl), title = pageTitle;
+            final String url = normKey(pageUrl), title = goodTitle(pageUrl);
             if (url == null || d < minDur(url) || t < 1 || !Double.isFinite(t) || !Double.isFinite(d)) return;
             saveWatch(url, t, d, title, null, kind);
             if ("music".equals(kind) || "clip".equals(kind)) return;
@@ -4183,6 +4254,7 @@ public class MainActivity extends Activity {
                 if (wo == null || wo.optString("img", "").isEmpty()) runOnUiThread(() -> web.evaluateJavascript(POSTER_JS, pv -> {
                     try {
                         String p = pv == null || pv.equals("null") ? "" : (String) new org.json.JSONTokener(pv).nextValue();
+                        if (p == null || !p.startsWith("http")) p = fallbackImg(pageUrl);   // sajo-cwtitle: the episode page's picture
                         if (p != null && p.startsWith("http")) MainActivity.this.saveWatchImg(url, p);
                     } catch (Exception ignored) { }
                 }));

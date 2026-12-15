@@ -547,6 +547,19 @@
     return String(t || '').replace(/\s*[-|–]\s*YouTube\s*$/i, '').replace(/^\(\d+\)\s*/, '')
       .split(/\s[|–-]\s/)[0].replace(/^(مشاهدة|شاهد)\s+/, '').replace(/[\s·▶|\-–:]+$/, '').trim();
   }
+  /* sajo-cwtitle: a page's own line («نتمنى لك مشاهدة ممتعة», «الموقع قيد الصيانة») is not the film's name */
+  var GENERIC_RE = /مشاهد[ةه] ممتع|نتمنى ل|قيد الصيان|عذرا|عذراً|جار[يى]? التحميل|يرجى الانتظار|برجاء الانتظار|maintenance|loading|please wait|just a moment|attention required|not found|404|redirect/i;
+  function genericTitle(t){ var x = String(t || '').replace(/[\u2600-\u27bf\ufe0f]|\ud83c[\udc00-\udfff]|\ud83d[\udc00-\udfff]|\ud83e[\udc00-\udfff]/g, '').trim(); return x.length < 2 || GENERIC_RE.test(x); }
+  function siteNameOf(u){
+    var h = hostOf2(u);
+    try { var hit = mySites().filter(function(x){ return hostOf2(x.u) === h; })[0]; if(hit && hit.t) return hit.t; } catch(e){}
+    return h || u;
+  }
+  /* the films and series our own screens can read (the rest open on their site, where the app resumes them) */
+  function catalogUrl(u){
+    var h = hostOf2(u);
+    return /myseed/i.test(h) || h === hostOf2(base()) || /raw\.githubusercontent\.com/.test(h) || /\.mp4(\?|$)/i.test(u);
+  }
   function continueItems(){
     var data = watchData(), byKey = {}, byTitle = {}, poster = {};
     try { allCached().forEach(function(it){ if(it && it.t){ poster[it.t] = it.p || ''; poster[cleanTitle(it.t)] = it.p || ''; } }); } catch(e){}
@@ -557,7 +570,8 @@
       if(!(d >= minDur(u))) return;
       if(o.contentType === 'music' || o.contentType === 'clip') return;
       if(d && t / d >= 0.97 && !o.next) return;   /* finished, and no next episode to go to */
-      var title = cleanTitle(o.title || '') || u;
+      var title = cleanTitle(o.title || '');
+      if(genericTitle(title)) title = siteNameOf(u);
       var m = title.match(/^(.*?)\s*(?:الحلقة|حلقة)\s*([0-9]+|[٠-٩]+)/);
       var series = m ? m[1].replace(/[\s·▶|\-–:]+$/, '').trim() : title;
       var ep = m ? m[2] : '';
@@ -1026,7 +1040,11 @@
         if(it.keys && (it.p ? img : ph).parentNode === c) c.insertBefore(b, cap); else c.appendChild(b);
       }
       if(it.keys) c.__cw = it;   /* sajo-cwdel: a long OK on this card offers to take it off the list */
-      c.addEventListener('click', function(){ if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; } else { openItem(it); } });
+      c.addEventListener('click', function(){
+        if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; }
+        else if(it.keys && !catalogUrl(it.u)){ log('cw open site ' + it.u); location.href = it.u; }   /* sajo-cwsite: its own page, where the app resumes it */
+        else { openItem(it); }
+      });
       row.strip.appendChild(c);
       row.items.push({ el:c, data:it });
     });
@@ -1519,6 +1537,7 @@
     var pget = /\.mp4(\?|$)/i.test(it.u) ? Promise.resolve('') : get(it.u);   /* sajo-selftest */
     pget.then(function(html){
       var d = parseTitle(html);
+      if(d && genericTitle(d.t)){ log('sheet generic title ' + d.t); d = null; }   /* sajo-cwtitle: a maintenance page says nothing about the film */
       var t = (d && d.t) || it.t;
       var poster = it.p || (d && d.poster) || '';   /* sajo-phone4: بوستر الكارت اللي اتضغط هو الأول */
       var story = (d && d.story) || '';
@@ -1538,6 +1557,7 @@
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
           (PHONE ? '<button class="big alt foc" id="dl1">⬇ تحميل</button>' : '') +   /* sajo-phone4 */
+          (it.keys ? '<button class="big alt foc" id="cwdel">🗑 شيله من كمّل المشاهدة</button>' : '') +   /* sajo-cwdel2 */
         '</div>' +
         /* sajo-ep2: a card with nothing on it is not shown at all, and an empty episodes row is
            hidden with its counter. The focus list only takes what is really on screen. */
@@ -1569,6 +1589,8 @@
           playOrFallback(b.dataset.w, t + (lbl ? ' · ' + lbl : ''));
         });
       });
+      var cwd = sheet.querySelector('#cwdel');
+      if(cwd) cwd.addEventListener('click', function(){ cwAsk(it, cwd); });
       sheet.querySelector('#fav').addEventListener('click', function(){
         var on = toggleFollow({ u:it.u, t:t, p:poster });
         this.textContent = on ? '★ بتتابعه' : '☆ متابعة';
@@ -2145,6 +2167,7 @@
       var n = 0;
       try { n = Android.forgetWatch(JSON.stringify(it.keys || [it.u])); } catch(e){ log('forget ERR ' + e); }
       cwAskClose();
+      if(mode === 'sheet'){ try { closeSheet(); } catch(e){} }
       log('cw forget ' + (it.keys || []).join(' ') + ' -> ' + n);
       say('اتمسح من كمّل المشاهدة');
       buildHome();
@@ -2152,6 +2175,7 @@
     setFocus(box.querySelector('#cwno'));
     log('cw ask ' + it.u);
   }
+  window.tileMenuFocused = function(){ return window.__sajoLongOk(); };   /* sajo-cwdel2: Menu on a continue card asks too */
   window.__sajoLongOk = function(){
     try {
       if(document.getElementById('cwask')) return 'busy';
