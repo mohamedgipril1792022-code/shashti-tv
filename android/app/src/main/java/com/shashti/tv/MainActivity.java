@@ -91,6 +91,8 @@ public class MainActivity extends Activity {
     private volatile String pageTitle = "";
     private boolean longPressed = false, backLong = false;
     private long ytBackAt = 0;   // last short BACK on the YouTube TV page (a second press leaves for Sajo)
+    private volatile boolean okHeld = false, okLongDone = false;
+    private long okDownTime = 0;
     private long lastPlayerTap = 0, pressStart = 0, lastToast = 0, lastMediaOk = 0, lastOkUp = 0;
     /** sajo-full: the page whose full screen the user left with Back (no automatic full screen there again) */
     private String autoFsOff = null, autoFsDone = null;
@@ -464,6 +466,22 @@ public class MainActivity extends Activity {
                 ((WebView.WebViewTransport) msg.obj).setWebView(tmp);
                 msg.sendToTarget();
                 return true;
+            }
+
+            /* sajo-maint: a box a page pops up (alert) goes in the log with its site; a "the site is under
+               maintenance" box is not left on screen: one short line says which server said it */
+            @Override
+            public boolean onJsAlert(WebView v, String url, String msg, android.webkit.JsResult res) {
+                String h = "";
+                try { h = Uri.parse(url).getHost(); } catch (Exception ignored) { }
+                diag("ALERT " + h + " " + msg);
+                if (isMaint(msg)) {
+                    res.confirm();
+                    final String hh = h == null ? "" : h;
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "السيرفر ده (" + hh + ") بيقول إنه في صيانة — جرّب سيرفر تاني", Toast.LENGTH_LONG).show());
+                    return true;
+                }
+                return false;
             }
 
             @Override
@@ -1033,6 +1051,35 @@ public class MainActivity extends Activity {
             // the launcher speaks D-pad directly: on some boxes the first press is spent giving the page
             // the view focus and dies in the framework — hand the key straight to the page instead
             if (!web.hasFocus()) web.requestFocus();
+            /* sajo-cwdel: on the launcher OK acts when it is let go; held down, it asks the page first
+               (a continue-watching card offers to take itself off the list) */
+            if ((isTv || isSelftest()) && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (e.getRepeatCount() == 0) { okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); }
+                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 700) {
+                        okLongDone = true;
+                        web.evaluateJavascript("window.__sajoLongOk?__sajoLongOk():'none'", rv -> {
+                            android.util.Log.i("sajo-key", "long ok -> " + rv);
+                            okHeld = rv != null && rv.contains("asked");
+                        });
+                    }
+                    return true;
+                }
+                if (e.getAction() == KeyEvent.ACTION_UP) {
+                    final long dt = okDownTime; final int okc = code;
+                    if (okLongDone) {
+                        // not on a card: the long press is an ordinary press after all
+                        web.postDelayed(() -> {
+                            if (!okHeld) { web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, okc, 0)); web.dispatchKeyEvent(new KeyEvent(dt, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, okc, 0)); }
+                            okHeld = false; okLongDone = false;
+                        }, 150);
+                        return true;
+                    }
+                    web.dispatchKeyEvent(new KeyEvent(dt, e.getEventTime(), KeyEvent.ACTION_DOWN, code, 0));
+                    web.dispatchKeyEvent(e);
+                    return true;
+                }
+            }
             // sajo-rows: the page is a full D-pad app. The WebView took UP/DOWN as page scrolling before the
             // page's own handler saw them, so on the TV the focus never left the first row. Those two go to
             // the page as DOM key events; left/right/OK keep the native path that already worked.
@@ -1280,6 +1327,8 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject all = watchAll();
             org.json.JSONObject o = all.optJSONObject(url);
+            /* sajo-cw5: a minute's peek does not crowd the list: a video joins it after 5 minutes (one already there keeps updating) */
+            if (o == null && t < (minDur(url) <= 3 ? 1 : 300)) return;
             if (o == null) o = new org.json.JSONObject();
             o.put("t", t); o.put("d", d); o.put("at", System.currentTimeMillis());
             if ("music".equals(kind) || "clip".equals(kind)) o.put("contentType", kind);
@@ -1369,6 +1418,11 @@ public class MainActivity extends Activity {
     }
 
     private boolean playerMode() { return stretched || fsPage || pagePlayer; }
+    static boolean isMaint(String m) {
+        if (m == null) return false;
+        String l = m.toLowerCase(java.util.Locale.ROOT);
+        return m.contains("صيانة") || m.contains("صيانه") || l.contains("maintenance");
+    }
     private android.widget.TextView mediaBar;
     private final Runnable hideBar = () -> { if (mediaBar != null) mediaBar.setVisibility(View.GONE); };
 
@@ -1397,7 +1451,22 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    private void showMediaBar(String text) {
+    private String mediaLabel = "";
+    private long mediaLabelAt = 0;
+    static String clock(double s) {
+        if (!Double.isFinite(s) || s < 0) s = 0;
+        long x = (long) Math.floor(s), h = x / 3600, m = (x % 3600) / 60, sec = x % 60;
+        return h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, sec) : String.format(java.util.Locale.US, "%d:%02d", m, sec);
+    }
+    private void showSeekTime(double t, double d) {
+        if (SystemClock.uptimeMillis() - mediaLabelAt > 3000 || mediaLabel.isEmpty()) return;
+        String pos = clock(t) + (Double.isFinite(d) && d > 0 ? " / " + clock(d) : "");
+        android.util.Log.i("sajo-key", "pos " + pos);
+        showMediaBar(mediaLabel + "   " + pos, false);
+    }
+    private void showMediaBar(String text) { showMediaBar(text, true); }
+    private void showMediaBar(String text, boolean fresh) {
+        if (fresh) { mediaLabel = text; mediaLabelAt = SystemClock.uptimeMillis(); }
         if (mediaBar == null) {
             float d = getResources().getDisplayMetrics().density;
             mediaBar = new android.widget.TextView(this);
@@ -1416,7 +1485,7 @@ public class MainActivity extends Activity {
         mediaBar.setVisibility(View.VISIBLE);
         mediaBar.bringToFront();
         root.removeCallbacks(hideBar);
-        root.postDelayed(hideBar, 4000);
+        root.postDelayed(hideBar, 2500);
     }
 
     private void media(String cmd, int d) {
@@ -1520,7 +1589,7 @@ public class MainActivity extends Activity {
         + "var r=e.getBoundingClientRect();var a=Math.max(0,Math.min(r.right,vw)-Math.max(r.left,0))*Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,0));if(a>ba){ba=a;best=r;bestT=e.tagName==='VIDEO'?'V':'F'}}"
         + "if(!best||ba<vw*vh*0.08)return '';return [best.left+best.width/2,best.top+best.height/2,best.width>=vw*0.97&&best.height>=vh*0.97?1:0,bestT].join(',')}catch(e){return ''}})()";
     private void autoFsOnPlay() {
-        if (!isTv || atHome() || customView != null || stretched || fsPage || !autoFs()) return;
+        if (!(isTv || isSelftest()) || atHome() || customView != null || stretched || fsPage || !autoFs()) return;
         String here = pageUrl;
         if (here == null || here.equals(autoFsOff) || here.equals(autoFsDone)) return;
         web.evaluateJavascript(PLAYER_RECT_JS, v -> {
@@ -2060,7 +2129,8 @@ public class MainActivity extends Activity {
             String h = Uri.parse(url).getHost();
             if (h == null) return false;
             h = h.toLowerCase();
-            if (isYt(h)) { diag("YTWEB app off " + url); return false; }   /* sajo-yt1360: يوتيوب جوه ساجو بس — مفيش intent للتطبيق */
+            /* sajo-ytapp: he asked for YouTube in the box's own YouTube app again (the page inside Sajo is only the fallback) */
+            if (isYt(h) && isSelftest()) return false;
             String[] pk = null;
             int ytm = ytMode();
             if (isYt(h)) {   // v1339: one line that settles "is the app even visible to us"
@@ -2099,7 +2169,7 @@ public class MainActivity extends Activity {
                     if (ts > 0) diag("RESUME t=" + ts + " " + vid);
                     tries.add(Uri.parse("vnd.youtube://" + vid));   /* sajo-yt1355: التطبيق الأول */
                     tries.add(Uri.parse("https://www.youtube.com/watch?v=" + vid + (list != null ? "&list=" + list : "") + (ts > 0 ? "&t=" + ts : "")));
-                } else { diag("YT try=app skip no-id " + url); return false; }   /* sajo-yt1359: من غير videoId منفتحش التطبيق — الرئيسية فيها إعلانات */
+                } else diag("YT try=app home " + url);   /* sajo-ytapp: the YouTube tile (no video) opens the app's own home */
             } else tries.add(Uri.parse(url));
             for (String p : pk) {
                 for (Uri tu : tries) {
@@ -3159,12 +3229,13 @@ public class MainActivity extends Activity {
         "setTimeout(go,900)})()";
     private static final String SK_JS =
         "(function(){if(window.__sajoSk)return;window.__sajoSk=1;" +
-        "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(d>60&&d>bd){bd=d;b=vs[i]}}return b}" +
+        "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0,lo=/\\/selftest/.test(location.pathname)?1:60;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(d>lo&&d>bd){bd=d;b=vs[i]}}return b}" +
         "function relay(m){for(var i=0;i<frames.length;i++){try{frames[i].postMessage(m,'*')}catch(e){}}}" +
         "function act(m){var v=main(),r='';" +
         "if(v){try{if(m.op==='rel'){v.currentTime=Math.max(0,Math.min(v.duration-2,v.currentTime+m.n));r='ok'}" +
         "else if(m.op==='abs'){v.currentTime=Math.max(0,Math.min(v.duration-2,m.n));r='ok'}" +
-        "else if(m.op==='toggle'){if(v.paused)v.play();else v.pause();r='ok'}}catch(e){}}" +
+        "else if(m.op==='toggle'){if(v.paused)v.play();else v.pause();r=v.paused?'paused':'playing'}" +
+        "if(m.op==='rel'||m.op==='abs'){try{window.Android&&Android.seekPos&&Android.seekPos(v.currentTime,v.duration)}catch(x){}}}catch(e){}}" +
         "relay(m);return r}" +
         "window.addEventListener('message',function(e){var m=e.data;if(m&&m.sajoSk){window.__sajoOwn=Date.now();act(m)}});" +
         "window.__sajoAct=function(op,n){window.__sajoOwn=Date.now();return act({sajoSk:1,op:op,n:n})};" +
@@ -4031,6 +4102,33 @@ public class MainActivity extends Activity {
         /** for the launcher: every page's progress */
         @JavascriptInterface
         public String watchList() { return watchAll().toString(); }
+        /** sajo-maint: a page says it is under maintenance: its site goes in the log (only that line, pages write nothing else) */
+        @JavascriptInterface
+        public void note(String l) { if (l != null && l.startsWith("MAINT ")) MainActivity.this.diag(l.length() > 120 ? l.substring(0, 120) : l); }
+        /** sajo-cwdel: take these videos off continue watching (every record that is the same video) */
+        @JavascriptInterface
+        public int forgetWatch(String keysJson) {
+            int n = 0;
+            try {
+                org.json.JSONArray ka = new org.json.JSONArray(keysJson);
+                java.util.HashSet<String> want = new java.util.HashSet<>();
+                for (int i = 0; i < ka.length(); i++) { String k = normKey(ka.optString(i)); if (k != null) want.add(k); }
+                synchronized (MainActivity.this) {
+                    org.json.JSONObject all = watchAll();
+                    java.util.ArrayList<String> drop = new java.util.ArrayList<>();
+                    java.util.Iterator<String> it = all.keys();
+                    while (it.hasNext()) { String k = it.next(); if (want.contains(normKey(k))) drop.add(k); }
+                    for (String k : drop) all.remove(k);
+                    n = drop.size();
+                    getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+                }
+                MainActivity.this.diag("CW forget " + n);
+            } catch (Exception e) { MainActivity.this.diag("CW forget ERR " + e.getClass().getSimpleName()); }
+            return n;
+        }
+        /** sajo-seektime: the player that moved tells where it is now, shown with the seek line */
+        @JavascriptInterface
+        public void seekPos(double t, double d) { runOnUiThread(() -> showSeekTime(t, d)); }
         /* sajo-yt1366: جلب صفحة من ناحية التطبيق (مفيش CORS) وردها للصفحة عبر window.__sajoFetch */
         @JavascriptInterface
         public void httpGet(final String id, final String url) {

@@ -185,15 +185,20 @@ jobs:
             done
             if [ "$she" != "1" ]; then FAIL_REASON="the detail screen did not open from the card"; return 1; fi
             echo "selftest: the detail screen opened with the play button"
+            # sajo-noplayer: play opens the site's own player page (our own player is gone)
             adb logcat -c
-            adb shell input keyevent 23; sleep 6
+            adb shell input keyevent 23; sleep 12
             adb exec-out screencap -p > st-play.png
+            adb shell uiautomator dump /sdcard/st3.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/st3.xml 2>/dev/null > st3.xml || true
+            if grep -qE "▶ شغّل|☆ متابعة|★ بتتابعه" st3.xml; then FAIL_REASON="play did not leave the detail screen for the site page"; return 1; fi
+            echo "selftest: play opened the site page"
+            # the test page does not start by itself: the video is tapped once, like a viewer would
+            adb shell input tap 640 300; sleep 4
             adb logcat -d > st-play.txt || true
-            grep -E "sajo-play|sajo-key" st-play.txt | tail -12 || true
-            if ! grep -qE "proxy code=2[0-9][0-9]" st-play.txt; then FAIL_REASON="the in-app player did not open the video (no proxy bytes)"; return 1; fi
-            echo "selftest: the in-app player opened and the proxy served the video"
+            grep -E "sajo-key|autofs" st-play.txt | tail -8 || true
             adb logcat -c
-            adb shell input keyevent 23; sleep 5
+            adb shell input keyevent 23; sleep 2
             adb logcat -d > st-pause.txt || true
             grep -E "sajo-key" st-pause.txt | tail -6 || true
             if ! grep -q "act toggle 0" st-pause.txt || ! grep -q "paused" st-pause.txt; then FAIL_REASON="OK did not pause the video"; return 1; fi
@@ -239,7 +244,7 @@ jobs:
             esac
           done
           [ "$ok" = "1" ] || { echo "GATE FAIL: $FAIL_REASON (twice)"; exit 1; }
-          echo "GATE PASS: no blank screen, the focus moves, no JS error, and the local self-test walked card -> detail -> player -> pause -> seek 30s"
+          echo "GATE PASS: no blank screen, the focus moves, no JS error, and the local self-test walked card -> detail -> site player -> pause -> seek 30s"
           SH
           cat gate.sh
       - name: Gate - run the check on the emulator

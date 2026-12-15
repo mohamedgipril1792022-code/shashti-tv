@@ -38,7 +38,7 @@
   document.addEventListener('playing',function(e){
     var v=e.target;if(!v||v.tagName!=='VIDEO')return;
     // sajo-full: a real video (not a muted preview) started: the app takes it full screen, once per video
-    try{if(!v.muted&&(v.duration>=60||v.duration===Infinity)&&told.get(v)!==(v.currentSrc||v.src)&&A.videoStarted){told.set(v,v.currentSrc||v.src);A.videoStarted();}}catch(x){}
+    try{if(!v.muted&&(v.duration>=60||v.duration===Infinity||minD()<=3)&&told.get(v)!==(v.currentSrc||v.src)&&A.videoStarted){told.set(v,v.currentSrc||v.src);A.videoStarted();}}catch(x){}
     if(!(v.duration>=minD())||!Number.isFinite(v.duration)||type())return;
     if(document.querySelector('.ad-showing,.ad-interrupting'))return;
     lastVideo=v;var s=state(v);if(s.resumed)return;s.resumed=true;
@@ -56,6 +56,9 @@
   document.addEventListener('visibilitychange',function(){if(document.hidden)record(lastVideo,true)},true);
   window.addEventListener('pagehide',function(){record(lastVideo,true)},true);
   window.__sajoFlushWatch=function(){record(lastVideo,true)};
+  // sajo-maint: a page or a player frame that says it is under maintenance is written in the log with its site
+  function maint(){try{var b=document.body;if(!b)return;var t=(b.innerText||'').slice(0,4000);if(/قيد الصيان|تحت الصيان|في صيانة|under maintenance|maintenance mode/i.test(t)&&A.note)A.note('MAINT '+location.hostname+' '+(window.top===window?'page':'frame'));}catch(e){}}
+  setTimeout(maint,4000);setTimeout(maint,12000);
 })();
 
 // Full screen fills the screen: the app's own fitter insets the video by 1.5% on each side (an overscan guard),
