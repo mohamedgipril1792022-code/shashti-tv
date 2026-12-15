@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         okAnswer = 0;
         web.evaluateJavascript("window.__sajoLongOk?__sajoLongOk():'none'", rv -> {
             android.util.Log.i("sajo-key", "long ok -> " + rv);
-            okHeld = rv != null && (rv.contains("asked") || rv.contains("busy"));
+            okHeld = rv != null && rv.contains("asked");
             okAnswer = okHeld ? 1 : 2;
             // OK was already let go while the page was answering: off a card it is an ordinary press
             if (okUp && okUpWaiting) { okUpWaiting = false; okFinish(); }
