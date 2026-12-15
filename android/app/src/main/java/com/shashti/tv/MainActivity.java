@@ -1056,7 +1056,7 @@ public class MainActivity extends Activity {
             if ((isTv || isSelftest()) && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) {
                     if (e.getRepeatCount() == 0) { okHeld = false; okLongDone = false; okDownTime = e.getDownTime(); }
-                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 700) {
+                    else if (!okLongDone && e.getEventTime() - e.getDownTime() >= 450) {
                         okLongDone = true;
                         web.evaluateJavascript("window.__sajoLongOk?__sajoLongOk():'none'", rv -> {
                             android.util.Log.i("sajo-key", "long ok -> " + rv);
