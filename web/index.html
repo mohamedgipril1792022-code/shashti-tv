@@ -1273,6 +1273,7 @@
         if(t < 0) t = 0;
         if(d && t > d) t = d - 0.5;
         v.currentTime = t;
+        try { if(window.Android && Android.seekPos) Android.seekPos(t, d); } catch(e){}   /* the time shows while seeking, in our player too */
         return 'seek ' + Math.round(t);
       }
       var f = document.querySelector('#player iframe');
