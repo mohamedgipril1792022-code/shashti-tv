@@ -400,7 +400,12 @@
   }
   function cachePut(url, items){
     var c = jget('v2c', {});
-    c[url] = { ts: Date.now(), i: items.slice(0, 60) };
+    c[url] = { ts: Date.now(), i: items.slice(0, 60).map(function(it){   /* sajo-pages: episodes kept small, more pages are stored now */
+      if(!it.eps) return it;
+      var o = {}; for(var k in it) o[k] = it[k];
+      o.eps = it.eps.map(function(e){ return { u:e.u, t:e.t, ep:e.ep }; });
+      return o;
+    }) };
     // keep the cache bounded
     var keys = Object.keys(c);
     if(keys.length > 60){
@@ -418,7 +423,8 @@
   }
 
   /* ---------- قراءة الموقع ---------- */
-  function parseItems(html){
+  function parseItems(html){ return groupSeries(parseRaw(html)); }
+  function parseRaw(html){
     if(!html) return [];
     var d = new DOMParser().parseFromString(html, 'text/html');
     var out = [], seen = {}, blocks = d.querySelectorAll('a.movie__block');
@@ -430,7 +436,7 @@
       if(!u || !t || seen[u]) continue;
       seen[u] = 1; out.push({ u:u, t:t, p:p });
     }
-    return groupSeries(out);
+    return out;
   }
 
   /* سلسلة واحدة = كارت واحد. الحلقات بتتجمع جوه العمل، مش صف كامل لكل حلقة. */
@@ -1018,15 +1024,42 @@
     var c = cacheGet(url);
     if(c){ fillRow(row, c.items, opts); if(c.fresh) return; }
     get(url).then(function(html){
-      var items = parseItems(html);
+      var rawItems = parseRaw(html);
+      var items = groupSeries(rawItems);
       if(items.length){
         cachePut(url, items);
         fillRow(row, items, opts);
+        morePages(row, url, rawItems, items.length, opts);
       } else if(!c){
         fillRow(row, [], { empty:(opts.empty || 'مفيش حاجة ظاهرة هنا دلوقتي') });
         if(!anyCache()) siteDown();   /* keep the saved catalogue and stay quiet until every attempt failed */
       }
     });
+  }
+
+  /* sajo-pages: a series section lists episodes, 40 to a page, so its first page holds only about 6 series
+     (مسلسلات عربية: «دافنينه سوا» sat on page 2). The next pages are read too, until the row has enough
+     series or the section ends, and the row gets them all. */
+  var MORE_WANT = 24, MORE_MAX = 8;
+  function morePages(row, url, rawItems, have, opts){
+    if(have >= MORE_WANT || url.indexOf('/category/') < 0) return;
+    var all = rawItems.slice(), seen = {};
+    all.forEach(function(it){ seen[it.u] = 1; });
+    (function next(n){
+      get(url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
+        var got = parseRaw(h).filter(function(it){ if(seen[it.u]) return false; seen[it.u] = 1; return true; });
+        if(got.length) all = all.concat(got);
+        var items = groupSeries(all);
+        log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length);
+        if(got.length && items.length < MORE_WANT && n < MORE_MAX){ next(n + 1); return; }
+        if(items.length <= have) return;
+        cachePut(url, items);
+        if(rows.indexOf(row) < 0) return;   /* the home was rebuilt meanwhile */
+        var f = document.querySelector('.focus');
+        if(f && row.strip.contains(f)){ row.later = items; return; }   /* not under the viewer's finger: next time */
+        fillRow(row, items, opts);
+      });
+    })(2);
   }
 
   function siteDown(){
