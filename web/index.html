@@ -1134,7 +1134,9 @@
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
-      if(pt && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest ' + pt); setTimeout(function(){ playOrFallback(pt, 'اختبار مشغلنا'); }, 2500); }
+      var ptv = (pt.match(/youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})/) || [])[1];   /* sajo-ytsajo: the walk can ask for a YouTube video */
+      if(pt && ptv && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest yt ' + ptv + ' where=' + ytWhere()); setTimeout(function(){ ytPlay(ptv, 'اختبار يوتيوب'); }, 2500); }
+      else if(pt && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest ' + pt); setTimeout(function(){ playOrFallback(pt, 'اختبار مشغلنا'); }, 2500); }
       return;
     }
     heroFilled = false;
@@ -1707,12 +1709,34 @@
       });
     });
   }
-  /* sajo-ytapp: YouTube opens in the box's own YouTube app (the app starts it where it was left) */
+  /* sajo-ytsajo: YouTube plays inside Sajo by default again (ad-free, as up to 1542); Settings can send it to the
+     box's YouTube app or to SmartTube instead. ytMode: 3 or 1 = inside Sajo, 0 = YouTube app, 2 = SmartTube */
+  function ytWhere(){ try { return (window.Android && Android.ytMode) ? +Android.ytMode() : 3; } catch(e){ return 3; } }
   function ytPlay(id, t){
     closeSheet();
-    log('yt app ' + id + ' ' + (t || ''));
-    say('بيفتح يوتيوب…');
-    location.href = 'https://www.youtube.com/watch?v=' + id;
+    var wm = ytWhere();
+    if(wm === 0 || wm === 2){
+      log('yt app ' + id + ' ' + (t || ''));
+      say(wm === 2 ? 'بيفتح SmartTube…' : 'بيفتح يوتيوب…');
+      location.href = 'https://www.youtube.com/watch?v=' + id;
+      return;
+    }
+    var p = document.createElement('div');
+    p.id = 'player';
+    /* sajo-ytresume: our own YouTube player starts where the video was left */
+    var st = 0;
+    try { var wo = watchData()['https://www.youtube.com/watch?v=' + id] || {}; if(+wo.t > 30 && (!(+wo.d) || +wo.t < +wo.d * 0.97)) st = Math.floor(+wo.t - 3); } catch(e){}
+    if(st > 0) say('كمّلنا من ' + fmt(st));
+    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1' + (st > 0 ? '&start=' + st : '') + '" ' +
+      'allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="flex:1;width:100%;border:0;background:#000"></iframe>' +
+      '<div class="pbar"><button id="pclose">✕ قفل</button></div>';
+    document.body.appendChild(p);
+    PL = p;
+    try{ if(window.Android && Android.playerState) Android.playerState(1); }catch(e){}
+    p.querySelector('#pclose').addEventListener('click', closePlayer);
+    playerFull(true);
+    try { if(window.Android && Android.ytKeep) Android.ytKeep(1); } catch(e){}
+    log('yt play ' + id + ' ' + t);
   }
 
   /* ---------- البحث الموحّد: نفس الخانة اللي فوق، النتايج بتظهر وأنت بتكتب ---------- */
@@ -1840,7 +1864,8 @@
       /* sajo-ytchoice: YouTube's own app shows its ads; SmartTube is the same YouTube without them */
       (window.Android && Android.setYtMode && !PHONE ?
         '<div class="field"><span>يوتيوب يفتح في</span>' +
-          '<button class="btn foc ' + (ytm !== 2 ? 'on' : '') + '" id="ytA">تطبيق يوتيوب</button>' +
+          '<button class="btn foc ' + ((ytm === 3 || ytm === 1) ? 'on' : '') + '" id="ytI">جوه ساجو (من غير إعلانات)</button>' +
+          '<button class="btn foc ' + (ytm === 0 ? 'on' : '') + '" id="ytA">تطبيق يوتيوب</button>' +
           '<button class="btn foc ' + (ytm === 2 ? 'on' : '') + '" id="ytS">SmartTube (من غير إعلانات)</button>' +
           '<span class="meta" id="ytSt">' + (stOk ? 'SmartTube متنصّب' : 'SmartTube مش متنصّب') + '</span></div>' : '') +
       '<div class="field"><span>الكتالوج المحفوظ</span><span class="meta">' + allCached().length + ' عنوان</span>' +
@@ -1867,11 +1892,13 @@
       '<div class="about">ساجو TV — نسخة ' + esc(VERSION.n) + ' · ' + esc(VERSION.date) + '</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
     (function(){   /* sajo-ytchoice */
-      var a = sheet.querySelector('#ytA'), b = sheet.querySelector('#ytS');
-      if(!a || !b) return;
-      a.addEventListener('click', function(){ Android.setYtMode(0); a.classList.add('on'); b.classList.remove('on'); say('يوتيوب هيفتح في تطبيق يوتيوب'); });
+      var a = sheet.querySelector('#ytA'), b = sheet.querySelector('#ytS'), c = sheet.querySelector('#ytI');
+      if(!a || !b || !c) return;
+      function pick(el){ [a, b, c].forEach(function(x){ x.classList.toggle('on', x === el); }); }
+      c.addEventListener('click', function(){ Android.setYtMode(3); pick(c); say('يوتيوب هيشتغل جوه ساجو من غير إعلانات'); });
+      a.addEventListener('click', function(){ Android.setYtMode(0); pick(a); say('يوتيوب هيفتح في تطبيق يوتيوب'); });
       b.addEventListener('click', function(){
-        Android.setYtMode(2); b.classList.add('on'); a.classList.remove('on');
+        Android.setYtMode(2); pick(b);
         say(stOk ? 'يوتيوب هيفتح في SmartTube' : 'SmartTube مش متنصّب، فهيفتح تطبيق يوتيوب لحد ما تنصّبه');
       });
     })();

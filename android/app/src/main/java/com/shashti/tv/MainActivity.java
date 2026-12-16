@@ -528,6 +528,11 @@ public class MainActivity extends Activity {
                 yp0.edit().putInt("ytmode", 1).putBoolean("ytdef2", true).apply();
                 diag("YT ytmode=web (كان " + oldm + ")");   /* sajo-yt1360 */
             }
+            /* sajo-ytsajo: he wants YouTube inside Sajo again, without the ads of YouTube's own app (set once) */
+            if (!yp0.getBoolean("ytdef3", false)) {
+                yp0.edit().putInt("ytmode", 3).putBoolean("ytdef3", true).apply();
+                diag("YT ytmode=sajo (first run of 1547)");
+            }
             diag("CW boot app=" + watchAll().length());
             recH.postDelayed(recTick, 5000);   /* sajo-yt1357 */
         } catch (Exception ignored) { }
@@ -2365,10 +2370,11 @@ public class MainActivity extends Activity {
             String h = Uri.parse(url).getHost();
             if (h == null) return false;
             h = h.toLowerCase();
-            /* sajo-ytapp: he asked for YouTube in the box's own YouTube app again (the page inside Sajo is only the fallback) */
-            if (isYt(h) && isSelftest()) return false;
             String[] pk = null;
             int ytm = ytMode();
+            /* sajo-ytsajo: YouTube inside Sajo (no ads) is the default again; Settings can pick the YouTube app (0) or SmartTube (2) */
+            if (isYt(h) && (ytm == 3 || ytm == 1)) { diag("YT where=sajo " + url); return false; }
+            if (isYt(h) && isSelftest()) return false;
             if (isYt(h)) {   // v1339: one line that settles "is the app even visible to us"
                 try {
                     StringBuilder sb = new StringBuilder("YTMODE " + ytm);
