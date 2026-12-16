@@ -178,6 +178,9 @@
   #cwask{position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.86); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:40px; color:#fff}
   #cwask .q{font-size:26px; text-align:center; max-width:80vw}
   #cwask .row2{display:flex; gap:18px}
+  #pchoose{position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.86); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:40px; color:#fff}
+  #pchoose .q{font-size:26px; text-align:center; max-width:80vw}
+  #pchoose .row2{display:flex; gap:18px}
   .mic svg{display:block} header .mic{order:3}
   .hint,.skel{padding:2px 34px 10px; color:var(--dim); font-size:15px}
   .sheet{position:fixed; inset:0; z-index:50; background:#04070a; display:none; padding:36px 56px; overflow:auto}
@@ -577,7 +580,8 @@
       if(o.contentType === 'music' || o.contentType === 'clip') return;
       if(d && t / d >= 0.97 && !o.next) return;   /* finished, and no next episode to go to */
       var title = cleanTitle(o.title || '');
-      if(genericTitle(title)) title = siteNameOf(u);
+      /* sajo-qesen: a player page (qesen.net) is named after the site it was opened from (Qirmizi) */
+      if(genericTitle(title)){ var fr0 = o.from || ''; try { if(!fr0 && Android.fromFor) fr0 = Android.fromFor(u) || ''; } catch(e){} title = siteNameOf(fr0 || u); }
       var m = title.match(/^(.*?)\s*(?:الحلقة|حلقة)\s*([0-9]+|[٠-٩]+)/);
       var series = m ? m[1].replace(/[\s·▶|\-–:]+$/, '').trim() : title;
       /* sajo-cwgone: taken off the list: it stays off until he watches 2 more minutes of it */
@@ -1053,7 +1057,13 @@
       c.addEventListener('click', function(){
         if(it.cwAll){ cwAsk(it, c); return; }   /* sajo-cwall */
         if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; }
-        else if(it.keys && !catalogUrl(it.u)){ log('cw open site ' + it.u); location.href = it.u; }   /* sajo-cwsite: its own page, where the app resumes it */
+        else if(it.keys && !catalogUrl(it.u)){
+          /* sajo-qesen: a player page opens from the page it was opened from (alone it says «قيد الصيانة») */
+          var dest = ''; try { dest = (window.Android && Android.fromFor) ? (Android.fromFor(it.u) || '') : ''; } catch(e){}
+          log('cw open site ' + (dest || it.u) + (dest ? ' (from ' + it.u + ')' : ''));
+          if(dest && hostOf2(dest) !== hostOf2(it.u)) say('بيفتح ' + siteNameOf(dest) + ' — كمّل الحلقة من هناك');
+          location.href = dest || it.u;
+        }   /* sajo-cwsite: its own page, where the app resumes it */
         else { openItem(it); }
       });
       row.strip.appendChild(c);
@@ -1135,7 +1145,8 @@
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
       var ptv = (pt.match(/youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})/) || [])[1];   /* sajo-ytsajo: the walk can ask for a YouTube video */
-      if(pt && ptv && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest yt ' + ptv + ' where=' + ytWhere()); setTimeout(function(){ ytPlay(ptv, 'اختبار يوتيوب'); }, 2500); }
+      if(pt && /#sajoask$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ playChoose(pt.replace(/#sajoask$/, ''), 'اختبار'); }, 2500); }   /* the walk checks the player question */
+      else if(pt && ptv && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest yt ' + ptv + ' where=' + ytWhere()); setTimeout(function(){ ytPlay(ptv, 'اختبار يوتيوب'); }, 2500); }
       else if(pt && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest ' + pt); setTimeout(function(){ playOrFallback(pt, 'اختبار مشغلنا'); }, 2500); }
       return;
     }
@@ -1244,11 +1255,13 @@
     p.id = 'player';
     var isHls = /\/m\.m3u8\?/.test(u);   /* sajo-sniff: a stream list caught from the site's player plays through hls.js */
     p.innerHTML = '<video' + (isHls ? '' : ' src="' + esc(u) + '"') + ' autoplay playsinline></video>' +
-      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pclose">✕ قفل</button></div>' +
+      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="psite">↗ مشغل الموقع</button><button id="pclose">✕ قفل</button></div>' +
       '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot"><div class="omsg"></div>' +
       '<div class="obar"><i></i><b></b><u></u></div><div class="otime"><span class="ocur">0:00</span><span class="odur">--:--</span></div></div></div>';
     document.body.appendChild(p);
     PL = p;
+    p.__w = watchUrl;   /* sajo-pchoose: the site's own page, for «مشغل الموقع» from inside the player */
+    try { p.querySelector('#psite').addEventListener('click', function(){ toSitePlayer(); }); } catch(e){}
     osdWire(p, (PLAYCTX && PLAYCTX.t) || title || '');
     /* sajo-full: the video takes the whole screen as soon as it plays; Back shows the bar again, OK twice hides it */
     (function(){
@@ -1524,7 +1537,37 @@
     if(PHONE){ say('بفتح الصفحة…'); location.href = pw.w; return; }
     autoFallback(pw.w, pw.t);
   };
+  /* sajo-pchoose: he picks the player in Settings: Sajo's, the site's, or asked every time */
+  function playerPref(){ var v = ''; try { v = LS.getItem('v2player') || ''; } catch(e){} return (v === 'site' || v === 'ask') ? v : 'sajo'; }
+  function playSite(w){ log('play page ' + w); say('بيفتح مشغل الموقع…'); location.href = w; }
+  function toSitePlayer(){
+    var w = PL && PL.__w; if(!w) return;
+    log('play switch to site ' + w);
+    closePlayer();
+    playSite(w);
+  }
+  function pchooseClose(){ var b = document.getElementById('pchoose'); if(!b) return false; b.remove(); return true; }
+  function playChoose(w, t){
+    pchooseClose();
+    var back = document.querySelector('.focus');
+    var box = document.createElement('div');
+    box.id = 'pchoose';
+    box.innerHTML = '<div class="q">تشغّله في أنهي مشغل؟</div><div class="row2">' +
+      '<button class="big foc" id="pcS">▶ مشغل ساجو</button><button class="big alt foc" id="pcW">↗ مشغل الموقع</button></div>';
+    document.body.appendChild(box);
+    box.querySelector('#pcS').addEventListener('click', function(){ pchooseClose(); playSajo(w, t); });
+    box.querySelector('#pcW').addEventListener('click', function(){ pchooseClose(); playSite(w); });
+    box.__back = back;
+    setFocus(box.querySelector('#pcS'));
+    log('play ask ' + w);
+  }
   function playOrFallback(w, t){
+    var pp = playerPref();
+    if(pp === 'site'){ playSite(w); return; }
+    if(pp === 'ask'){ playChoose(w, t); return; }
+    playSajo(w, t);
+  }
+  function playSajo(w, t){
     say('بيفتح المشغل…');
     if(window.Android && Android.playUrlAsync){
       PLAYWAIT = { id: ++PLAYSEQ, w: w, t: t };
@@ -1835,7 +1878,7 @@
     var ver = '';
     try { ver = (window.Android && Android.versionName) ? (Android.versionName() || '') : ''; } catch(e){}
     var tp = themePref();
-    var ytm = 0, stOk = false;
+    var ytm = 0, stOk = false, ppref = playerPref();
     try { ytm = Android.ytMode ? Android.ytMode() : 0; } catch(e){}
     try { stOk = !!(Android.smartTubeInstalled && Android.smartTubeInstalled()); } catch(e){}
     sheet.innerHTML =
@@ -1859,6 +1902,10 @@
       '<div class="field"><span>افحص المواقع</span><button class="btn foc" id="hchk">افحص تاني</button></div>' +
 
       '<div class="sect">المشغل والتحميل</div>' +
+      '<div class="field"><span>المشغل</span>' +   /* sajo-pchoose */
+        '<button class="btn foc ' + (ppref === 'sajo' ? 'on' : '') + '" id="plS">مشغل ساجو</button>' +
+        '<button class="btn foc ' + (ppref === 'site' ? 'on' : '') + '" id="plW">مشغل الموقع</button>' +
+        '<button class="btn foc ' + (ppref === 'ask' ? 'on' : '') + '" id="plA">اسألني كل مرة</button></div>' +
       '<div class="field"><span>الحلقة اللي بعدها</span><button class="btn foc ' + (an ? 'on' : '') + '" id="an">' + (an ? 'شغّالة' : 'مقفولة') + '</button></div>' +
       '<div class="field"><span>تخطي المقدمة</span><button class="btn foc ' + (intro ? 'on' : '') + '" id="intro">' + (intro ? 'شغّال' : 'مقفول') + '</button></div>' +
       /* sajo-ytchoice: YouTube's own app shows its ads; SmartTube is the same YouTube without them */
@@ -1891,6 +1938,18 @@
         '<div class="qrh">امسح الكود بالموبايل عشان تفتح صفحة التحميل</div></div>' +
       '<div class="about">ساجو TV — نسخة ' + esc(VERSION.n) + ' · ' + esc(VERSION.date) + '</div>';
     sheet.querySelector('.back').addEventListener('click', closeSheet);
+    (function(){   /* sajo-pchoose */
+      var bs = { sajo: sheet.querySelector('#plS'), site: sheet.querySelector('#plW'), ask: sheet.querySelector('#plA') };
+      var said = { sajo:'الأفلام هتشتغل في مشغل ساجو، ولو ما اشتغلش هيفتح مشغل الموقع', site:'الأفلام هتشتغل في مشغل الموقع', ask:'هسألك كل مرة: مشغل ساجو ولا مشغل الموقع' };
+      Object.keys(bs).forEach(function(key){
+        if(!bs[key]) return;
+        bs[key].addEventListener('click', function(){
+          try { LS.setItem('v2player', key); } catch(e){}
+          Object.keys(bs).forEach(function(k2){ if(bs[k2]) bs[k2].classList.toggle('on', k2 === key); });
+          say(said[key]); log('player pref ' + key);
+        });
+      });
+    })();
     (function(){   /* sajo-ytchoice */
       var a = sheet.querySelector('#ytA'), b = sheet.querySelector('#ytS'), c = sheet.querySelector('#ytI');
       if(!a || !b || !c) return;
@@ -2105,6 +2164,12 @@
       if(k === 'Enter' || code === 13 || code === 23){ window.__sajoAct('toggle'); return; }
       if(k === 'ArrowRight' || code === 22){ window.__sajoAct('rel', 30); return; }
       if(k === 'ArrowLeft' || code === 21){ window.__sajoAct('rel', -30); return; }
+      if((k === 'ArrowDown' || code === 20) && PL.__w){   /* sajo-pchoose: Down twice opens the same film in the site's player */
+        if(Date.now() - (PL.__downAt || 0) < 3000){ toSitePlayer(); return; }
+        PL.__downAt = Date.now();
+        if(!osdShow('دوس ↓ تاني عشان تفتح مشغل الموقع')) say('دوس ↓ تاني عشان تفتح مشغل الموقع');
+        return;
+      }
       osdShow(null);
       return;
     }
@@ -2117,6 +2182,13 @@
       var f = document.querySelector('.focus');
       if(f){ e.preventDefault(); if(f.tagName === 'INPUT'){ if(f.id === 'q') instantSearch(f.value); return; } f.click(); }
       return;
+    }
+    if(document.getElementById('pchoose')){   /* sajo-pchoose */
+      var pb = [].slice.call(document.querySelectorAll('#pchoose .foc')), pf = document.querySelector('#pchoose .focus');
+      if(k === 'Enter' || code === 13 || code === 23){ e.preventDefault(); (pf || pb[0]).click(); return; }
+      if(k === 'Escape' || code === 4 || code === 27){ e.preventDefault(); var bk = document.getElementById('pchoose').__back; pchooseClose(); if(bk && bk.isConnected) setFocus(bk); return; }
+      if(/^Arrow/.test(k) || (code >= 19 && code <= 22)){ e.preventDefault(); setFocus(pf === pb[0] ? pb[1] : pb[0]); }
+      e.preventDefault(); return;
     }
     if(document.getElementById('cwask')){   /* sajo-cwdel */
       var cb = [].slice.call(document.querySelectorAll('#cwask .foc')), cf = document.querySelector('#cwask .focus');
@@ -2159,6 +2231,7 @@
   window.__sajoBack = function(){
     try {
       if(cwAskClose()){ buildHome(); return 1; }   /* sajo-cwdel */
+      if(document.getElementById('pchoose')){ var bk2 = document.getElementById('pchoose').__back; pchooseClose(); if(bk2 && bk2.isConnected) setFocus(bk2); return 1; }   /* sajo-pchoose */
       if(PLAYWAIT){ PLAYWAIT = null; try { Android.playCancel(); } catch(e){} say('اتلغى'); return 1; }   /* sajo-sniff */
       if(FB){ clearTimeout(FB); FB = 0; say('اتلغى'); return 1; }
       if(PL){ if(PL.classList.contains('full')) playerFull(false); else closePlayer(); return 1; }

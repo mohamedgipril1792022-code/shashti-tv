@@ -1346,10 +1346,36 @@ public class MainActivity extends Activity {
                 String img = o.optString("img", "");
                 String[] m = new String[]{ url, title, img };
                 curMeta = m;
-                if (!title.isEmpty() && host != null) synchronized (hostMeta) { hostMeta.put(host, m); }
+                if (!title.isEmpty() && host != null) {
+                    synchronized (hostMeta) { hostMeta.put(host, m); }
+                    lastGood = new String[]{ url, title, img, host, String.valueOf(System.currentTimeMillis()) };
+                }
                 android.util.Log.i("sajo-cw", "meta " + host + " t=" + title + " img=" + (img.isEmpty() ? "-" : "yes"));
             } catch (Exception ignored) { }
         });
+    }
+    /** sajo-qesen: the last page with a real name on any site (the episode page before a player page on another
+        site, like krmzi.org -> qesen.net, whose own page only says «نتمنى لك مشاهدة ممتعة») */
+    private volatile String[] lastGood = null;   // {url, title, picture, host, when}
+    private String[] lastGoodFor(String url) {
+        String[] g = lastGood;
+        if (g == null || url == null) return null;
+        String host = Uri.parse(url).getHost();
+        if (host == null || FilterEngine.sameSite(host, g[3])) return null;
+        try { if (System.currentTimeMillis() - Long.parseLong(g[4]) > 45L * 60 * 1000) return null; } catch (Exception e) { return null; }
+        return g;
+    }
+    /** where a player page was opened from (the page that opens it properly; the player page alone says «قيد الصيانة») */
+    private String fromPage(String url) {
+        String host = url == null ? null : Uri.parse(url).getHost();
+        if (host == null) return null;
+        String[] c = curMeta;
+        boolean ownName = !genericTitle(pageTitle, host) || (c != null && normKey(url).equals(normKey(c[0])) && !c[1].isEmpty());
+        if (ownName) return null;
+        String[] g = lastGoodFor(url);
+        if (g == null) return null;
+        try { getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("via:" + host.toLowerCase().replaceFirst("^www\\.", ""), g[0]).apply(); } catch (Exception ignored) { }
+        return g[0];
     }
     /** the name to keep for this page: its own when it is a real one, else the last real one on the same site */
     private String goodTitle(String url) {
@@ -1358,14 +1384,18 @@ public class MainActivity extends Activity {
         String[] c = curMeta;
         if (c != null && url != null && normKey(url).equals(normKey(c[0])) && !c[1].isEmpty()) return c[1];
         String[] h; synchronized (hostMeta) { h = host == null ? null : hostMeta.get(host); }
-        return h != null && !h[1].isEmpty() ? h[1] : null;
+        if (h != null && !h[1].isEmpty()) return h[1];
+        String[] g = lastGoodFor(url);
+        return g != null && !g[1].isEmpty() ? g[1] : null;
     }
     private String fallbackImg(String url) {
         String host = url == null ? null : Uri.parse(url).getHost();
         String[] c = curMeta;
         if (c != null && url != null && normKey(url).equals(normKey(c[0])) && !c[2].isEmpty()) return c[2];
         String[] h; synchronized (hostMeta) { h = host == null ? null : hostMeta.get(host); }
-        return h != null && !h[2].isEmpty() ? h[2] : null;
+        if (h != null && !h[2].isEmpty()) return h[2];
+        String[] g = lastGoodFor(url);
+        return g != null && !g[2].isEmpty() ? g[2] : null;
     }
 
     private static final String POSTER_JS = "(function(){try{var ms=document.getElementsByTagName('meta'),u='',i,p;"
@@ -1465,6 +1495,18 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /** sajo-qesen: the page a player page was opened from: the card opens that page (kept once) */
+    private synchronized void saveWatchFrom(String url, String from) {
+        try {
+            org.json.JSONObject all = watchAll();
+            org.json.JSONObject o = all.optJSONObject(url);
+            if (o == null || from == null || !from.startsWith("http") || from.equals(o.optString("from", ""))) return;
+            o.put("from", from);
+            all.put(url, o);
+            getSharedPreferences("adblock", MODE_PRIVATE).edit().putString("watch", all.toString()).apply();
+            android.util.Log.i("sajo-cw", "from " + url + " <- " + from);
+        } catch (Exception ignored) { }
+    }
     /** v1333: the poster that goes with a continue-watching record (kept once, it rarely changes) */
     private synchronized void saveWatchImg(String url, String img) {
         url = normKey(url);
@@ -4298,6 +4340,7 @@ public class MainActivity extends Activity {
             final String url = normKey(pageUrl), title = goodTitle(pageUrl);
             if (url == null || d < minDur(url) || t < 1 || !Double.isFinite(t) || !Double.isFinite(d)) return;
             saveWatch(url, t, d, title, null, kind);
+            try { String from = fromPage(pageUrl); if (from != null) MainActivity.this.saveWatchFrom(url, from); } catch (Exception ignored) { }
             if ("music".equals(kind) || "clip".equals(kind)) return;
             try {
                 org.json.JSONObject wo = MainActivity.this.watchAll().optJSONObject(url);
@@ -4422,6 +4465,22 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public String watchGoneList() { return watchGone().toString(); }
+        /** sajo-qesen: the page that opens this continue card properly: where it was opened from, else the site that
+            was seen opening that player's host (old cards: qesen.net is Qirmizi's player) */
+        @JavascriptInterface
+        public String fromFor(String u) {
+            try {
+                org.json.JSONObject o = watchAll().optJSONObject(normKey(u));
+                if (o != null && o.optString("from", "").startsWith("http")) return o.optString("from");
+                String host = Uri.parse(u).getHost();
+                if (host == null) return "";
+                host = host.toLowerCase().replaceFirst("^www\\.", "");
+                String via = getSharedPreferences("adblock", MODE_PRIVATE).getString("via:" + host, "");
+                if (via.startsWith("http")) return via;
+                if (host.equals("qesen.net") || host.endsWith(".qesen.net")) return "https://krmzi.org/";
+            } catch (Exception ignored) { }
+            return "";
+        }
         /** sajo-seektime: the player that moved tells where it is now, shown with the seek line */
         @JavascriptInterface
         public void seekPos(double t, double d) { runOnUiThread(() -> showSeekTime(t, d)); }
