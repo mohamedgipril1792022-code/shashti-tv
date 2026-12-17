@@ -40,7 +40,7 @@ dependencies {
 // copy the web app into the APK assets before every build
 tasks.register('copyWeb', Copy) {
     from "${rootDir}/../web"
-    include 'index.html', 'icon-192.png', 'hls.min.js'
+    include 'index.html', 'icon-192.png', 'hls.min.js', 'sajo-all.js'
     into "${projectDir}/src/main/assets"
 }
 preBuild.dependsOn copyWeb
