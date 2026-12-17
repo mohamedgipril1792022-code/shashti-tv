@@ -194,8 +194,6 @@
     cursor:pointer; font-family:inherit}
   .big.alt{background:#1d6b5a}
   .big.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; box-shadow:0 0 0 6px rgba(255,207,64,.18)}   /* sajo-five */
-  .row h2.focus{color:#04121c; background:linear-gradient(90deg,#39d0ff,#7be0ff); border-radius:14px; outline:none; box-shadow:0 8px 22px rgba(57,208,255,.30)}   /* sajo-all: اسم التبويب له شكل فوكس مختلف عن الكروت */
-  .row h2 .cnt{font-size:.6em; font-weight:600; opacity:.65; margin-inline-start:10px; letter-spacing:0}   /* sajo-all: عدّاد جانب اسم التبويب */
   .poster{float:left; width:230px; margin:0 0 18px 26px; border-radius:16px; overflow:hidden}
   .poster img{width:100%; display:block}
   .back{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
@@ -423,11 +421,11 @@
     var c = jget('v2c', {});
     var e = c[url];
     if(!e || !e.i || !e.i.length) return null;
-    return { items:e.i, full: !!e.f, fresh: (Date.now() - (e.ts || 0)) < CACHE_MS };
+    return { items:e.i, fresh: (Date.now() - (e.ts || 0)) < CACHE_MS };
   }
-  function cachePut(url, items, full){
+  function cachePut(url, items){
     var c = jget('v2c', {});
-    c[url] = { ts: Date.now(), f: !!full, i: items.slice(0, 400).map(function(it){   /* sajo-all: كاش أوسع + علم إن التبويب اتقرأ لآخره */
+    c[url] = { ts: Date.now(), i: items.slice(0, 60).map(function(it){   /* sajo-pages: episodes kept small, more pages are stored now */
       if(!it.eps) return it;
       var o = {}; for(var k in it) o[k] = it[k];
       o.eps = it.eps.map(function(e){ return { u:e.u, t:e.t, ep:e.ep }; });
@@ -729,19 +727,7 @@
   }
 
   var scrollRaf = 0;
-  function applyLater(){   /* sajo-all: القوايم اللي كبرت وهي تحت الفوكس تتعرض أول ما الفوكس يسيبها */
-    try{
-      var f = document.querySelector('.focus');
-      rows.forEach(function(r){
-        if(!r.later || !r.later.length || rows.indexOf(r) < 0) return;
-        if(f && r.strip.contains(f)) return;
-        var items = r.later; r.later = null;
-        if(items.length > r.items.length) fillRow(r, items);
-      });
-    }catch(e){}
-  }
   function setFocus(el){
-    try{ applyLater(); }catch(e){}
     var prev = document.querySelector('.focus');
     if(prev) prev.classList.remove('focus');
     if(!el) return;
@@ -830,15 +816,6 @@
     return out;
   }
   function sheetNav(dir){
-    /* sajo-all: شاشة كل محتوى التبويب شبكة حقيقية، فالفوق/تحت بيتنقلوا بين الصفوف بالهندسة مش بترتيب الليستة */
-    var shG = document.getElementById('sheet');
-    var gridG = shG ? shG.querySelector('.grid') : null;
-    if(gridG && gridG.querySelector('.card')){
-      invalidateRects();
-      var okG = spatial(dir);
-      invalidateRects();
-      return okG;
-    }
     var rows0 = sheetNavRows();
     if(rows0.length < 2){   /* sajo-settings: الإعدادات مالهاش صفوف، فالتنقل قايمة واحدة فوق/تحت */
       /* sajo-rtlnav: the screen is right-to-left, so left/right follow what is on screen (the nearest thing that
@@ -1027,45 +1004,31 @@
     var wrap = document.createElement('section');
     wrap.className = 'row';
     var h = document.createElement('h2'); h.textContent = title;
-    var cnt = document.createElement('span'); cnt.className = 'cnt'; h.appendChild(cnt);
     var strip = document.createElement('div'); strip.className = 'strip';
     var skel = document.createElement('div'); skel.className = 'skel'; skel.textContent = 'بيحمّل…';
     strip.appendChild(skel);
     wrap.appendChild(h); wrap.appendChild(strip); ROWS_EL.appendChild(wrap);
-    var row = { el:wrap, strip:strip, h:h, items:[], loaded:false, url:'' };
+    var row = { el:wrap, strip:strip, items:[], loaded:false, url:'' };
     rows.push(row);
-    /* sajo-all: دوس على اسم التبويب يفتح كل اللي جواه في شاشة واحدة */
-    h.style.cursor = 'pointer';
-    h.addEventListener('click', function(){
-      try{
-        var list = row.items.map(function(x){ return x.data; });
-        if(!list.length){ say('لسه بيحمّل ' + title); return; }
-        resultsSheet(title, list, list.length + ' في التبويب');
-      }catch(e){ log('tabopen ERR ' + e); }
-    });
     return row;
   }
 
-  function arn(n){   /* sajo-all: أرقام عربية زي باقي الواجهة */
-    return String(n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[+d]; });
-  }
-  function setCount(row, n, total){
-    try{
-      var c = row.h ? row.h.querySelector('.cnt') : null;
-      if(!c) return;
-      c.textContent = !n ? '' : ((total && total > n) ? (arn(n) + ' من ' + arn(total)) : arn(n));
-    }catch(e){}
-  }
-  function totalPages(html){   /* sajo-all: آخر رقم صفحة في المصدر = كل المتاح */
-    var m = String(html || '').match(/page-numbers[^>]*>\s*(\d+)\s*</g) || [], mx = 0;
-    m.forEach(function(x){ var k = parseInt((x.match(/(\d+)\s*<$/) || [])[1], 10); if(k > mx) mx = k; });
-    return mx;
-  }
-  function makeCard(row, it){
+  function fillRow(row, items, opts){
+    invalidateRects();   /* sajo-navperf */
+    opts = opts || {};
+    row.items = [];
+    row.strip.innerHTML = '';
+    if(!items.length){
+      var e = document.createElement('div'); e.className = 'skel';
+      e.textContent = opts.empty || 'مفيش حاجة ظاهرة هنا دلوقتي';
+      row.strip.appendChild(e);
+      return;
+    }
+    items.forEach(function(it){
       var c = document.createElement('div');
       c.className = 'card' + (it.p ? '' : ' plain');
       c.setAttribute('tabindex', '0');
-      var img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async';
+      var img = document.createElement('img'); img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
       /* sajo-eps: لو مفيش بوستر، بلوك بلون العلامة وفيه أول حرف من الاسم بدل مساحة فاضية */
       var ph = document.createElement('div');
@@ -1105,28 +1068,7 @@
       });
       row.strip.appendChild(c);
       row.items.push({ el:c, data:it });
-  }
-  function appendRow(row, items){   /* sajo-all: نضيف الجديد بس، مش نعيد بناء الشريط */
-    var have = {};
-    row.items.forEach(function(x){ if(x.data && x.data.t) have[x.data.t] = 1; });
-    var n0 = row.items.length;
-    items.forEach(function(it){ if(have[it.t]) return; have[it.t] = 1; makeCard(row, it); });
-    if(row.items.length !== n0) invalidateRects();
-    setCount(row, row.items.length, row.total);
-  }
-  function fillRow(row, items, opts){
-    invalidateRects();   /* sajo-navperf */
-    setCount(row, items.length, row.total);
-    opts = opts || {};
-    row.items = [];
-    row.strip.innerHTML = '';
-    if(!items.length){
-      var e = document.createElement('div'); e.className = 'skel';
-      e.textContent = opts.empty || 'مفيش حاجة ظاهرة هنا دلوقتي';
-      row.strip.appendChild(e);
-      return;
-    }
-    items.forEach(function(it){ makeCard(row, it); });
+    });
     try {
       if(!heroFilled){
         var hi = items.filter(function(x){ return x.p && !x.yt && !x.ext; })[0];
@@ -1141,20 +1083,12 @@
     if(row.loaded) return;
     row.loaded = true;
     var c = cacheGet(url);
-    if(c){ fillRow(row, c.items, opts); if(c.fresh && c.full) return; }   /* sajo-all: الكاش القصير مش نهاية التبويب */
+    if(c){ fillRow(row, c.items, opts); if(c.fresh) return; }
     get(url).then(function(html){
       var rawItems = parseRaw(html);
       var items = groupSeries(rawItems);
       if(items.length){
-        cachePut(url, items, false);
-        var pg = totalPages(html);
-        if(pg > 1){
-          get(url.replace(/\/+$/, '') + '/page/' + pg + '/').then(function(lh){
-            var lastN = parseRaw(lh).length;
-            row.total = (pg - 1) * 40 + lastN;   /* sajo-all: ٤٠ في الصفحة زي المصدر */
-            setCount(row, row.items.length, row.total);
-          });
-        } else { row.total = items.length; }
+        cachePut(url, items);
         fillRow(row, items, opts);
         morePages(row, url, rawItems, items.length, opts);
       } else if(!c){
@@ -1167,28 +1101,24 @@
   /* sajo-pages: a series section lists episodes, 40 to a page, so its first page holds only about 6 series
      (مسلسلات عربية: «دافنينه سوا» sat on page 2). The next pages are read too, until the row has enough
      series or the section ends, and the row gets them all. */
-  var MORE_WANT = 500, MORE_MAX = 1200;   /* sajo-all: ٥٠٠ كارت لكل تبويب، والعدّاد بيقول الباقي كام */
+  var MORE_WANT = 24, MORE_MAX = 8;
   function morePages(row, url, rawItems, have, opts){
     if(have >= MORE_WANT || url.indexOf('/category/') < 0) return;
-    var all = rawItems.slice(), seen = {}, shown = have;
+    var all = rawItems.slice(), seen = {};
     all.forEach(function(it){ seen[it.u] = 1; });
     (function next(n){
       get(url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
         var got = parseRaw(h).filter(function(it){ if(seen[it.u]) return false; seen[it.u] = 1; return true; });
         if(got.length) all = all.concat(got);
         var items = groupSeries(all);
-        var last = !got.length || items.length >= MORE_WANT || n >= MORE_MAX;
-        log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length + (last ? ' end' : ''));
-        /* sajo-all: اللي وصل بيتعرض على طول، والباقي بيكمّل في الخلفية */
-        if(rows.indexOf(row) >= 0 && items.length > shown){
-          shown = items.length;
-          var f = document.querySelector('.focus');
-          if(f && row.strip.contains(f)) row.later = items;   /* مش تحت إيد المشاهد: يتعرض أول ما الفوكس يسيب الصف */
-          else if(row.items.length) appendRow(row, items);
-          else fillRow(row, items, opts);
-        }
-        if(!last){ next(n + 1); return; }
-        cachePut(url, items, items.length <= 400);   /* sajo-all: لو أكبر من الكاش ما نعتبرهوش كامل، عشان الفتح الجاي يكمّل لآخره */
+        log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length);
+        if(got.length && items.length < MORE_WANT && n < MORE_MAX){ next(n + 1); return; }
+        if(items.length <= have) return;
+        cachePut(url, items);
+        if(rows.indexOf(row) < 0) return;   /* the home was rebuilt meanwhile */
+        var f = document.querySelector('.focus');
+        if(f && row.strip.contains(f)){ row.later = items; return; }   /* not under the viewer's finger: next time */
+        fillRow(row, items, opts);
       });
     })(2);
   }
@@ -1764,7 +1694,6 @@
       c.addEventListener('click', function(){ openItem({ u:c.dataset.u, t:c.dataset.t, p:c.dataset.p }); });
     });
     setFocus(sheet.querySelector('.back'));
-    invalidateRects();   /* sajo-all: الشاشة اتغيرت، إحداثيات التنقل تتجدد */
     cur = { r:0, i:0 };
   }
 
@@ -2120,7 +2049,7 @@
   function focusList(){
     if(mode === 'sheet'){ var sh = document.getElementById('sheet'); return sh ? [].slice.call(sh.querySelectorAll('.foc')) : []; }
     var list = [document.getElementById('q').closest('.search'), document.getElementById('gear'), document.getElementById('micBtn'), document.getElementById('vpill'), document.getElementById('updBtn')];
-    rows.forEach(function(row){ if(row.h) list.push(row.h); row.items.forEach(function(it){ list.push(it.el); }); });
+    rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
     return list.filter(function(e){ return e && e.offsetParent !== null; });
   }
   function rectOf(e){ try { var r = e.getBoundingClientRect(); return (r.width > 2 && r.height > 2) ? r : null; } catch(x){ return null; } }
