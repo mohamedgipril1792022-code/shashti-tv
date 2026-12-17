@@ -194,6 +194,7 @@
     cursor:pointer; font-family:inherit}
   .big.alt{background:#1d6b5a}
   .big.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; box-shadow:0 0 0 6px rgba(255,207,64,.18)}   /* sajo-five */
+  .row h2.focus{color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; border-radius:10px}   /* sajo-all: اسم التبويب يبان متحدد بالريموت */
   .poster{float:left; width:230px; margin:0 0 18px 26px; border-radius:16px; overflow:hidden}
   .poster img{width:100%; display:block}
   .back{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
@@ -1008,7 +1009,7 @@
     var skel = document.createElement('div'); skel.className = 'skel'; skel.textContent = 'بيحمّل…';
     strip.appendChild(skel);
     wrap.appendChild(h); wrap.appendChild(strip); ROWS_EL.appendChild(wrap);
-    var row = { el:wrap, strip:strip, items:[], loaded:false, url:'' };
+    var row = { el:wrap, strip:strip, h:h, items:[], loaded:false, url:'' };
     rows.push(row);
     /* sajo-all: دوس على اسم التبويب يفتح كل اللي جواه في شاشة واحدة */
     h.style.cursor = 'pointer';
@@ -2058,7 +2059,7 @@
   function focusList(){
     if(mode === 'sheet'){ var sh = document.getElementById('sheet'); return sh ? [].slice.call(sh.querySelectorAll('.foc')) : []; }
     var list = [document.getElementById('q').closest('.search'), document.getElementById('gear'), document.getElementById('micBtn'), document.getElementById('vpill'), document.getElementById('updBtn')];
-    rows.forEach(function(row){ row.items.forEach(function(it){ list.push(it.el); }); });
+    rows.forEach(function(row){ if(row.h) list.push(row.h); row.items.forEach(function(it){ list.push(it.el); }); });
     return list.filter(function(e){ return e && e.offsetParent !== null; });
   }
   function rectOf(e){ try { var r = e.getBoundingClientRect(); return (r.width > 2 && r.height > 2) ? r : null; } catch(x){ return null; } }
