@@ -1010,6 +1010,15 @@
     wrap.appendChild(h); wrap.appendChild(strip); ROWS_EL.appendChild(wrap);
     var row = { el:wrap, strip:strip, items:[], loaded:false, url:'' };
     rows.push(row);
+    /* sajo-all: دوس على اسم التبويب يفتح كل اللي جواه في شاشة واحدة */
+    h.style.cursor = 'pointer';
+    h.addEventListener('click', function(){
+      try{
+        var list = row.items.map(function(x){ return x.data; });
+        if(!list.length){ say('لسه بيحمّل ' + title); return; }
+        resultsSheet(title, list, list.length + ' في التبويب');
+      }catch(e){ log('tabopen ERR ' + e); }
+    });
     return row;
   }
 
@@ -1101,7 +1110,7 @@
   /* sajo-pages: a series section lists episodes, 40 to a page, so its first page holds only about 6 series
      (مسلسلات عربية: «دافنينه سوا» sat on page 2). The next pages are read too, until the row has enough
      series or the section ends, and the row gets them all. */
-  var MORE_WANT = 24, MORE_MAX = 8;
+  var MORE_WANT = 400, MORE_MAX = 30;   /* sajo-all: التبويب يجيب كل اللي فيه */
   function morePages(row, url, rawItems, have, opts){
     if(have >= MORE_WANT || url.indexOf('/category/') < 0) return;
     var all = rawItems.slice(), seen = {};
