@@ -617,6 +617,7 @@
     ['تكتك سينما', 'https://www.tuktukcinemas.com/'],
     ['أكوام', 'https://akwam.ss/'],
     ['برستيج', 'https://prstej.hair/home03'],
+    ['شاهد فور يو', 'https://shiid4u.here/'],
     ['يوتيوب', 'https://www.youtube.com/tv']
   ];
   function hostOf2(u){ try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch(e){ return ''; } }
@@ -1042,7 +1043,7 @@
       /* sajo-eps: لو مفيش بوستر، بلوك بلون العلامة وفيه أول حرف من الاسم بدل مساحة فاضية */
       var ph = document.createElement('div');
       ph.className = 'ph';
-      ph.textContent = it.cwAll ? '🗑' : ((((it.t || '?').trim().charAt(0)) || '?'));
+      ph.textContent = it.addSite ? '＋' : it.cwAll ? '🗑' : ((((it.t || '?').trim().charAt(0)) || '?'));
       img.addEventListener('error', function(){ c.classList.add('plain'); if(img.parentNode === c){ c.replaceChild(ph, img); } });
       if(it.p) img.src = it.p;
       if(it.yt){ var yic = document.createElement('div'); yic.className = 'yticon'; yic.textContent = '\u25b6'; c.appendChild(yic); }
@@ -1065,6 +1066,7 @@
       if(it.keys) c.__cw = it;   /* sajo-cwdel: a long OK on this card offers to take it off the list */
       c.addEventListener('click', function(){
         if(it.cwAll){ cwAsk(it, c); return; }   /* sajo-cwall */
+        if(it.addSite){ addSiteSheet(); return; }   /* sajo-addsite */
         if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; }
         else if(it.keys && !catalogUrl(it.u)){
           /* sajo-qesen: a player page opens from the page it was opened from (alone it says «قيد الصيانة») */
@@ -1153,8 +1155,11 @@
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
+      if(/#sajoadd$/.test(pt)){ var rms = addRow('مواقعي'); rms.loaded = true; fillRow(rms, mySites().concat([{ u:'#addsite', t:'أضف موقع', addSite:true, sub:'رابط أي موقع' }])); }   /* the walk checks an added site's tile */
       var ptv = (pt.match(/youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})/) || [])[1];   /* sajo-ytsajo: the walk can ask for a YouTube video */
-      if(pt && /#sajoask$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ playChoose(pt.replace(/#sajoask$/, ''), 'اختبار'); }, 2500); }   /* the walk checks the player question */
+      if(pt && /#sajosite$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest site ' + pt); setTimeout(function(){ location.href = pt.replace(/#sajosite$/, ''); }, 2500); }   /* the walk opens a site tile */
+      else if(pt && /#sajoadd$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ addSiteSheet(pt.replace(/#sajoadd$/, '')); }, 2500); }   /* the walk adds a site */
+      else if(pt && /#sajoask$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ playChoose(pt.replace(/#sajoask$/, ''), 'اختبار'); }, 2500); }   /* the walk checks the player question */
       else if(pt && ptv && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest yt ' + ptv + ' where=' + ytWhere()); setTimeout(function(){ ytPlay(ptv, 'اختبار يوتيوب'); }, 2500); }
       else if(pt && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest ' + pt); setTimeout(function(){ playOrFallback(pt, 'اختبار مشغلنا'); }, 2500); }
       return;
@@ -1176,7 +1181,7 @@
       });
       var rm = addRow('مواقعي');
       rm.loaded = true;
-      fillRow(rm, ms);
+      fillRow(rm, ms.concat([{ u:'#addsite', t:'أضف موقع', addSite:true, sub:'رابط أي موقع' }]));   /* sajo-addsite */
     }
     var fl = follows();
     if(fl.length){
@@ -1674,6 +1679,58 @@
     });
   }
 
+  /* sajo-addsite: «أضف موقع» رجعت زي نسخة ١٣٧٩ — رابط واسم، والموقع يتحط مربع في «مواقعي» */
+  function userSites(){ try { var a = JSON.parse(LS.getItem('shashti-v1') || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  function normSiteUrl(v){
+    v = String(v || '').trim().replace(/\s+/g, '');
+    if(!v) return '';
+    if(!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    try { var x = new URL(v); if(!/\.[a-z0-9-]{2,}$/i.test(x.hostname)) return ''; return x.href; } catch(e){ return ''; }
+  }
+  function addSiteSheet(preUrl){
+    var sheet = document.getElementById('sheet');
+    mode = 'sheet'; sheet.classList.add('on');
+    if(PHONE){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
+    var mine = userSites().filter(function(o){ return o && o.kind === 'site' && o.url; });
+    var list = mine.map(function(o, i){
+      return '<div class="field"><span>' + esc(o.name || hostOf2(o.url)) + '</span><span class="meta" dir="ltr">' + esc(hostOf2(o.url)) + '</span>' +
+        '<button class="btn foc" data-rm="' + esc(o.url) + '">شيله</button></div>';
+    }).join('');
+    sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>أضف موقع</h1>' +
+      '<div class="meta">اكتب رابط الموقع، والاسم اللي يظهر على المربع لو حابب. الموقع هيظهر في «مواقعي» ويتحجب عليه الإعلانات زي باقي المواقع.</div>' +
+      '<div class="field"><span>الرابط</span><input id="asU" class="foc" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://example.com" value="' + esc(preUrl || '') + '"></div>' +
+      '<div class="field"><span>الاسم</span><input id="asN" class="foc" autocomplete="off" placeholder="اختياري"></div>' +
+      '<div class="field"><span></span><button class="btn foc" id="asSave">＋ أضف الموقع</button></div>' +
+      '<div class="sect">المواقع اللي ضفتها</div>' +
+      (list || '<div class="meta">لسه ما ضفتش مواقع</div>');
+    sheet.querySelector('.back').addEventListener('click', closeSheet);
+    sheet.querySelector('#asSave').addEventListener('click', function(){
+      var url = normSiteUrl(sheet.querySelector('#asU').value);
+      if(!url){ say('اكتب رابط الموقع الأول، زي example.com'); setFocus(sheet.querySelector('#asU')); return; }
+      var h = hostOf2(url);
+      if(mySites().some(function(x){ return hostOf2(x.u) === h; })){ say('الموقع ده موجود في «مواقعي» أصلاً'); return; }
+      var name = (sheet.querySelector('#asN').value || '').trim() || h.split('.')[0];
+      var a = userSites();
+      a.push({ kind:'site', id:'s' + Date.now(), name:name, url:url, createdAt:Date.now(), order:1000 + a.length });
+      try { LS.setItem('shashti-v1', JSON.stringify(a)); } catch(e){}
+      log('site add ' + h + ' name=' + name);
+      say('اتضاف «' + name + '» في مواقعي');
+      addSiteSheet();
+    });
+    [].slice.call(sheet.querySelectorAll('[data-rm]')).forEach(function(b){
+      b.addEventListener('click', function(){
+        var u = b.getAttribute('data-rm');
+        var a = userSites().filter(function(o){ return !(o && o.url === u); });
+        try { LS.setItem('shashti-v1', JSON.stringify(a)); } catch(e){}
+        log('site remove ' + u);
+        say('اتشال من مواقعي');
+        addSiteSheet();
+      });
+    });
+    setFocus(sheet.querySelector('#asU'));
+    log('site sheet mine=' + mine.length);
+  }
+
   function closeSheet(){
     if(PL){ closePlayer(); return; }
     mode = 'rows';
@@ -1904,7 +1961,8 @@
       '<div class="sect">الأساس والمصادر</div>' +
       '<div class="field"><span>الموقع الأساسي</span><input id="burl" class="foc" value="' + esc(base()) + '">' +
         '<button class="btn foc" id="bsave">احفظ</button></div>' +
-      '<div class="field"><span>مواقعي</span><span class="meta">' + mySites().length + ' موقع</span></div>' +
+      '<div class="field"><span>مواقعي</span><span class="meta">' + mySites().length + ' موقع</span>' +
+        '<button class="btn foc" id="msAdd">＋ أضف موقع أو شيله</button></div>' +
 
       '<div class="sect">صحة المواقع</div>' +
       '<div id="health"></div>' +
@@ -2010,6 +2068,8 @@
       this.textContent = 'اتحفظ';
       buildHome();
     });
+    var msA = sheet.querySelector('#msAdd');
+    if(msA) msA.addEventListener('click', function(){ addSiteSheet(); });
     var hb = sheet.querySelector('#hchk');
     if(hb) hb.addEventListener('click', function(){ healthCheck(); });
     try { healthCheck(); } catch(e){ log('health ERR ' + e); }

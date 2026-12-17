@@ -332,6 +332,7 @@ public class MainActivity extends Activity {
                 try { v.evaluateJavascript(PO_JS, null); } catch (Exception ignored) { }
             }
                 diag("DONE " + u + " in " + (pageStartAt == 0 ? 0 : (System.currentTimeMillis() - pageStartAt)) + "ms");
+                if (isSelftest() && u != null && !u.contains("appassets")) { final String du = u; v.postDelayed(() -> android.util.Log.i("sajo-ad", "page " + du + " blocked=" + adblock.count() + " " + adblock.blockedHosts()), 6000); }   /* the walk reads what was blocked */
                 try { if (pageHost != null && isYt(pageHost)) MainActivity.this.ytWebPlayStart(); } catch (Exception ignored) { }   /* sajo-yt1360 */
                 try { if (u != null && u.contains("youtube.com/tv")) getSharedPreferences("ytsafe", MODE_PRIVATE).edit().putInt("pending", 0).apply(); } catch (Exception ignored) { }
                 try {
