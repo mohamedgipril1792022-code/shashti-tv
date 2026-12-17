@@ -195,6 +195,7 @@
   .big.alt{background:#1d6b5a}
   .big.focus{border-color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; box-shadow:0 0 0 6px rgba(255,207,64,.18)}   /* sajo-five */
   .row h2.focus{color:var(--gold); outline:3px solid #ffcf40; outline-offset:4px; border-radius:10px}   /* sajo-all: اسم التبويب يبان متحدد بالريموت */
+  .row h2 .cnt{font-size:.6em; font-weight:600; opacity:.65; margin-inline-start:10px; letter-spacing:0}   /* sajo-all: عدّاد جانب اسم التبويب */
   .poster{float:left; width:230px; margin:0 0 18px 26px; border-radius:16px; overflow:hidden}
   .poster img{width:100%; display:block}
   .back{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
@@ -422,11 +423,11 @@
     var c = jget('v2c', {});
     var e = c[url];
     if(!e || !e.i || !e.i.length) return null;
-    return { items:e.i, fresh: (Date.now() - (e.ts || 0)) < CACHE_MS };
+    return { items:e.i, full: !!e.f, fresh: (Date.now() - (e.ts || 0)) < CACHE_MS };
   }
-  function cachePut(url, items){
+  function cachePut(url, items, full){
     var c = jget('v2c', {});
-    c[url] = { ts: Date.now(), i: items.slice(0, 60).map(function(it){   /* sajo-pages: episodes kept small, more pages are stored now */
+    c[url] = { ts: Date.now(), f: !!full, i: items.slice(0, 400).map(function(it){   /* sajo-all: كاش أوسع + علم إن التبويب اتقرأ لآخره */
       if(!it.eps) return it;
       var o = {}; for(var k in it) o[k] = it[k];
       o.eps = it.eps.map(function(e){ return { u:e.u, t:e.t, ep:e.ep }; });
@@ -728,7 +729,19 @@
   }
 
   var scrollRaf = 0;
+  function applyLater(){   /* sajo-all: القوايم اللي كبرت وهي تحت الفوكس تتعرض أول ما الفوكس يسيبها */
+    try{
+      var f = document.querySelector('.focus');
+      rows.forEach(function(r){
+        if(!r.later || !r.later.length || rows.indexOf(r) < 0) return;
+        if(f && r.strip.contains(f)) return;
+        var items = r.later; r.later = null;
+        if(items.length > r.items.length) fillRow(r, items);
+      });
+    }catch(e){}
+  }
   function setFocus(el){
+    try{ applyLater(); }catch(e){}
     var prev = document.querySelector('.focus');
     if(prev) prev.classList.remove('focus');
     if(!el) return;
@@ -817,6 +830,15 @@
     return out;
   }
   function sheetNav(dir){
+    /* sajo-all: شاشة كل محتوى التبويب شبكة حقيقية، فالفوق/تحت بيتنقلوا بين الصفوف بالهندسة مش بترتيب الليستة */
+    var shG = document.getElementById('sheet');
+    var gridG = shG ? shG.querySelector('.grid') : null;
+    if(gridG && gridG.querySelector('.card')){
+      invalidateRects();
+      var okG = spatial(dir);
+      invalidateRects();
+      return okG;
+    }
     var rows0 = sheetNavRows();
     if(rows0.length < 2){   /* sajo-settings: الإعدادات مالهاش صفوف، فالتنقل قايمة واحدة فوق/تحت */
       /* sajo-rtlnav: the screen is right-to-left, so left/right follow what is on screen (the nearest thing that
@@ -1005,6 +1027,7 @@
     var wrap = document.createElement('section');
     wrap.className = 'row';
     var h = document.createElement('h2'); h.textContent = title;
+    var cnt = document.createElement('span'); cnt.className = 'cnt'; h.appendChild(cnt);
     var strip = document.createElement('div'); strip.className = 'strip';
     var skel = document.createElement('div'); skel.className = 'skel'; skel.textContent = 'بيحمّل…';
     strip.appendChild(skel);
@@ -1023,8 +1046,18 @@
     return row;
   }
 
+  function arn(n){   /* sajo-all: أرقام عربية زي باقي الواجهة */
+    return String(n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[+d]; });
+  }
+  function setCount(row, n){
+    try{
+      var c = row.h ? row.h.querySelector('.cnt') : null;
+      if(c) c.textContent = n ? arn(n) : '';
+    }catch(e){}
+  }
   function fillRow(row, items, opts){
     invalidateRects();   /* sajo-navperf */
+    setCount(row, items.length);
     opts = opts || {};
     row.items = [];
     row.strip.innerHTML = '';
@@ -1093,12 +1126,12 @@
     if(row.loaded) return;
     row.loaded = true;
     var c = cacheGet(url);
-    if(c){ fillRow(row, c.items, opts); if(c.fresh) return; }
+    if(c){ fillRow(row, c.items, opts); if(c.fresh && c.full) return; }   /* sajo-all: الكاش القصير مش نهاية التبويب */
     get(url).then(function(html){
       var rawItems = parseRaw(html);
       var items = groupSeries(rawItems);
       if(items.length){
-        cachePut(url, items);
+        cachePut(url, items, false);
         fillRow(row, items, opts);
         morePages(row, url, rawItems, items.length, opts);
       } else if(!c){
@@ -1111,24 +1144,29 @@
   /* sajo-pages: a series section lists episodes, 40 to a page, so its first page holds only about 6 series
      (مسلسلات عربية: «دافنينه سوا» sat on page 2). The next pages are read too, until the row has enough
      series or the section ends, and the row gets them all. */
-  var MORE_WANT = 400, MORE_MAX = 30;   /* sajo-all: التبويب يجيب كل اللي فيه */
+  var MORE_WANT = 100000, MORE_MAX = 400;   /* sajo-all: مفيش سقف من عندنا — لآخر صفحة في المصدر */
   function morePages(row, url, rawItems, have, opts){
     if(have >= MORE_WANT || url.indexOf('/category/') < 0) return;
-    var all = rawItems.slice(), seen = {};
+    var all = rawItems.slice(), seen = {}, shown = have;
     all.forEach(function(it){ seen[it.u] = 1; });
     (function next(n){
       get(url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
         var got = parseRaw(h).filter(function(it){ if(seen[it.u]) return false; seen[it.u] = 1; return true; });
         if(got.length) all = all.concat(got);
         var items = groupSeries(all);
-        log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length);
-        if(got.length && items.length < MORE_WANT && n < MORE_MAX){ next(n + 1); return; }
-        if(items.length <= have) return;
-        cachePut(url, items);
-        if(rows.indexOf(row) < 0) return;   /* the home was rebuilt meanwhile */
-        var f = document.querySelector('.focus');
-        if(f && row.strip.contains(f)){ row.later = items; return; }   /* not under the viewer's finger: next time */
-        fillRow(row, items, opts);
+        var last = !got.length || items.length >= MORE_WANT || n >= MORE_MAX;
+        log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length + (last ? ' end' : ''));
+        /* sajo-all: اللي وصل بيتعرض على طول، والباقي بيكمّل في الخلفية */
+        if(rows.indexOf(row) >= 0 && items.length > shown && (items.length - shown >= 120 || last)){
+          shown = items.length;
+          var f = document.querySelector('.focus');
+          if(f && row.strip.contains(f)) row.later = items;   /* مش تحت إيد المشاهد: يتعرض أول ما الفوكس يسيب الصف */
+          else fillRow(row, items, opts);
+        } else if(items.length > shown){
+          row.later = items;
+        }
+        if(!last){ next(n + 1); return; }
+        cachePut(url, items, items.length <= 400);   /* sajo-all: لو أكبر من الكاش ما نعتبرهوش كامل، عشان الفتح الجاي يكمّل لآخره */
       });
     })(2);
   }
@@ -1704,6 +1742,7 @@
       c.addEventListener('click', function(){ openItem({ u:c.dataset.u, t:c.dataset.t, p:c.dataset.p }); });
     });
     setFocus(sheet.querySelector('.back'));
+    invalidateRects();   /* sajo-all: الشاشة اتغيرت، إحداثيات التنقل تتجدد */
     cur = { r:0, i:0 };
   }
 
