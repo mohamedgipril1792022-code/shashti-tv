@@ -21,6 +21,8 @@ line = "const VERSION={n:'%s',date:'%s',created:'%s'};" % (n, date, created)
 s, k = re.subn(r"const VERSION=\{[^}]*\};", lambda m: line, s)
 if k != 1:
     sys.exit("stamp: expected one VERSION line in web/index.html, found %d" % k)
+if "sajo-all.js" not in s and "</body>" in s:
+    s = s.replace("</body>", '<script src="sajo-all.js"></script>\n</body>', 1)
 io.open(p, "w", encoding="utf-8").write(s)
 io.open("web/version.json", "w", encoding="utf-8").write(
     '{"code": %d, "name": "%s · %s", "created": "%s"}\n' % (code, n, date, created))
