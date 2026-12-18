@@ -739,6 +739,7 @@
       if(ae && ae.tagName === 'INPUT' && !el.contains(ae)) ae.blur();
     } catch(e){}
     try { log('focus r' + cur.r + ' i' + cur.i + ' ' + (el.textContent || '').replace(/\s+/g,' ').slice(0, 40)); } catch(e){}
+    nearEnd(el);   /* sajo-lazy */
     /* sajo-navperf: حركة واحدة في rAF، وما بنعملش scroll لو العنصر ظاهر أصلًا */
     if(scrollRaf) return;
     scrollRaf = requestAnimationFrame(function(){
@@ -1017,7 +1018,7 @@
       try{
         var list = row.items.map(function(x){ return x.data; });
         if(!list.length){ say('لسه بيحمّل ' + title); return; }
-        resultsSheet(title, list, list.length + ' في التبويب');
+        resultsSheet(title, list, row.pg && !row.pg.done ? 'بيكمّل يحمّل وانت نازل لآخر الشاشة' : (list.length + ' في التبويب'), row);
       }catch(e){ log('tabopen ERR ' + e); }
     });
     return row;
@@ -1034,7 +1035,17 @@
       row.strip.appendChild(e);
       return;
     }
-    items.forEach(function(it){
+    items.forEach(function(it){ addCard(row, it); });
+    try {
+      if(!heroFilled){
+        var hi = items.filter(function(x){ return x.p && !x.yt && !x.ext; })[0];
+        if(hi) fillHero(hi);
+      }
+    } catch(e){ log('hero ERR ' + e); }
+    log('row items=' + items.length);
+  }
+  function addCard(row, it){
+    {
       var c = document.createElement('div');
       c.className = 'card' + (it.p ? '' : ' plain');
       c.setAttribute('tabindex', '0');
@@ -1079,14 +1090,7 @@
       });
       row.strip.appendChild(c);
       row.items.push({ el:c, data:it });
-    });
-    try {
-      if(!heroFilled){
-        var hi = items.filter(function(x){ return x.p && !x.yt && !x.ext; })[0];
-        if(hi) fillHero(hi);
-      }
-    } catch(e){ log('hero ERR ' + e); }
-    log('row items=' + items.length);
+    }
   }
 
   function loadRow(row, url, opts){
@@ -1094,7 +1098,7 @@
     if(row.loaded) return;
     row.loaded = true;
     var c = cacheGet(url);
-    if(c){ fillRow(row, c.items, opts); if(c.fresh) return; }
+    if(c){ fillRow(row, c.items, opts); if(c.fresh){ if(pagedUrl(url)) row.pg = { url:url, n:2, done:false, busy:false }; return; } }
     get(url).then(function(html){
       var rawItems = parseRaw(html);
       var items = groupSeries(rawItems);
@@ -1112,9 +1116,14 @@
   /* sajo-pages: a series section lists episodes, 40 to a page, so its first page holds only about 6 series
      (مسلسلات عربية: «دافنينه سوا» sat on page 2). The next pages are read too, until the row has enough
      series or the section ends, and the row gets them all. */
-  var MORE_WANT = 400, MORE_MAX = 30;   /* sajo-all: التبويب يجيب كل اللي فيه */
+  /* sajo-lazy: the first load stays as light as before; the rest of the section (some hold ~1000) comes a page at a
+     time, only when the viewer gets near the end of the row or of the tab's screen */
+  var MORE_WANT = 24, MORE_MAX = 8;
+  function pagedUrl(url){ return url && url.indexOf('/category/') >= 0; }
   function morePages(row, url, rawItems, have, opts){
-    if(have >= MORE_WANT || url.indexOf('/category/') < 0) return;
+    if(!pagedUrl(url)) return;
+    row.pg = { url:url, n:2, done:false, busy:false };
+    if(have >= MORE_WANT) return;
     var all = rawItems.slice(), seen = {};
     all.forEach(function(it){ seen[it.u] = 1; });
     (function next(n){
@@ -1123,6 +1132,7 @@
         if(got.length) all = all.concat(got);
         var items = groupSeries(all);
         log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length);
+        if(row.pg){ row.pg.n = n + 1; if(!got.length) row.pg.done = true; }
         if(got.length && items.length < MORE_WANT && n < MORE_MAX){ next(n + 1); return; }
         if(items.length <= have) return;
         cachePut(url, items);
@@ -1132,6 +1142,59 @@
         fillRow(row, items, opts);
       });
     })(2);
+  }
+
+  function rowKey(it){ return (it.t || '') + '|' + (it.eps ? '' : it.u); }
+  function loadMoreRow(row, tries){
+    var pg = row && row.pg;
+    if(!pg || pg.done || pg.busy || rows.indexOf(row) < 0) return;
+    pg.busy = true;
+    var n = pg.n, t0 = Date.now();
+    get(pg.url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
+      pg.busy = false;
+      var raw = parseRaw(h || '');
+      if(!raw.length){ pg.done = true; log('lazy ' + pg.url + ' page=' + n + ' end'); return; }
+      pg.n = n + 1;
+      var have = {};
+      row.items.forEach(function(x){ have[rowKey(x.data)] = 1; });
+      var add = groupSeries(raw).filter(function(it){ var k = rowKey(it); if(have[k]) return false; have[k] = 1; return true; });
+      add.forEach(function(it){ addCard(row, it); });
+      invalidateRects();
+      try { var sh = document.getElementById('sheet'); if(mode === 'sheet' && sh.__row === row) gridAdd(sh, add); } catch(e){}
+      log('lazy ' + pg.url + ' page=' + n + ' new=' + add.length + ' row=' + row.items.length + ' in ' + (Date.now() - t0) + 'ms');
+      if(!add.length && (tries || 0) < 3) loadMoreRow(row, (tries || 0) + 1);   /* a page of episodes of series already shown */
+    });
+  }
+  /* near the focus the pictures load; far from it they are let go, so a row of 1000 stays light on a box */
+  function rowImages(row, idx){
+    var its = row.items; if(its.length <= 80) return;
+    for(var j = 0; j < its.length; j++){
+      var im = its[j].el.querySelector('img'); if(!im) continue;
+      var far = Math.abs(j - idx) > 40;
+      if(far && im.getAttribute('src')){ im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); }
+      else if(!far && !im.getAttribute('src') && im.dataset.src){ im.src = im.dataset.src; }
+    }
+  }
+  function nearEnd(el){
+    try {
+      var box = el.closest ? el.closest('.strip') : null;
+      if(box){
+        for(var r = 0; r < rows.length; r++){
+          if(rows[r].strip !== box) continue;
+          var row = rows[r], idx = -1;
+          for(var i = row.items.length - 1; i >= 0; i--) if(row.items[i].el === el){ idx = i; break; }
+          if(idx < 0) return;
+          rowImages(row, idx);
+          if(idx >= row.items.length - 8) loadMoreRow(row);
+          return;
+        }
+      }
+      var sh = document.getElementById('sheet');
+      if(mode === 'sheet' && sh.__row && sh.contains(el) && el.classList.contains('card')){
+        var cs = sh.querySelectorAll('.grid .card');
+        if(cs.length && cs[cs.length - 1] && [].indexOf.call(cs, el) >= cs.length - 12) loadMoreRow(sh.__row);
+      }
+    } catch(e){ log('lazy ERR ' + e); }
   }
 
   function siteDown(){
@@ -1155,6 +1218,7 @@
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
+      if(/#sajorow$/.test(pt)){ var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
       if(/#sajoadd$/.test(pt)){ var rms = addRow('مواقعي'); rms.loaded = true; fillRow(rms, mySites().concat([{ u:'#addsite', t:'أضف موقع', addSite:true, sub:'رابط أي موقع' }])); }   /* the walk checks an added site's tile */
       var ptv = (pt.match(/youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})/) || [])[1];   /* sajo-ytsajo: the walk can ask for a YouTube video */
       if(pt && /#sajosite$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest site ' + pt); setTimeout(function(){ location.href = pt.replace(/#sajosite$/, ''); }, 2500); }   /* the walk opens a site tile */
@@ -1735,6 +1799,7 @@
     if(PL){ closePlayer(); return; }
     mode = 'rows';
     var sheet = document.getElementById('sheet');
+    sheet.__row = null;
     sheet.classList.remove('on'); sheet.innerHTML = '';
     sheet.style.paddingBottom = '';
     var bar = document.getElementById('playBar');
@@ -1743,15 +1808,26 @@
   }
 
   /* ---------- البحث الفوري ---------- */
-  function resultsSheet(title, items, note){
+  function gridCard(it){
+    return '<div class="card foc" data-u="' + esc(it.u) + '" data-t="' + esc(it.t) + '" data-p="' + esc(it.p) + '">' +
+           (it.p ? '<img loading="lazy" referrerpolicy="no-referrer" src="' + esc(it.p) + '">' : '') + '<div class="cap">' + esc(it.t) + '</div></div>';
+  }
+  function gridAdd(sheet, items){
+    var g = sheet.querySelector('.grid'); if(!g || !items.length) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = items.map(gridCard).join('');
+    [].slice.call(tmp.children).forEach(function(c){
+      c.addEventListener('click', function(){ openItem({ u:c.dataset.u, t:c.dataset.t, p:c.dataset.p }); });
+      g.appendChild(c);
+    });
+    invalidateRects();
+  }
+  function resultsSheet(title, items, note, fromRow){
     var sheet = document.getElementById('sheet');
+    sheet.__row = fromRow || null;   /* sajo-lazy: a tab's screen grows as he reaches its end */
     mode = 'sheet'; sheet.classList.add('on');
     if(PHONE){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
     var g = '';
-    items.forEach(function(it){
-      g += '<div class="card foc" data-u="' + esc(it.u) + '" data-t="' + esc(it.t) + '" data-p="' + esc(it.p) + '">' +
-           (it.p ? '<img src="' + esc(it.p) + '">' : '') + '<div class="cap">' + esc(it.t) + '</div></div>';
-    });
+    items.forEach(function(it){ g += gridCard(it); });
     sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>' + esc(title) + '</h1>' +
       '<div class="meta">' + esc(note || '') + '</div>' +
       (items.length ? '<div class="grid">' + g + '</div>' : '<div class="empty">مفيش نتايج</div>');
