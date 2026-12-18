@@ -1,11 +1,12 @@
 set -u
-A(){ timeout 40 adb "$@"; }
+ADB=$(command -v adb || echo /usr/local/lib/android/sdk/platform-tools/adb); [ -x "$ADB" ] || ADB=/usr/local/lib/android/sdk/platform-tools/adb
+A(){ timeout 40 "$ADB" "$@"; }
 step(){ echo "STEP $(date +%H:%M:%S) $1"; }
 O=out
-shot(){ A exec-out screencap -p > $O/$1.png; timeout 20 A shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; timeout 10 A shell cat /sdcard/d.xml > $O/$1.xml 2>/dev/null; echo "shot $1"; }
+shot(){ A exec-out screencap -p > $O/$1.png; timeout 20 "$ADB" shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; timeout 10 "$ADB" shell cat /sdcard/d.xml > $O/$1.xml 2>/dev/null; echo "shot $1"; }
 txt(){ grep -o 'text="[^"]*"' $O/$1.xml | grep -v 'text=""' | tr '\n' ' ' | cut -c1-500 | sed "s/^/$2: /"; echo; }
 k(){ A shell input keyevent $1; sleep ${2:-1}; }
-st(){ A shell am force-stop com.shashti.tv; sleep 1; timeout 60 A shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 -e playtest "$1" >/dev/null; }
+st(){ A shell am force-stop com.shashti.tv; sleep 1; timeout 60 "$ADB" shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 -e playtest "$1" >/dev/null; }
 adb install -r app.apk
 A shell wm size 1280x720; A shell wm density 213
 A shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
@@ -22,7 +23,7 @@ k 20 1; k 20 1; k 20 1; shot r2; txt r2 R2
 A logcat -d | grep -E "focus r" | tail -2 | cut -c1-200 | sed 's/^/FOC: /'
 step keys1; t0=$(date +%s)
 A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); A shell input keyevent $(printf "21 %.0s" $(seq 1 50))
-t1=$(date +%s); echo "KEYS150 $((t1-t0))s"
+t1=$(date +%s); echo "KEYS150 $((t1-t0))s"; A logcat -d | grep -E "focus r" | tail -1 | cut -c1-200 | sed "s/^/FOC2: /"
 sleep 8; shot r3; txt r3 R3; step keys2; A shell dumpsys activity processes | grep -ic "not responding" | sed "s/^/ANR: /"
 A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); sleep 8
 A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); A shell input keyevent $(printf "21 %.0s" $(seq 1 50)); sleep 10; shot r4; txt r4 R4
