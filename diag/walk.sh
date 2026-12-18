@@ -16,8 +16,9 @@ A shell input tap 1145 457; sleep 4; shot a2; txt a2 A2
 k 4 4; shot a3; txt a3 A3; grep -o "text=\"[^\"]*example[^\"]*\"" $O/a3.xml | head -2 | sed "s/^/TILE: /"
 A logcat -d | grep -E "site add|site sheet|site remove" | tail -5 | cut -c1-250 | sed 's/^/ALOG: /'
 step section
+( "$ADB" logcat -v time > $O/live.txt 2>&1 & )
 # ---- a whole section: أفلام نتفليكس, scroll deep with the remote
-A logcat -c; st "https://myseed.tv/category/netflix/netflix-movies/#sajorow"; sleep 30; shot r1; txt r1 R1
+A logcat -c; st "https://myseed.tv/category/netflix/netflix-movies/#sajorow"; sleep 30; shot r1; txt r1 R1; A shell dumpsys meminfo com.shashti.tv | grep -E "TOTAL PSS|TOTAL:" | head -1 | sed "s/^/MEM1: /"
 A logcat -d | grep -E "row items|more |lazy" | tail -5 | cut -c1-250 | sed 's/^/R1LOG: /'
 k 20 1; k 20 1; k 20 1; shot r2; txt r2 R2
 A logcat -d | grep -E "focus r" | tail -2 | cut -c1-200 | sed 's/^/FOC: /'
@@ -34,4 +35,5 @@ step tab
 k 19 1; k 19 1; k 23 6; shot r5; txt r5 R5
 A shell input keyevent $(printf "20 %.0s" $(seq 1 40)); A shell input keyevent $(printf "20 %.0s" $(seq 1 40)); sleep 10; shot r6; txt r6 R6
 A logcat -d | grep -E "lazy" | tail -4 | cut -c1-260 | sed 's/^/SHEET: /'
+grep -E "SajoV2|chromium|sajo|FATAL|AndroidRuntime|lowmemory|lmkd|Out of memory" $O/live.txt | tail -60 | cut -c1-260 | sed "s/^/LIVE: /"
 ls $O
