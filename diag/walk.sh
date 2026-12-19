@@ -17,21 +17,19 @@ A shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS || true
 "$ADB" logcat -v time > $O/live.txt 2>&1 & LOGC=$!
 step years
 st "http://10.0.2.2:8000/category/test/#sajorow"; sleep 25; shot y1
-grep -E "v2 years" $O/live.txt | tail -2 | cut -c1-260 | sed 's/^/Y1: /'
+grep -E "SajoV2.*: years" $O/live.txt | tail -2 | cut -c1-260 | sed 's/^/Y1: /'
 k 20 1; k 20 1; k 20 1
 for r in $(seq 1 4); do keys 21 40; sleep 3; done; sleep 4; shot y2
-grep -E "years ahead|lazy " $O/live.txt | tail -6 | cut -c1-300 | sed 's/^/Y2: /'
+grep -E "years ahead" $O/live.txt | tail -3 | cut -c1-300 | sed 's/^/Y2: /'
 
 step eps
 st "http://10.0.2.2:8000/#sajoeps"; sleep 22; shot e1
-for r in 1 2 3 4 5; do k 20 1; done
+for r in 1 2 3; do k 20 1; done
 grep -E "v2 focus" $O/live.txt | tail -5 | cut -c1-200 | sed 's/^/EPF: /'
 k 19 1; grep -E "v2 focus" $O/live.txt | tail -1 | cut -c1-200 | sed 's/^/EPUP: /'
 shot e2
 
 step dlall
-st "http://10.0.2.2:8000/#sajoeps"; sleep 22; k 21 1; k 21 1; k 21 1
-grep -E "v2 focus" $O/live.txt | tail -1 | cut -c1-200 | sed 's/^/DLAF: /'
-k 23 50; shot e3
-grep -E "dlq|sajo-dl.*(done|fail)|play got" $O/live.txt | tail -10 | cut -c1-220 | sed 's/^/DLALL: /'
+st "http://10.0.2.2:8000/#sajoepsall"; sleep 18; shot e3; sleep 60
+grep -E "dlall|dlq|sajo-dl.*(done|fail)|play got" $O/live.txt | tail -10 | cut -c1-220 | sed 's/^/DLALL: /'
 kill $MOCK $LOGC 2>/dev/null; ls $O
