@@ -79,6 +79,13 @@ jobs:
         working-directory: desktop
         run: npm install --no-audit --no-fund
 
+      - name: Copy the web app into the package
+        shell: bash
+        working-directory: desktop
+        run: |
+          npm run prepare-web
+          ls -l web/index.html web/hls.min.js
+
       - name: Build the exe (installer + portable)
         shell: bash
         working-directory: desktop
