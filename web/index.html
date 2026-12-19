@@ -1280,7 +1280,7 @@
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
-      if(/#sajoeps(all)?$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var epall = /all$/.test(pt), epb = pt.replace(/#sajoeps(all)?$/, ''); if(epall) setTimeout(function(){ var b = document.getElementById('dlall'); try { Android.v2log('dlall button ' + (b ? b.textContent : 'missing')); } catch(e){} if(b) b.click(); }, 14000); setTimeout(function(){
+      if(/#sajoeps(all)?$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var epall = /all$/.test(pt), epb = pt.replace(/#sajoeps(all)?$/, ''); if(epall){ var tries = 0; (function poll(){ var b = document.getElementById('dlall'); if(!b && ++tries < 30){ setTimeout(poll, 2000); return; } try { Android.v2log('dlall button ' + (b ? b.textContent : 'missing')); } catch(e){} if(b) b.click(); })(); } setTimeout(function(){
         var eps = []; for(var k = 1; k <= 12; k++) eps.push({ u:epb + 'ep-' + k + '/', t:'مسلسل تجربة الحلقة ' + k, ep:k });
         openItem({ u:epb + 'ep-12/', t:'مسلسل تجربة', p:'', eps:eps });
       }, 2500); }   /* the walk checks the episodes grid and «كل الحلقات» */
