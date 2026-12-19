@@ -3755,6 +3755,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(VIS_UNLOCK_JS, null);
         web.onResume();
         Updater.resume(this); Updater.check(this, false);
+        if (Sync.enabled() && Sync.signedIn(this)) syncPullNow(true);   // sajo-sync: اسحب أول ما التطبيق يفتح
         if (!isTv && Build.VERSION.SDK_INT >= 33 && !askedNotif) {
             askedNotif = true;
             if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -4093,7 +4094,125 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "📺 الكاست اتقفل", Toast.LENGTH_SHORT).show();
     }
 
+    // ============================================================ sajo-sync
+    private void syncNote(String m) {
+        try { Sync.prefs(this).edit().putString("msg", m == null ? "" : m).apply(); } catch (Throwable t) { }
+    }
+
+    /** يرفع الحالة للسحابة في الخلفية. بيضيف قايمة المشاهدة اللي في الجهاز. */
+    private void syncPushNow(final String js) {
+        if (!Sync.enabled() || !Sync.signedIn(this)) return;
+        new Thread(() -> {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(js == null || js.length() == 0 ? "{}" : js);
+                o.put("watch", Sync.watchLocal(MainActivity.this));
+                String str = o.toString();
+                Sync.setLocal(MainActivity.this, str);
+                boolean ok = Sync.push(MainActivity.this, str);
+                syncNote(ok ? "" : "مش قادر أوصل للسيرفر — هحاول تاني");
+            } catch (Exception e) { android.util.Log.w("sajo-sync", "push " + e); }
+        }).start();
+    }
+
+    /** يسحب من السحابة ويطبّق: المشاهدة هنا، والمفضلة في الصفحة. */
+    private void syncPullNow(final boolean apply) {
+        if (!Sync.enabled() || !Sync.signedIn(this)) return;
+        new Thread(() -> {
+            try {
+                String cloud = Sync.pull(MainActivity.this);
+                if (cloud == null) { syncNote(""); return; }
+                org.json.JSONObject o = new org.json.JSONObject(cloud);
+                org.json.JSONObject cw = o.optJSONObject("watch");
+                if (cw != null) {
+                    org.json.JSONObject merged = Sync.mergeWatch(Sync.watchLocal(MainActivity.this), cw);
+                    Sync.watchWrite(MainActivity.this, merged);
+                }
+                Sync.setLocal(MainActivity.this, cloud);
+                syncNote("متزامن");
+                if (!apply) return;
+                final String f = cloud;
+                runOnUiThread(() -> {
+                    try { web.evaluateJavascript("window.__sajoSyncApply&&window.__sajoSyncApply(" + org.json.JSONObject.quote(f) + ")", null); }
+                    catch (Throwable t) { }
+                });
+            } catch (Exception e) { android.util.Log.w("sajo-sync", "pull " + e); }
+        }).start();
+    }
+
+    /** شاشة كود الجهاز: تظهر على التلفزيون والموبايل، والدخول بيتم من أي جهاز تاني. */
+    private void syncAsk() {
+        if (!Sync.enabled()) {
+            new android.app.AlertDialog.Builder(this).setTitle("مزامنة حساب جوجل")
+                .setMessage("المزامنة لسه مش مظبوطة على السيرفر.")
+                .setPositiveButton("تمام", null).show();
+            return;
+        }
+        if (Sync.signedIn(this)) {
+            new android.app.AlertDialog.Builder(this).setTitle("مزامنة حساب جوجل")
+                .setMessage("مربوط بحساب: " + Sync.email(this) + "\n\nعايز تزامن دلوقتي؟")
+                .setPositiveButton("زامن", (d2, w) -> syncPullNow(true))
+                .setNegativeButton("إلغاء", null).show();
+            return;
+        }
+        final android.widget.TextView tv = new android.widget.TextView(this);
+        float den = getResources().getDisplayMetrics().density;
+        tv.setPadding((int) (20 * den), (int) (16 * den), (int) (20 * den), (int) (8 * den));
+        tv.setTextSize(16f);
+        tv.setText("بجهّز كود الدخول…");
+        final android.app.AlertDialog d = new android.app.AlertDialog.Builder(this)
+            .setTitle("مزامنة حساب جوجل").setView(tv).setNegativeButton("إلغاء", null).create();
+        d.show();
+        Sync.startDevice(this, new Sync.Cb() {
+            @Override public void progress(final String code, final String url, final String msg) {
+                runOnUiThread(() -> {
+                    StringBuilder b = new StringBuilder();
+                    if (msg != null && msg.length() > 0) b.append(msg).append("\n\n");
+                    if (code != null && code.length() > 0) {
+                        b.append("الكود: ").append(code).append("\n\n");
+                        b.append("افتح اللينك ده من الموبايل أو الكمبيوتر:\n")
+                         .append(url == null || url.length() == 0 ? "https://www.google.com/device" : url).append("\n\n");
+                        b.append("اكتب الكود وسجّل بحساب جوجل، والشاشة هتتزامن لوحدها.");
+                    }
+                    tv.setText(b.toString());
+                });
+            }
+            @Override public void done(final boolean ok, final String msg) {
+                runOnUiThread(() -> {
+                    if (ok) { try { d.dismiss(); } catch (Throwable t) { } syncNote("مربوط"); syncPullNow(true); }
+                    else tv.setText(msg == null ? "ما قدرتش أدخل" : msg);
+                });
+            }
+        });
+    }
+
     private class Bridge {
+        // ------------------------------------------------ sajo-sync (حساب جوجل)
+        @JavascriptInterface
+        public String syncInfo() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("enabled", Sync.enabled());
+                o.put("signed", Sync.signedIn(MainActivity.this));
+                o.put("email", Sync.email(MainActivity.this));
+                android.content.SharedPreferences sp = Sync.prefs(MainActivity.this);
+                o.put("at", sp.getLong("pushedAt", 0));
+                o.put("msg", sp.getString("msg", ""));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void syncStart() { runOnUiThread(new Runnable() { @Override public void run() { syncAsk(); } }); }
+
+        @JavascriptInterface
+        public void syncSignOut() { Sync.signOut(MainActivity.this); syncNote(""); }
+
+        @JavascriptInterface
+        public void syncPush(String json) { syncPushNow(json); }
+
+        @JavascriptInterface
+        public void syncPull() { syncPullNow(true); }
+
         /** {"m":[{"id":"..","when":ms,"t":"title"}],"u":["https://site1","https://site2"]}: alarms 5 minutes before each match (phone only) */
         @JavascriptInterface
         public void setMatchAlerts(String json) {
