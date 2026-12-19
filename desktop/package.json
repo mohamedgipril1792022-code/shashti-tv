@@ -24,7 +24,9 @@
     "appId": "com.shashti.tv.desktop",
     "productName": "Sajo TV",
     "artifactName": "SajoTV-${version}-${arch}.${ext}",
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "main.js",
       "preload.js",
@@ -35,16 +37,30 @@
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "web/icon-512.png"
     },
     "nsis": {
+      "artifactName": "SajoTV-Setup-${version}.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Sajo TV"
+    },
+    "portable": {
+      "artifactName": "SajoTV-Portable-${version}.${ext}"
     }
   }
 }
