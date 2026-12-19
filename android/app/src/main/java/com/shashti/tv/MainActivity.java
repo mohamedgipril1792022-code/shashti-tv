@@ -4097,6 +4097,14 @@ public class MainActivity extends Activity {
     // ============================================================ sajo-sync
     private void syncNote(String m) {
         try { Sync.prefs(this).edit().putString("msg", m == null ? "" : m).apply(); } catch (Throwable t) { }
+        syncRefresh();
+    }
+
+    /** يحدّث صف «الحساب والتزامن» في الإعدادات من غير ما يقفل الشاشة. */
+    private void syncRefresh() {
+        runOnUiThread(() -> {
+            try { web.evaluateJavascript("window.__sajoSyncRefresh&&window.__sajoSyncRefresh()", null); } catch (Throwable t) { }
+        });
     }
 
     /** يرفع الحالة للسحابة في الخلفية. بيضيف قايمة المشاهدة اللي في الجهاز. */
@@ -4178,7 +4186,7 @@ public class MainActivity extends Activity {
             }
             @Override public void done(final boolean ok, final String msg) {
                 runOnUiThread(() -> {
-                    if (ok) { try { d.dismiss(); } catch (Throwable t) { } syncNote("مربوط"); syncPullNow(true); }
+                    if (ok) { try { d.dismiss(); } catch (Throwable t) { } syncNote("مربوط"); syncRefresh(); syncPullNow(true); }
                     else tv.setText(msg == null ? "ما قدرتش أدخل" : msg);
                 });
             }
@@ -4197,6 +4205,7 @@ public class MainActivity extends Activity {
                 android.content.SharedPreferences sp = Sync.prefs(MainActivity.this);
                 o.put("at", sp.getLong("pushedAt", 0));
                 o.put("msg", sp.getString("msg", ""));
+                o.put("err", sp.getString("fberr", ""));
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }

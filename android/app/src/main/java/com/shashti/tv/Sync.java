@@ -103,6 +103,8 @@ public class Sync {
                             return;
                         }
                         last = t.optString("error", last);
+                        if (last.length() > 0 && !"authorization_pending".equals(last) && !"slow_down".equals(last))
+                            prefs(a).edit().putString("fberr", "TOKEN_ERR " + errText(t)).apply();
                         if (!"authorization_pending".equals(last) && !"slow_down".equals(last)) break;
                         if ("slow_down".equals(last)) Thread.sleep(5000);
                     }
@@ -129,20 +131,22 @@ public class Sync {
         if (idt.length() > 0) e.putString("gid", idt);
         if (mail.length() > 0) e.putString("email", mail);
         e.apply();
-        if (idt.length() > 0) firebase(c, idt);
+        if (idt.length() > 0) firebase(c, "id_token", idt);
+        else if (access.length() > 0) firebase(c, "access_token", access);
+        else prefs(c).edit().putString("fberr", "NO_TOKENS").apply();
     }
 
-    /** يبدّل Google id_token بـFirebase ID token (ده اللي Firestore بيفهمه). */
-    private static boolean firebase(Context c, String googleIdToken) {
+    /** يبدّل توكن جوجل (id_token أو access_token) بـFirebase ID token اللي Firestore بيفهمه. */
+    private static boolean firebase(Context c, String field, String value) {
         try {
             JSONObject body = new JSONObject();
-            body.put("postBody", "id_token=" + enc(googleIdToken) + "&providerId=google.com");
+            body.put("postBody", field + "=" + enc(value) + "&providerId=google.com");
             body.put("requestUri", "http://localhost");
             body.put("returnSecureToken", true);
             JSONObject r = postJson("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" + enc(API_KEY), body.toString());
             String id = r.optString("idToken");
             if (id.length() == 0) {
-                String m = r.optString("error", r.toString());
+                String m = "IDP_ERR " + errText(r);
                 prefs(c).edit().putString("fberr", m).apply();
                 Log.w(TAG, "firebase " + m);
                 return false;
@@ -154,9 +158,27 @@ public class Sync {
                     .remove("fberr").apply();
             return true;
         } catch (Exception e) {
-            prefs(c).edit().putString("fberr", String.valueOf(e)).apply();
+            prefs(c).edit().putString("fberr", "IDP_NET " + e).apply();
             Log.w(TAG, "firebase " + e);
             return false;
+        }
+    }
+
+    /** نص الخطأ زي ما السيرفر رجّعه، مختصر: "400 CONFIGURATION_NOT_FOUND". */
+    private static String errText(JSONObject r) {
+        try {
+            JSONObject e = r.optJSONObject("error");
+            if (e != null) {
+                int code = e.optInt("code", 0);
+                String m = e.optString("message", "");
+                return (code > 0 ? code + " " : "") + m;
+            }
+            String s2 = r.optString("error", "");
+            if (s2.length() > 0) return s2;
+            String t = r.toString();
+            return t.length() > 160 ? t.substring(0, 160) : t;
+        } catch (Exception x) {
+            return "?";
         }
     }
 
