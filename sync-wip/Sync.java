@@ -1,0 +1,291 @@
+package com.shashti.tv;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+
+/**
+ * التزامن مع حساب جوجل: دخول بكود جهاز (زي يوتيوب على التلفزيون) + Firestore عبر REST.
+ *
+ * مفيش أي SDK هنا: OAuth 2.0 device flow + Firestore REST، عشان تشتغل على بوكس تلفزيون
+ * من غير خدمات جوجل بلاي.
+ *
+ * الإعداد (بيتحدد من صاحب الحساب):
+ *   1) مشروع في Google Cloud + Firestore (قاعدة (default)).
+ *   2) OAuth client من نوع "TVs and Limited Input devices" -> CLIENT_ID و CLIENT_SECRET.
+ *   3) PROJECT_ID = معرّف المشروع.
+ * لو الثلاثة فاضيين، التزامن مقفول والتطبيق شغال عادي.
+ *
+ * شكل البيانات في Firestore: users/{uid} = { state: "<json>", at: <ms> }
+ */
+public class Sync {
+    public static final String CLIENT_ID = "";
+    public static final String CLIENT_SECRET = "";
+    public static final String PROJECT_ID = "";
+
+    private static final String PREFS = "sync";
+    private static final String SCOPE = "openid email https://www.googleapis.com/auth/datastore";
+    private static final String TAG = "sajo-sync";
+
+    public static boolean enabled() {
+        return CLIENT_ID != null && CLIENT_ID.length() > 0
+                && CLIENT_SECRET != null && CLIENT_SECRET.length() > 0
+                && PROJECT_ID != null && PROJECT_ID.length() > 0;
+    }
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+
+    public static boolean signedIn(Context c) { return prefs(c).getString("refresh", "").length() > 0; }
+
+    public static String email(Context c) { return prefs(c).getString("email", ""); }
+
+    public static void signOut(Context c) {
+        prefs(c).edit().remove("refresh").remove("access").remove("exp").remove("uid").remove("email").apply();
+    }
+
+    public interface Cb {
+        /** code != null يعني اعرض للمستخدم الكود والرابط؛ ok=true بعد نجاح الدخول أو فشله. */
+        void progress(String code, String url, String message);
+        void done(boolean ok, String message);
+    }
+
+    // ---------------------------------------------------------------- device flow
+
+    /** يبدأ تسجيل الدخول بكود جهاز. البلوكينج كله في ثريد، والكول باك بيوصل على الـUI. */
+    public static void startDevice(final Activity a, final Cb cb) {
+        if (!enabled()) { cb.done(false, "التزامن مش مظبوط: محتاج CLIENT_ID و CLIENT_SECRET و PROJECT_ID"); return; }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    JSONObject r = postForm("https://oauth2.googleapis.com/device/code",
+                            "client_id=" + enc(CLIENT_ID) + "&scope=" + enc(SCOPE));
+                    final String dev = r.optString("device_code");
+                    final String code = r.optString("user_code");
+                    final String url = r.optString("verification_url", "https://www.google.com/device");
+                    int interval = r.optInt("interval", 5);
+                    if (interval < 5) interval = 5;
+                    final int wait = interval;
+                    ui(a, new Runnable() { @Override public void run() { cb.progress(code, url, null); } });
+
+                    long deadline = System.currentTimeMillis() + r.optLong("expires_in", 1800) * 1000L;
+                    String last = "authorization_pending";
+                    while (System.currentTimeMillis() < deadline) {
+                        Thread.sleep(wait * 1000L);
+                        JSONObject t = postFormRaw("https://oauth2.googleapis.com/token",
+                                "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET)
+                                        + "&device_code=" + enc(dev) + "&grant_type=" + enc("urn:ietf:params:oauth:grant-type:device_code"));
+                        if (t.has("access_token")) {
+                            store(a, t);
+                            final String em = email(a);
+                            ui(a, new Runnable() { @Override public void run() { cb.done(true, em.length() > 0 ? em : "اتسجل الدخول"); } });
+                            return;
+                        }
+                        last = t.optString("error", last);
+                        if (!"authorization_pending".equals(last) && !"slow_down".equals(last)) break;
+                        if ("slow_down".equals(last)) Thread.sleep(5000);
+                    }
+                    final String msg = "slow_down".equals(last) ? "جرب تاني بعد شوية"
+                            : "expired_token".equals(last) ? "الكود انتهت صلاحيته، جرّب تاني"
+                            : "access_denied".equals(last) ? "الدخول اترفض"
+                            : "مقدرتش أدخل: " + last;
+                    ui(a, new Runnable() { @Override public void run() { cb.done(false, msg); } });
+                } catch (final Exception e) {
+                    ui(a, new Runnable() { @Override public void run() { cb.done(false, "مشكلة نت: " + e.getMessage()); } });
+                }
+            }
+        }).start();
+    }
+
+    private static void store(Context c, JSONObject t) {
+        String access = t.optString("access_token");
+        String refresh = t.optString("refresh_token");
+        long exp = System.currentTimeMillis() + t.optLong("expires_in", 3600) * 1000L - 60000L;
+        String idt = t.optString("id_token");
+        String mail = claim(idt, "email");
+        String sub = claim(idt, "sub");
+        SharedPreferences.Editor e = prefs(c).edit().putString("access", access).putLong("exp", exp);
+        if (refresh.length() > 0) e.putString("refresh", refresh);
+        if (mail.length() > 0) e.putString("email", mail);
+        if (sub.length() > 0) e.putString("uid", sub);
+        e.apply();
+    }
+
+    /** access token صالح، ويتجدد لو انتهى. بيرجع null لو مفيش دخول. */
+    static String token(Context c) {
+        SharedPreferences p = prefs(c);
+        String at = p.getString("access", "");
+        if (at.length() > 0 && System.currentTimeMillis() < p.getLong("exp", 0)) return at;
+        String rt = p.getString("refresh", "");
+        if (rt.length() == 0) return null;
+        try {
+            JSONObject t = postForm("https://oauth2.googleapis.com/token",
+                    "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET)
+                            + "&refresh_token=" + enc(rt) + "&grant_type=refresh_token");
+            if (!t.has("access_token")) return null;
+            store(c, t);
+            return t.optString("access_token");
+        } catch (Exception e) {
+            Log.w(TAG, "refresh " + e);
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- firestore
+
+    private static String docUrl(Context c) {
+        String uid = prefs(c).getString("uid", "");
+        if (uid.length() == 0) return null;
+        return "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID
+                + "/databases/(default)/documents/users/" + uid;
+    }
+
+    /** آخر نسخة من السحابة، أو null. */
+    public static String pull(Context c) {
+        try {
+            String tok = token(c);
+            String url = docUrl(c);
+            if (tok == null || url == null) return null;
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setRequestProperty("Authorization", "Bearer " + tok);
+            h.setConnectTimeout(12000); h.setReadTimeout(12000);
+            int code = h.getResponseCode();
+            if (code != 200) return null;
+            JSONObject o = new JSONObject(read(h.getInputStream()));
+            JSONObject f = o.optJSONObject("fields");
+            if (f == null) return null;
+            JSONObject s = f.optJSONObject("state");
+            return s == null ? null : s.optString("stringValue", null);
+        } catch (Exception e) {
+            Log.w(TAG, "pull " + e);
+            return null;
+        }
+    }
+
+    /** يرفع الحالة. true = اتحفظت. */
+    public static boolean push(Context c, String json) {
+        try {
+            String tok = token(c);
+            String url = docUrl(c);
+            if (tok == null || url == null || json == null) return false;
+            JSONObject body = new JSONObject();
+            JSONObject fields = new JSONObject();
+            fields.put("state", new JSONObject().put("stringValue", json));
+            fields.put("at", new JSONObject().put("integerValue", String.valueOf(System.currentTimeMillis())));
+            body.put("fields", fields);
+            HttpURLConnection h = (HttpURLConnection) new URL(url + "?updateMask.fieldPaths=state&updateMask.fieldPaths=at").openConnection();
+            h.setRequestMethod("PATCH");
+            h.setDoOutput(true);
+            h.setRequestProperty("Authorization", "Bearer " + tok);
+            h.setRequestProperty("Content-Type", "application/json");
+            h.setConnectTimeout(12000); h.setReadTimeout(12000);
+            OutputStream os = h.getOutputStream();
+            os.write(body.toString().getBytes("UTF-8"));
+            os.close();
+            int code = h.getResponseCode();
+            if (code / 100 != 2) { Log.w(TAG, "push http " + code); return false; }
+            prefs(c).edit().putLong("pushedAt", System.currentTimeMillis()).putString("pending", "").apply();
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "push " + e);
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** الحالة محليًا: آخر حاجة معروفة (من السحابة أو من الجهاز) عشان الأوفلاين. */
+    public static String local(Context c) { return prefs(c).getString("state", ""); }
+
+    public static void setLocal(Context c, String json) { if (json != null) prefs(c).edit().putString("state", json).apply(); }
+
+    private static JSONObject postForm(String url, String body) throws Exception {
+        JSONObject o = postFormRaw(url, body);
+        if (o.has("error") && !o.has("access_token")) throw new Exception(o.optString("error"));
+        return o;
+    }
+
+    private static JSONObject postFormRaw(String url, String body) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setRequestMethod("POST");
+        h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+        h.setConnectTimeout(15000); h.setReadTimeout(20000);
+        OutputStream os = h.getOutputStream();
+        os.write(body.getBytes("UTF-8"));
+        os.close();
+        InputStream in = h.getResponseCode() < 400 ? h.getInputStream() : h.getErrorStream();
+        String s = read(in);
+        try { return new JSONObject(s); } catch (Exception e) { return new JSONObject().put("error", s); }
+    }
+
+    private static String read(InputStream in) throws Exception {
+        if (in == null) return "";
+        BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+        StringBuilder b = new StringBuilder();
+        String l;
+        while ((l = r.readLine()) != null) b.append(l);
+        r.close();
+        return b.toString();
+    }
+
+    private static String enc(String s) throws Exception { return URLEncoder.encode(s == null ? "" : s, "UTF-8"); }
+
+    /** قيمة claim من id_token (JWT) من غير تحقق توقيع — للعرض بس، والـuid جاي من جوجل نفسها. */
+    private static String claim(String jwt, String key) {
+        try {
+            if (jwt == null || jwt.length() == 0) return "";
+            String[] p = jwt.split("\\.");
+            if (p.length < 2) return "";
+            byte[] raw = android.util.Base64.decode(p[1], android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+            JSONObject o = new JSONObject(new String(raw, "UTF-8"));
+            return o.optString(key, "");
+        } catch (Exception e) { return ""; }
+    }
+
+    private static void ui(Activity a, Runnable r) { try { a.runOnUiThread(r); } catch (Throwable t) { } }
+
+    // ---------------------------------------------------------------- merge (watch list)
+
+    /** قايمة المشاهدة عند الجهاز (نفس مكانها في التطبيق: prefs "adblock" / "watch"). */
+    public static JSONObject watchLocal(Context c) {
+        try { return new JSONObject(c.getSharedPreferences("adblock", Context.MODE_PRIVATE).getString("watch", "{}")); }
+        catch (Exception e) { return new JSONObject(); }
+    }
+
+    public static void watchWrite(Context c, JSONObject w) {
+        try { c.getSharedPreferences("adblock", Context.MODE_PRIVATE).edit().putString("watch", w.toString()).commit(); }
+        catch (Exception e) { Log.w(TAG, "watchWrite " + e); }
+    }
+
+    /** دمج قايمتين: لكل عنوان أحدث "at" يكسب. */
+    public static JSONObject mergeWatch(JSONObject a, JSONObject b) {
+        JSONObject out = new JSONObject();
+        try {
+            for (java.util.Iterator<String> it = a.keys(); it.hasNext(); ) { String k = it.next(); out.put(k, a.opt(k)); }
+            for (java.util.Iterator<String> it = b.keys(); it.hasNext(); ) {
+                String k = it.next();
+                JSONObject nb = b.optJSONObject(k), cur = out.optJSONObject(k);
+                long na = nb == null ? 0 : nb.optLong("at", 0);
+                long ca = cur == null ? 0 : cur.optLong("at", 0);
+                if (cur == null || na > ca) out.put(k, nb == null ? b.opt(k) : nb);
+            }
+        } catch (Exception e) { Log.w(TAG, "merge " + e); }
+        return out;
+    }
+
+    /** آخر حالة كاملة محفوظة على الجهاز. */
+    public static String stateLocal(Context c) { return prefs(c).getString("state", ""); }
+
+    public static void stateSave(Context c, String json) { if (json != null) prefs(c).edit().putString("state", json).apply(); }
+}
