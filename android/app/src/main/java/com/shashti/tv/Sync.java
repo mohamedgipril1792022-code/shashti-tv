@@ -51,11 +51,22 @@ public class Sync {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
-    public static boolean signedIn(Context c) { return prefs(c).getString("fbrt", "").length() > 0; }
+    /** فيه حساب محفوظ على الجهاز (حتى لو المزامنة موقوفة مؤقتًا). */
+    public static boolean hasAccount(Context c) { return prefs(c).getString("fbrt", "").length() > 0; }
+
+    public static boolean paused(Context c) { return prefs(c).getBoolean("paused", false); }
+
+    /** إيقاف المزامنة مؤقتًا مع الاحتفاظ بالحساب — الرجوع بضغطة واحدة بدون كود جديد. */
+    public static void pause(Context c) { prefs(c).edit().putBoolean("paused", true).apply(); }
+
+    public static void resume(Context c) { prefs(c).edit().remove("paused").apply(); }
+
+    public static boolean signedIn(Context c) { return !paused(c) && hasAccount(c); }
 
     public static String email(Context c) { return prefs(c).getString("email", ""); }
 
     public static void signOut(Context c) {
+        prefs(c).edit().remove("paused").apply();
         prefs(c).edit().remove("refresh").remove("access").remove("exp").remove("uid").remove("email")
                 .remove("fb").remove("fbrt").remove("fbexp").remove("gid").remove("fberr").apply();
     }
