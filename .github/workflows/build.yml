@@ -76,6 +76,25 @@ jobs:
               f.write("\n**%d من %d واقعين** — الفحص معلوماتي ومش بيوقف النزول.\n" % (len(down), len(rows)))
           print(rows)
           PYEOF
+      - name: Fill the Google OAuth client from repository secrets
+        env:
+          SAJO_CLIENT_ID: ${{ secrets.SAJO_CLIENT_ID }}
+          SAJO_CLIENT_SECRET: ${{ secrets.SAJO_CLIENT_SECRET }}
+        run: |
+          python3 - <<'PYEOF'
+          import io, json, os
+          p = 'android/app/src/main/java/com/shashti/tv/Sync.java'
+          s = io.open(p, encoding='utf-8').read()
+          s = s.replace('@SAJO_CLIENT_ID@', os.environ.get('SAJO_CLIENT_ID', ''))
+          s = s.replace('@SAJO_CLIENT_SECRET@', os.environ.get('SAJO_CLIENT_SECRET', ''))
+          # the Firebase web API key is already in the committed google-services.json
+          gs = json.load(io.open('android/app/google-services.json', encoding='utf-8'))
+          s = s.replace('@SAJO_API_KEY@', gs['client'][0]['api_key'][0]['current_key'])
+          io.open(p, 'w', encoding='utf-8').write(s)
+          left = '@SAJO_' in s
+          print('oauth placeholders left:', left)
+          if left: raise SystemExit('SAJO_CLIENT_ID / SAJO_CLIENT_SECRET secrets are missing')
+          PYEOF
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon

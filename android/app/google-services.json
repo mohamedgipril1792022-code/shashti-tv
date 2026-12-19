@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "700841381696",
+    "project_id": "sajo-tv"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:700841381696:android:c5949fd3c2c09611adf4a5",
+        "android_client_info": {
+          "package_name": "com.shashti.tv"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPzNqgPpn2AkD3Yc-9YG_vJYn9x2C74uo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -290,6 +290,19 @@
   body.phone #playBar{display:flex}
   #playBar{display:none; position:fixed; inset-inline:0; bottom:0; z-index:60; padding:10px 14px;
     background:linear-gradient(0deg,#04070a 70%,rgba(4,7,10,.6))}
+  /* sajo-narrowheader: الشريط العلوي على شاشات الموبايل الضيقة — مفيش تراكب */
+  @media (max-width: 620px){
+    header{padding:10px 12px; gap:8px}
+    header .hrow{gap:8px; min-width:0}
+    .logo{font-size:22px}
+    .logo .tv{font-size:11px; padding:0 5px; margin-inline-start:6px}
+    .vpill{height:40px; padding:0 8px; font-size:12px; min-width:0; flex:0 1 auto; overflow:hidden}
+    .vpill #vnum{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block}
+    .vpill #vdate{display:none}
+    .upd,.gear{width:44px; height:44px}
+    body.phone .vpill, body.phone .upd{height:40px}
+    body.phone .upd, body.phone .gear{width:44px; height:44px}
+  }
 </style>
 </head>
 <body>
@@ -2075,6 +2088,14 @@
           '<button class="btn foc" id="rmoff">مقفول</button><button class="btn foc" id="rmpin">رقم جديد</button></div>' +
         '<div class="qrbox" id="rmbox"></div>' : '') +
 
+      /* sajo-sync: حساب جوجل ومزامنة المفضلة والمشاهدة بين الأجهزة */
+      (window.Android && Android.syncInfo ?
+        '<div class="sect">الحساب والتزامن</div>' +
+        '<div class="field"><span>حساب جوجل</span>' +
+          '<button class="btn foc" id="syn">' + (SYNC.on() ? 'مربوط: ' + esc(SYNC.email()) : 'اربط حساب جوجل') + '</button>' +
+          (SYNC.on() ? '<button class="btn foc" id="synout">افصل</button>' : '') +
+          '<button class="btn foc" id="synnow">زامن دلوقتي</button>' +
+          '<span class="meta" id="synst">' + esc(SYNC.status()) + '</span></div>' : '') +
       '<div class="sect">عن التطبيق</div>' +
       '<div class="qrbox"><img id="qr" alt="" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' +
         encodeURIComponent(DL_URL) + '">' +
@@ -2500,6 +2521,88 @@
   setFont(fontScale());
   window.addEventListener('resize', invalidateRects);   /* sajo-navperf */
   buildHome();
+/* ================= sajo-sync ================= */
+var SYNC = (function(){
+  function raw(){ try { return (window.Android && Android.syncInfo) ? (Android.syncInfo() || '{}') : '{}'; } catch(e){ return '{}'; } }
+  function info(){ try { return JSON.parse(raw()); } catch(e){ return {}; } }
+  function on(){ var o = info(); return !!o.signed; }
+  function email(){ var o = info(); return o.email || ''; }
+  function status(){
+    var o = info();
+    if(!o.enabled) return 'المزامنة مش مظبوطة على السيرفر';
+    if(!o.signed && o.account) return 'الحساب محفوظ (' + (o.email || '') + ') — المزامنة موقوفة';
+    if(!o.signed) return o.err ? ('مش مربوط — ' + o.err) : 'مش مربوط';
+    if(o.msg) return o.msg;
+    if(o.at) { try { return 'آخر مزامنة: ' + new Date(o.at).toLocaleTimeString('ar-EG'); } catch(e){} }
+    return 'مربوط';
+  }
+  function snapshot(){
+    var o = { v: 1, at: Date.now() };
+    try { o.follow = follows(); } catch(e){ o.follow = []; }
+    return JSON.stringify(o);
+  }
+  var last = '';
+  function push(force){
+    if(!on()) return;
+    var s = snapshot();
+    if(!force && s.replace(/"at":\d+/, '') === last.replace(/"at":\d+/, '')) return;
+    last = s;
+    try { Android.syncPush(s); } catch(e){ log('sync push ' + e); }
+  }
+  function apply(json){
+    if(!json) return;
+    var o; try { o = JSON.parse(json); } catch(e){ return; }
+    if(o && o.follow && o.follow.length){
+      var cur = [];
+      try { cur = follows() || []; } catch(e){}
+      var seen = {}, out = [];
+      cur.concat(o.follow).forEach(function(f){
+        var k = (f && f.u) ? f.u : JSON.stringify(f);
+        if(seen[k]) return; seen[k] = 1; out.push(f);
+      });
+      if(out.length > 60) out = out.slice(0, 60);
+      try { jset('v2follow', out); } catch(e){}
+    }
+    last = '';
+    push(false);
+  }
+  window.__sajoSyncApply = apply;
+  /* يحدّث صف «الحساب والتزامن» بعد أي تغيير من غير ما يعيد رسم الشاشة كلها */
+  window.__sajoSyncRefresh = function(){
+    try {
+      var st = document.getElementById('synst');
+      if(st) st.textContent = status();
+      var b = document.getElementById('syn');
+      if(b) b.textContent = on() ? ('مربوط: ' + email()) : (info().account ? 'كمّل بالمزامنة' : 'اربط حساب جوجل');
+    } catch(e){}
+  };
+  setInterval(function(){ push(false); try { window.__sajoSyncRefresh(); } catch(e){} }, 25000);
+  window.addEventListener('pagehide', function(){ push(true); });
+  return { on: on, email: email, status: status, push: push, apply: apply, info: info };
+})();
+document.addEventListener('click', function(ev){
+  var t = ev.target; if(!t || !t.id) return;
+  if(t.id === 'syn'){
+    try {
+      var o0 = SYNC.info ? SYNC.info() : {};
+      Android.syncStart();
+      say(o0.account ? 'برجّع المزامنة…' : 'اتبع الخطوات اللي هتظهرلك عشان تربط حساب جوجل');
+    } catch(e){ log('sync start ' + e); }
+  }
+  else if(t.id === 'synout'){
+    /* ضغطة تانية في خلال ٥ ثواني هي اللي بتوقف فعلاً — الحساب بيفضل محفوظ */
+    var now = Date.now();
+    if(!(window.__synOffAt && now - window.__synOffAt < 5000)){
+      window.__synOffAt = now;
+      say('اضغط «افصل» تاني لو متأكد — الحساب هيفضل محفوظ وترجع بضغطة');
+      return;
+    }
+    window.__synOffAt = 0;
+    try { Android.syncSignOut(); say('المزامنة اتوقفت — الحساب محفوظ، وترجع بزرار «كمّل بالمزامنة»'); } catch(e){}
+  }
+  else if(t.id === 'synnow'){ try { SYNC.push(true); Android.syncPull(); say('بزامن دلوقتي…'); } catch(e){} }
+}, true);
+/* =============== end sajo-sync =============== */
 })();
 </script>
 </body>
