@@ -4,6 +4,11 @@ name: Build Windows app
 # بيتشغّل بإيدينا بس (workflow_dispatch)، ومن أي فرع نختاره.
 
 on:
+  push:
+    branches: [desktop]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-build.yml'
   workflow_dispatch:
     inputs:
       version:
