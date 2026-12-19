@@ -1,6 +1,7 @@
 /* ساجو TV على ويندوز: نفس web/index.html جوه Chromium، وجسر بنفس اسم Android
    عشان الصفحة تشتغل من غير أي تعديل. */
-const { app, BrowserWindow, ipcMain, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, dialog } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const Store = require('./store');
 const Sync = require('./sync');
@@ -40,7 +41,13 @@ function createWindow() {
     if (!url.startsWith('file://')) { e.preventDefault(); shell.openExternal(url); }
   });
 
-  win.loadFile(path.join(__dirname, 'web', 'index.html'));
+  const indexPath = path.join(__dirname, 'web', 'index.html');
+  if (!fs.existsSync(indexPath)) {
+    dialog.showErrorBox('Sajo TV', 'ملف الواجهة مش موجود في النسخة دي (web/index.html).');
+    app.quit();
+    return;
+  }
+  win.loadFile(indexPath);
   win.on('closed', () => { win = null; });
 }
 
