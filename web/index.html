@@ -1241,7 +1241,7 @@
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
-      if(/#sajorow$/.test(pt)){ var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
+      if(/#sajorow$/.test(pt)){ window.__sajoPtDone = 1; var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
       if(/#sajodl$/.test(pt)){ var dlr = dlItems(); if(dlr.length){ var rdl = addRow('تحميلاتي'); rdl.loaded = true; fillRow(rdl, dlr); } }   /* the walk downloads, then plays it from here */
       if(/#sajodl$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dlw = pt.replace(/#sajodl$/, ''); setTimeout(function(){ if(/\.m3u8$|\.mp4$/.test(dlw)) dlGot(dlw, 'http://10.0.2.2:8000/', 'تجربة تحميل ' + (/m3u8/.test(dlw) ? 'HLS' : 'ملف')); else dlStart(dlw, 'تجربة تحميل'); }, 2500); }
       if(/#sajoadd$/.test(pt)){ var rms = addRow('مواقعي'); rms.loaded = true; fillRow(rms, mySites().concat([{ u:'#addsite', t:'أضف موقع', addSite:true, sub:'رابط أي موقع' }])); }   /* the walk checks an added site's tile */
