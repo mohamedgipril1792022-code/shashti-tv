@@ -2578,7 +2578,7 @@
       b.querySelector('.tv').textContent = el.value || '';
       b.classList.add('on');
     }
-    document.addEventListener('focusin', function(e){ show(e.target); });
+    document.addEventListener('focusin', function(e){ show(e.target); if(!PHONE && isText(e.target) && e.target.id !== 'q'){ try { e.target.scrollIntoView({ block:'start' }); } catch(x){} } });
     document.addEventListener('input', function(e){ if(document.activeElement === e.target) show(e.target); }, true);
     document.addEventListener('focusout', function(){ setTimeout(function(){ if(!isText(document.activeElement)){ var b = document.getElementById('typebar'); if(b) b.classList.remove('on'); } }, 50); });
   })();

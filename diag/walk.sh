@@ -24,9 +24,9 @@ grep -E "sajo-dl|dl start|dl d" $O/live.txt | tail -4 | cut -c1-220 | sed 's/^/D
 st "https://raw.githubusercontent.com/mohamedgipril1792022-code/shashti-tv/main/web/selftest-watch.html#sajodl"; sleep 40
 grep -E "sajo-dl|dl start|dl d|play got" $O/live.txt | tail -5 | cut -c1-220 | sed 's/^/DL3: /'
 A shell run-as com.shashti.tv ls -la files/dl 2>&1 | head -12 | sed 's/^/DLDIR: /'
-st "https://example.invalid/x#sajodl"; sleep 20; shot d1; txt d1 D1
-tapt d1 "⬇ تجربة تحميل ملف"; A shell input keyevent 23; sleep 3; shot d2; txt d2 D2
-sleep 3; shot d2b; txt d2b D2B; k 23 12; shot d3; txt d3 D3
+st "https://example.invalid/x#sajodl"; sleep 20; shot d1
+k 20 2; k 23 3; shot d2; txt d2 D2
+k 23 15; shot d3; txt d3 D3
 grep -E "play url|playtest|dl |video" $O/live.txt | grep -i "SajoV2" | tail -6 | cut -c1-220 | sed 's/^/DLPLAY: /'
 # ---- the box look: smaller cards, the focus frame, typing in search
 step tvlook

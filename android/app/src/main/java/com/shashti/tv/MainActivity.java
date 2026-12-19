@@ -163,6 +163,9 @@ public class MainActivity extends Activity {
                 if ("1".equals(v)) { isTv = true; android.util.Log.i("sajo-ui", "isTv forced by debug.shashti.tv"); }
             } catch (Throwable ignored) { }
         }
+        /* sajo-typebar: on the box the keyboard slid the whole screen up and hid the search box; now the screen stays put
+           (the search box is at the top, above the keyboard) and the page shows what is typed in a bar at the top */
+        if (isTv) getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
         root = new FrameLayout(this);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
