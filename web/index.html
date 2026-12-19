@@ -375,7 +375,6 @@
     { g:'الأفلام', items:[
       ['أفلام نتفليكس','/category/netflix/netflix-movies/'],
       ['أفلام أجنبية','/category/foreign-movies/'],
-      ['أفلام آسيوية','/category/asian-movies/'],
       ['أفلام تركية','/category/turkish-movies/'],
       ['أفلام عربية','/category/arabic-movies/'],
       ['أفلام كلاسيكية','/category/%d8%a7%d9%81%d9%84%d8%a7%d9%85-%d9%83%d9%84%d8%a7%d8%b3%d9%8a%d9%83%d9%8a%d9%87/'],
@@ -403,7 +402,6 @@
       ['أفلام أنيميشن','/category/animation-movies/'],
       ['مسلسلات كرتون','/category/cartoon-series/'],
       ['مصارعة','/category/wwe-shows/'],
-      ['أغاني عربية','/category/arabic-songs/'],
       ['برامج تلفزيونية','/category/%d8%a8%d8%b1%d8%a7%d9%85%d8%ac-%d8%aa%d9%84%d9%81%d8%b2%d9%8a%d9%88%d9%86%d9%8a%d8%a9/'],
       ['مسرحيات عربية','/category/%d9%85%d8%b3%d8%b1%d8%ad%d9%8a%d8%a7%d8%aa-%d8%b9%d8%b1%d8%a8%d9%8a/']
     ]}
@@ -835,8 +833,16 @@
       var b = [].slice.call(acts.querySelectorAll('.foc'));
       if(b.length) out.push(b);
     }
-    var eps = sh.querySelectorAll('#eps .btn');
-    if(eps.length) out.push([].slice.call(eps));
+    var eps = [].slice.call(sh.querySelectorAll('#eps .btn'));
+    /* sajo-eprows: the episodes wrap on screen, so each line of them is its own row for Up and Down */
+    var lines = [];
+    eps.forEach(function(b){
+      var top = Math.round(b.getBoundingClientRect().top), ln = null;
+      for(var q = 0; q < lines.length; q++) if(Math.abs(lines[q].top - top) < 12){ ln = lines[q]; break; }
+      if(!ln){ ln = { top:top, els:[] }; lines.push(ln); }
+      ln.els.push(b);
+    });
+    lines.sort(function(a, b){ return a.top - b.top; }).forEach(function(l){ out.push(l.els); });
     return out;
   }
   function sheetNav(dir){
@@ -862,8 +868,13 @@
     var r = -1, i = 0;
     for(var a = 0; a < rs.length; a++){ var k = rs[a].indexOf(curEl); if(k >= 0){ r = a; i = k; break; } }
     if(r < 0){ setFocus(rs[0][0]); return true; }
-    if(dir === 'down'){ if(r + 1 < rs.length){ setFocus(rs[r+1][Math.min(i, rs[r+1].length - 1)]); return true; } return false; }
-    if(dir === 'up'){ if(r > 0){ setFocus(rs[r-1][Math.min(i, rs[r-1].length - 1)]); return true; } return false; }
+    function nearX(list){   /* the one straight above or below, by where it sits on screen */
+      var cr = curEl.getBoundingClientRect(), cx = cr.left + cr.width / 2, best = list[0], bd = 1e9;
+      list.forEach(function(el){ var rr = el.getBoundingClientRect(), d = Math.abs(rr.left + rr.width / 2 - cx); if(d < bd){ bd = d; best = el; } });
+      return best;
+    }
+    if(dir === 'down'){ if(r + 1 < rs.length){ setFocus(nearX(rs[r+1])); return true; } return false; }
+    if(dir === 'up'){ if(r > 0){ setFocus(nearX(rs[r-1])); return true; } return false; }
     var step = (dir === 'right') ? -1 : 1;   /* الصفحة rtl: يمين = الفهرس الأقل */
     var j = i + step;
     if(j >= 0 && j < rs[r].length){ setFocus(rs[r][j]); return true; }
@@ -1269,6 +1280,10 @@
       var cws = continueItems();   /* the gate's resume check: the test video comes back in its own row */
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
+      if(/#sajoeps$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var epb = pt.replace(/#sajoeps$/, ''); setTimeout(function(){
+        var eps = []; for(var k = 1; k <= 12; k++) eps.push({ u:epb + 'ep-' + k + '/', t:'مسلسل تجربة الحلقة ' + k, ep:k });
+        openItem({ u:epb + 'ep-12/', t:'مسلسل تجربة', p:'', eps:eps });
+      }, 2500); }   /* the walk checks the episodes grid and «كل الحلقات» */
       if(/#sajorow$/.test(pt)){ window.__sajoPtDone = 1; var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
       if(/#sajodlstop$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dsw = pt.replace(/#sajodlstop$/, ''); setTimeout(function(){ dlGot(dsw, 'http://10.0.2.2:8000/', 'تجربة وقف'); setTimeout(function(){ buildHome(); }, 3000); }, 2500); }
       if(/#sajodl(stop)?$/.test(pt)){ var dlr = dlItems(); var dn0 = dlNowInfo(); if(dn0) dlr.unshift({ u:'#dlnow', t:dn0.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn0.pct || 0) + '% · دوس عشان توقفه', dlNow:true }); if(dlr.length){ var rdl = addRow('تحميلاتي'); rdl.loaded = true; fillRow(rdl, dlr); } }   /* the walk downloads, then plays it from here */
@@ -1315,7 +1330,7 @@
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
     var dls = dlItems();   /* sajo-dl */
     var dn = dlNowInfo();   /* sajo-dlstop: the running download first, a press stops it */
-    if(dn) dls.unshift({ u:'#dlnow', t:dn.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn.pct || 0) + '% · دوس عشان توقفه', dlNow:true });
+    if(dn) dls.unshift({ u:'#dlnow', t:dn.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn.pct || 0) + '%' + (DLQ.length ? ' · ' + DLQ.length + ' مستنية' : '') + ' · دوس عشان توقفه', dlNow:true });
     if(dls.length){ var rd = addRow('تحميلاتي'); rd.loaded = true; fillRow(rd, dls); }
 
 
@@ -1671,7 +1686,7 @@
     log('play got ' + (u ? 'yes' : 'no') + ' ' + (why || '') + ' ' + pw.w + (pw.dl ? ' (download)' : ''));
     if(pw.dl){
       if(u) dlGot(u, pw.w, pw.t, pw.btn);
-      else { say('مش لاقي فيديو يتحمّل للحلقة دي من الموقع ده'); if(pw.btn) pw.btn.textContent = '⬇ تحميل'; }
+      else { say('مش لاقي فيديو يتحمّل للحلقة دي من الموقع ده'); if(pw.btn) pw.btn.textContent = '⬇ تحميل'; setTimeout(dlQueueNext, 1500); }
       return;
     }
     if(u && playWatch(pw.w, pw.t, u)) return;
@@ -1679,6 +1694,22 @@
     autoFallback(pw.w, pw.t);
   };
   /* sajo-dl: download a film or episode into the app; it plays later from «تحميلاتي» without the site */
+  /* sajo-dlall: episodes wait their turn; one downloads at a time */
+  var DLQ = [];
+  function dlQueueAdd(list){
+    var have = {}; DLQ.forEach(function(x){ have[x.w] = 1; });
+    list.forEach(function(x){ if(x.w && !have[x.w]){ have[x.w] = 1; DLQ.push(x); } });
+    say('⬇ ' + DLQ.length + ' حلقة هتتحمّل ورا بعض. توقفها من «تحميلاتي»');
+    log('dlq add ' + list.length + ' -> ' + DLQ.length);
+    dlQueueNext();
+  }
+  function dlQueueNext(){
+    if(!DLQ.length) return;
+    if(dlNowInfo() || PLAYWAIT){ setTimeout(dlQueueNext, 8000); return; }
+    var x = DLQ.shift();
+    log('dlq next ' + x.w + ' left=' + DLQ.length);
+    dlStart(x.w, x.t, null);
+  }
   function dlNowInfo(){ try { var o = JSON.parse((window.Android && Android.dlNow) ? Android.dlNow() : '{}'); return o && o.id ? o : null; } catch(e){ return null; } }
   /* sajo-dlstop: stop the download that is running; the part already saved is deleted */
   function dlStopAsk(back){
@@ -1723,6 +1754,8 @@
     if(st === 'prog'){
       try { [].forEach.call(document.querySelectorAll('.card'), function(c){ if(c.__dlnow){ var sb = c.querySelector('.sub'); if(sb) sb.textContent = 'بيتحمّل ' + info + '% · دوس عشان توقفه'; } }); } catch(e){}
       if(Date.now() - dlLastSay > 15000 && !PL){ dlLastSay = Date.now(); say('⬇ بيحمّل… ' + info + '%'); } return; }
+    if(st === 'stopped' && DLQ.length){ say('وقفت التحميل، والحلقات اللي كانت مستنية اتشالت'); DLQ = []; }
+    if(st === 'done' || st === 'fail') setTimeout(dlQueueNext, 1500);
     if((st === 'done' || st === 'stopped' || st === 'fail') && mode === 'rows' && !PL){ try { buildHome(); } catch(e){} }
   };
   function dlItems(){
@@ -1828,6 +1861,7 @@
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
           '<button class="big alt foc" id="dl1">⬇ تحميل</button>' +   /* sajo-dl: on the box too */
+          ((it.eps && it.eps.length > 1) ? '<button class="big alt foc" id="dlall">⬇ كل الحلقات</button>' : '') +   /* sajo-dlall */
           (it.keys ? '<button class="big alt foc" id="cwdel">🗑 شيله من كمّل المشاهدة</button>' : '') +   /* sajo-cwdel2 */
         '</div>' +
         /* sajo-ep2: a card with nothing on it is not shown at all, and an empty episodes row is
@@ -1872,6 +1906,14 @@
       var dl1 = sheet.querySelector('#dl1');
       if(dl1) dl1.addEventListener('click', function(){
         dlStart(watch, t, this);
+      });
+      var dla = sheet.querySelector('#dlall');   /* sajo-dlall: every episode, one after the other */
+      if(dla) dla.addEventListener('click', function(){
+        var bs = [].slice.call(sheet.querySelectorAll('#eps .btn'));
+        if(!bs.length){ say('مش لاقي الحلقات'); return; }
+        var q = bs.map(function(b){ return { w:b.getAttribute('data-w'), t:t + ' · ' + (b.textContent || '').replace(/^[▶\s]+/, '') }; });
+        dlQueueAdd(q);
+        this.textContent = '⬇ ' + q.length + ' حلقة في الطابور';
       });
       /* sajo-sheetnav: الفوكس يفضل على شغل، مش يرجع لرجوع */
       try { setFocus(sheet.querySelector('#play')); } catch(e){}

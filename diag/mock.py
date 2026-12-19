@@ -9,6 +9,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         p = self.path
+        m2 = re.match(r'^/ep-(\d+)/(watch/)?$', p)
+        if m2:
+            body = ('<html><head><title>مسلسل تجربة الحلقة %s</title></head><body>' % m2.group(1)) + ('<video src="http://10.0.2.2:8000/v.mp4" autoplay muted playsinline></video>' if m2.group(2) else '<h1>مسلسل تجربة الحلقة %s</h1>' % m2.group(1)) + '</body></html>'
+            self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(body.encode()); return
         if p == '/v.mp4':
             b = open('web/selftest.mp4', 'rb').read()
             self.send_response(200); self.send_header('Content-Type', 'video/mp4'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return
@@ -31,7 +35,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not m: self.send_response(404); self.end_headers(); return
         n = int(m.group(1) or 1)
         if n > 25: self.send_response(404); self.end_headers(); return
-        items = ''.join('<a class="movie__block" href="http://10.0.2.2:8000/film-%d/" title="فيلم تجربة %d %s"><img src="http://10.0.2.2:8000/img/%d.png"></a>\n' % (k, k, ('' if k % 9 == 0 else str(2020 + (k * 7) % 7)), k) for k in range((n - 1) * 40 + 1, n * 40 + 1))
+        items = ''.join('<a class="movie__block" href="http://10.0.2.2:8000/film-%d/" title="فيلم تجربة %d %s"><img src="http://10.0.2.2:8000/img/%d.png"></a>\n' % (k, k, ('' if k % 9 == 0 else str(2020 + (k * 5) % 7)), k) for k in range((n - 1) * 40 + 1, n * 40 + 1))
         body = ('<html><head><title>قسم تجربة</title></head><body>' + ('<p>padding</p>' * 30) + items + '</body></html>').encode()
         self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(body)
 http.server.ThreadingHTTPServer(('0.0.0.0', 8000), H).serve_forever()
