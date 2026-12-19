@@ -84,13 +84,24 @@ public class Sync {
                     final int wait = interval;
                     ui(a, new Runnable() { @Override public void run() { cb.progress(code, url, null); } });
 
-                    long deadline = System.currentTimeMillis() + r.optLong("expires_in", 1800) * 1000L;
+                    long deadline = System.currentTimeMillis() + Math.max(300L, r.optLong("expires_in", 1800)) * 1000L;
                     String last = "authorization_pending";
+                    int netFails = 0;
                     while (System.currentTimeMillis() < deadline) {
                         Thread.sleep(wait * 1000L);
-                        JSONObject t = postFormRaw("https://oauth2.googleapis.com/token",
-                                "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET)
-                                        + "&device_code=" + enc(dev) + "&grant_type=" + enc("urn:ietf:params:oauth:grant-type:device_code"));
+                        JSONObject t;
+                        try {
+                            t = postFormRaw("https://oauth2.googleapis.com/token",
+                                    "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET)
+                                            + "&device_code=" + enc(dev) + "&grant_type=" + enc("urn:ietf:params:oauth:grant-type:device_code"));
+                            netFails = 0;
+                        } catch (Exception ne) {
+                            /* النت قطع لحظة؟ نكمل نستنى بدل ما نسيب الشاشة تفشل */
+                            netFails++;
+                            prefs(a).edit().putString("fberr", friendly(ne)).apply();
+                            if (netFails >= 12) throw ne;
+                            continue;
+                        }
                         if (t.has("access_token")) {
                             store(a, t);
                             final String em = email(a);
@@ -114,7 +125,9 @@ public class Sync {
                             : "مقدرتش أدخل: " + last;
                     ui(a, new Runnable() { @Override public void run() { cb.done(false, msg); } });
                 } catch (final Exception e) {
-                    ui(a, new Runnable() { @Override public void run() { cb.done(false, "مشكلة نت: " + e.getMessage()); } });
+                    final String fm = friendly(e);
+                    prefs(a).edit().putString("fberr", fm).apply();
+                    ui(a, new Runnable() { @Override public void run() { cb.done(false, fm); } });
                 }
             }
         }).start();
@@ -278,7 +291,51 @@ public class Sync {
         return o;
     }
 
+    /** نفس النداء لكن بيحاول ٣ مرات لو المشكلة شبكة (DNS/مهلة). */
     private static JSONObject postJson(String url, String body) throws Exception {
+        Exception lastE = null;
+        for (int i = 0; i < 3; i++) {
+            try { return postJsonOnce(url, body); }
+            catch (Exception e) {
+                if (!isNet(e)) throw e;
+                lastE = e;
+                Thread.sleep(2000);
+            }
+        }
+        throw lastE;
+    }
+
+    private static JSONObject postFormRaw(String url, String body) throws Exception {
+        Exception lastE = null;
+        for (int i = 0; i < 3; i++) {
+            try { return postFormRawOnce(url, body); }
+            catch (Exception e) {
+                if (!isNet(e)) throw e;
+                lastE = e;
+                Thread.sleep(2000);
+            }
+        }
+        throw lastE;
+    }
+
+    private static boolean isNet(Exception e) {
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException
+                || e instanceof java.net.ConnectException) return true;
+        String m = String.valueOf(e);
+        return m.contains("Unable to resolve host") || m.contains("Connection reset")
+                || m.contains("ETIMEDOUT") || m.contains("SSLException") || m.contains("timeout");
+    }
+
+    /** رسالة عربية قصيرة بدل نص الإكسبشن. */
+    static String friendly(Exception e) {
+        String m = String.valueOf(e);
+        if (e instanceof java.net.UnknownHostException || m.contains("Unable to resolve host"))
+            return "مش قادر أوصل لسيرفر جوجل — اتأكد من النت أو غيّر DNS لـ8.8.8.8";
+        if (e instanceof java.net.SocketTimeoutException) return "سيرفر جوجل مش بيرد — جرّب تاني";
+        return "مشكلة نت: " + (e.getMessage() == null ? m : e.getMessage());
+    }
+
+    private static JSONObject postJsonOnce(String url, String body) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setRequestMethod("POST");
         h.setDoOutput(true);
@@ -292,7 +349,7 @@ public class Sync {
         try { return new JSONObject(s); } catch (Exception e) { return new JSONObject().put("error", s); }
     }
 
-    private static JSONObject postFormRaw(String url, String body) throws Exception {
+    private static JSONObject postFormRawOnce(String url, String body) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setRequestMethod("POST");
         h.setDoOutput(true);
