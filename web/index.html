@@ -1066,7 +1066,7 @@
     } catch(e){ log('hero ERR ' + e); }
     log('row items=' + items.length);
   }
-  function addCard(row, it){
+  function addCard(row, it, beforeIdx){
     {
       var c = document.createElement('div');
       c.className = 'card' + (it.p ? '' : ' plain');
@@ -1111,8 +1111,9 @@
         }   /* sajo-cwsite: its own page, where the app resumes it */
         else { openItem(it); }
       });
-      row.strip.appendChild(c);
-      row.items.push({ el:c, data:it });
+      var at = (typeof beforeIdx === 'number' && beforeIdx >= 0 && beforeIdx < row.items.length) ? beforeIdx : -1;
+      if(at >= 0){ row.strip.insertBefore(c, row.items[at].el); row.items.splice(at, 0, { el:c, data:it }); }
+      else { row.strip.appendChild(c); row.items.push({ el:c, data:it }); }
     }
   }
 
@@ -1121,11 +1122,12 @@
     if(row.loaded) return;
     row.loaded = true;
     var c = cacheGet(url);
-    if(c){ fillRow(row, c.items, opts); if(c.fresh){ if(pagedUrl(url)) row.pg = { url:url, n:2, done:false, busy:false }; return; } }
+    if(c){ fillRow(row, yearSort(c.items), opts); if(c.fresh){ if(pagedUrl(url)) row.pg = { url:url, n:2, done:false, busy:false }; return; } }
     get(url).then(function(html){
       var rawItems = parseRaw(html);
-      var items = groupSeries(rawItems);
+      var items = yearSort(groupSeries(rawItems));
       if(items.length){
+        log('years ' + url + ' ' + items.slice(0, 14).map(yearOf).join(','));
         cachePut(url, items);
         fillRow(row, items, opts);
         morePages(row, url, rawItems, items.length, opts);
@@ -1153,7 +1155,7 @@
       get(url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
         var got = parseRaw(h).filter(function(it){ if(seen[it.u]) return false; seen[it.u] = 1; return true; });
         if(got.length) all = all.concat(got);
-        var items = groupSeries(all);
+        var items = yearSort(groupSeries(all));
         log('more ' + url + ' page=' + n + ' new=' + got.length + ' groups=' + items.length);
         if(row.pg){ row.pg.n = n + 1; if(!got.length) row.pg.done = true; }
         if(got.length && items.length < MORE_WANT && n < MORE_MAX){ next(n + 1); return; }
@@ -1167,6 +1169,23 @@
     })(2);
   }
 
+  /* sajo-years: a section's cards go newest year first (2026, then 2025...); cards with no year at the end, in the site's order */
+  function yearOf(it){
+    if(!it) return 0;
+    if(it.__y !== undefined) return it.__y;
+    var src = (it.t || '') + ' ' + ((it.eps && it.eps[0] && it.eps[0].t) || ''), u = '';
+    try { u = decodeURIComponent(it.u || ''); } catch(e){ u = it.u || ''; }
+    var m = src.match(/(?:^|[^0-9])(19[5-9][0-9]|20[0-4][0-9])(?![0-9])/g) || u.match(/(?:^|[^0-9])(19[5-9][0-9]|20[0-4][0-9])(?![0-9])/g);
+    var y = 0, now = new Date().getFullYear() + 1;
+    (m || []).forEach(function(x){ var v = parseInt(x.replace(/[^0-9]/g, ''), 10); if(v <= now && v > y) y = v; });
+    try { Object.defineProperty(it, '__y', { value:y, enumerable:false, configurable:true }); } catch(e){}
+    return y;
+  }
+  function yearSort(items){
+    return items.map(function(it, i){ return { it:it, i:i, y:yearOf(it) }; })
+      .sort(function(a, b){ return (b.y || -1) - (a.y || -1) || a.i - b.i; })
+      .map(function(x){ return x.it; });
+  }
   function rowKey(it){ return (it.t || '') + '|' + (it.eps ? '' : it.u); }
   function loadMoreRow(row, tries){
     var pg = row && row.pg;
@@ -1181,10 +1200,17 @@
       var have = {};
       row.items.forEach(function(x){ have[rowKey(x.data)] = 1; });
       var add = groupSeries(raw).filter(function(it){ var k = rowKey(it); if(have[k]) return false; have[k] = 1; return true; });
-      add.forEach(function(it){ addCard(row, it); });
+      var fi = -1, fe = document.querySelector('.focus');
+      for(var q = 0; q < row.items.length; q++) if(row.items[q].el === fe){ fi = q; break; }
+      yearSort(add).forEach(function(it){
+        var y = yearOf(it) || -1, at = -1;
+        for(var j = Math.max(fi + 1, 0); j < row.items.length; j++){ if((yearOf(row.items[j].data) || -1) < y){ at = j; break; } }
+        addCard(row, it, at);
+      });
       invalidateRects();
       try { var sh = document.getElementById('sheet'); if(mode === 'sheet' && sh.__row === row) gridAdd(sh, add); } catch(e){}
       log('lazy ' + pg.url + ' page=' + n + ' new=' + add.length + ' row=' + row.items.length + ' in ' + (Date.now() - t0) + 'ms');
+      log('years ahead ' + row.items.slice(fi + 1, fi + 1 + 60).map(function(x){ return yearOf(x.data); }).join(','));
       if(!add.length && (tries || 0) < 3) loadMoreRow(row, (tries || 0) + 1);   /* a page of episodes of series already shown */
     });
   }

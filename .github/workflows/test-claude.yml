@@ -1,0 +1,303 @@
+name: claude test build
+# A TEST APK from this branch, in a release of its own. It never touches main, "latest", Pages or the v<code> releases.
+on:
+  push:
+    branches: [claude/project-thread-a353vf]
+    paths: [".github/workflows/test-claude.yml", "ci/test-version"]
+  workflow_dispatch:
+concurrency:
+  group: claude-test
+  cancel-in-progress: true
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.ver.outputs.code }}
+      at: ${{ steps.ver.outputs.at }}
+      label: ${{ steps.ver.outputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Give this build its own version number and date
+        id: ver
+        run: |
+          code=$(head -1 ci/test-version | tr -dc 0-9)
+          at=$(date +%s)
+          sed -i "s/versionCode [0-9]*/versionCode $code/" android/app/build.gradle
+          sed -i "s/versionName '[0-9.]*'/versionName '$code'/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+          python3 ci/stamp.py "$code" "$at"
+          sed -i "s/const VERSION={n:'\([^']*\)'/const VERSION={n:'\1 تجربة'/" web/index.html
+          grep -o "const VERSION={[^}]*}" web/index.html
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "at=$at" >> "$GITHUB_OUTPUT"
+          echo "label=$(python3 -c 'import json;print(json.load(open("web/version.json"))["name"])')" >> "$GITHUB_OUTPUT"
+      - name: "Sites before a release: are the built-in sites answering (report only, never blocks the release)"
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          import io, os, time, urllib.request, concurrent.futures as cf
+          SITES = [("أكوام", "https://akwam.ss/"), ("برستيج", "https://brsteej.cfd/home03"),
+                   ("يوتيوب", "https://www.youtube.com/tv"), ("مباريات وأهداف", "https://www.ysscores.com/ar/home")]
+          def chk(t):
+              n, u = t; t0 = time.time()
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36"}), timeout=20)
+                  return (n, u, r.status, int((time.time() - t0) * 1000))
+              except Exception as e:
+                  return (n, u, getattr(e, "code", 0) or 0, int((time.time() - t0) * 1000))
+          with cf.ThreadPoolExecutor(max_workers=4) as ex:
+              rows = list(ex.map(chk, SITES))
+          down = [r for r in rows if not (200 <= r[2] < 400)]
+          with io.open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("## فحص المواقع قبل النزول\n\n| الموقع | الحالة | الزمن |\n|---|---|---|\n")
+              for n, u, st, ms in rows:
+                  f.write("| %s | %s | %d ms |\n" % (n, st if st else "فشل", ms))
+              f.write("\n**%d من %d واقعين** — الفحص معلوماتي ومش بيوقف النزول.\n" % (len(down), len(rows)))
+          print(rows)
+          PYEOF
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk shashti-tv.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shashti-tv-apk
+          path: shashti-tv.apk
+      - name: Gate - prepare the emulator check for the exact APK that would be published
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          sha256sum shashti-tv.apk | tee gate-sha.txt
+          cat > gate.sh <<'SH'
+          set -u
+          exec > >(tee gate.log) 2>&1
+          FAIL_REASON=""
+          check(){
+            adb wait-for-device
+            for i in $(seq 1 60); do
+              [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+              sleep 2
+            done
+            echo "boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            adb install -r shashti-tv.apk || { FAIL_REASON="the APK did not install"; return 1; }
+            adb shell wm size 1280x720; adb shell wm density 213
+            adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+            adb shell appops set com.shashti.tv POST_NOTIFICATION allow >/dev/null 2>&1 || true
+            adb logcat -c
+            adb shell am start -W -n com.shashti.tv/.MainActivity >/dev/null
+            sleep 30
+            adb exec-out screencap -p > g1.png
+            sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo "")
+            for pw in 1 2 3 4; do
+              if [ -z "$sd" ]; then break; fi
+              if awk -v s="$sd" 'BEGIN{exit !(s+0 >= 0.02)}'; then break; fi
+              echo "screen still blank (stddev=$sd), waiting for the first paint"
+              sleep 10
+              adb exec-out screencap -p > g1.png
+              sd=$(identify -format "%[fx:standard_deviation]" g1.png 2>/dev/null || echo "")
+            done
+            echo "screen stddev=$sd"
+            if [ -z "$sd" ]; then
+              echo "NOTE: imagemagick missing, the blank-screen check is skipped"
+            else
+              awk -v s="$sd" 'BEGIN{ if (s+0 < 0.02) { print "GATE FAIL: blank screen"; exit 1 } }' || { FAIL_REASON="blank screen"; return 1; }
+            fi
+            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || { FAIL_REASON="the app is not running after start"; return 1; }
+            # the site behind the home can be slow: wait until its rows are really on screen
+            for hw in 1 2 3 4 5 6 7 8; do
+              adb shell uiautomator dump /sdcard/h.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/h.xml 2>/dev/null > h.xml || true
+              if grep -qE "يوتيوب|عرب سيد|يلا شوت|ابحث" h.xml; then echo "home: the rows are on screen (try $hw)"; break; fi
+              echo "home: the rows are not there yet (try $hw)"
+              sleep 10
+            done
+            adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g2.png
+            adb shell input keyevent 20; sleep 3; adb exec-out screencap -p > g3.png
+            adb shell input keyevent 22; sleep 2; adb exec-out screencap -p > g4.png
+            d12=$(compare -metric RMSE g1.png g2.png null: 2>&1 | sed 's/ .*//')
+            d23=$(compare -metric RMSE g2.png g3.png null: 2>&1 | sed 's/ .*//')
+            echo "focus move 1-2=$d12  2-3=$d23"
+            if [ -n "$d12" ]; then
+              awk -v a="$d12" 'BEGIN{ if (a+0 < 400) { print "GATE FAIL: down did not move the focus"; exit 1 } }' || { FAIL_REASON="down did not move the focus"; return 1; }
+            else
+              echo "NOTE: compare missing, the focus-move check is skipped"
+            fi
+            if [ -n "$d23" ] && awk -v a="$d23" 'BEGIN{ exit !(a+0 < 1) }'; then
+              echo "GATE NOTE: the second down changed nothing on screen"
+              FAIL_REASON="the screen did not change on the second down"; return 1
+            fi
+            adb logcat -d > full-log.txt || true
+            if grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | grep -viE "favicon" | head -5 | grep -q .; then
+              grep -iE "Uncaught (Error|TypeError|ReferenceError|SyntaxError|RangeError)" full-log.txt | head -20
+              FAIL_REASON="a JS error in the page"; return 1
+            fi
+            echo "no JS exception in the log"
+            [ -n "$(adb shell pidof com.shashti.tv | tr -d '\r')" ] || { FAIL_REASON="the app was already gone before the OK press"; return 1; }
+            # sajo-selftest: the app carries its own one-card catalogue, so the gate walks the real
+            # path with the remote instead of hunting for a card on an external site.
+            adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
+            sleep 3
+            adb logcat -c
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+            adb shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 >/dev/null
+            sleep 20
+            adb exec-out screencap -p > st0.png
+            stok=0
+            for sd in 1 2 3 4 5 6; do
+              adb shell uiautomator dump /sdcard/st1.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/st1.xml 2>/dev/null > st1.xml || true
+              if grep -q "اختبار المشغل" st1.xml; then stok=1; echo "selftest: the card is in the a11y dump (try $sd)"; break; fi
+              echo "selftest: the card is not in the a11y dump yet (try $sd)"
+              sleep 10
+            done
+            if [ "$stok" != "1" ]; then FAIL_REASON="the self-test card is not on screen"; return 1; fi
+            echo "selftest: the local card is on screen"
+            # the emulator does not move the page focus onto the row, so the card is tapped at its own
+            # fixed place in the self-test layout; everything after it is the real remote path
+            adb shell input tap 1160 450; sleep 8
+            she=0
+            for se in 1 2 3 4 5; do
+              adb shell uiautomator dump /sdcard/st2.xml >/dev/null 2>&1 || true
+              adb shell cat /sdcard/st2.xml 2>/dev/null > st2.xml || true
+              if grep -qE "▶ شغّل|☆ متابعة|★ بتتابعه" st2.xml; then she=1; echo "selftest: the detail sheet is in the a11y dump (try $se)"; break; fi
+              echo "selftest: the detail sheet is not in the a11y dump yet (try $se)"
+              sleep 8
+            done
+            if [ "$she" != "1" ]; then FAIL_REASON="the detail screen did not open from the card"; return 1; fi
+            echo "selftest: the detail screen opened with the play button"
+            adb logcat -c
+            adb shell input keyevent 23; sleep 6
+            adb exec-out screencap -p > st-play.png
+            adb logcat -d > st-play.txt || true
+            grep -E "sajo-play|sajo-key" st-play.txt | tail -12 || true
+            if ! grep -qE "proxy code=2[0-9][0-9]" st-play.txt; then FAIL_REASON="the in-app player did not open the video (no proxy bytes)"; return 1; fi
+            echo "selftest: the in-app player opened and the proxy served the video"
+            adb logcat -c
+            adb shell input keyevent 23; sleep 5
+            adb logcat -d > st-pause.txt || true
+            grep -E "sajo-key" st-pause.txt | tail -6 || true
+            if ! grep -q "act toggle 0" st-pause.txt || ! grep -q "paused" st-pause.txt; then FAIL_REASON="OK did not pause the video"; return 1; fi
+            echo "selftest: OK paused the video"
+            adb logcat -c
+            adb shell input keyevent 22; sleep 4
+            adb logcat -d > st-right.txt || true
+            grep -E "sajo-key" st-right.txt | tail -6 || true
+            if ! grep -q "act rel 30" st-right.txt; then FAIL_REASON="right did not seek +30s"; return 1; fi
+            echo "selftest: right seeked +30s"
+            adb logcat -c
+            adb shell input keyevent 21; sleep 4
+            adb logcat -d > st-left.txt || true
+            grep -E "sajo-key" st-left.txt | tail -6 || true
+            if ! grep -q "act rel -30" st-left.txt; then FAIL_REASON="left did not seek -30s"; return 1; fi
+            echo "selftest: left seeked -30s"
+            adb exec-out screencap -p > st1.png
+            adb shell input keyevent 4; sleep 4
+            if [ -z "$(adb shell pidof com.shashti.tv | tr -d '\r')" ]; then
+              FAIL_REASON="Back left the app from the player"; return 1
+            fi
+            echo "selftest: Back stayed inside the app"
+            return 0
+          }
+          attempt=1
+          ok=0
+          while [ "$attempt" -le 2 ]; do
+            echo "=== gate attempt $attempt ==="
+            if check; then ok=1; break; fi
+            case "$FAIL_REASON" in
+              "the app is not running after start"|"the app stopped after pressing OK"|"the app was already gone before the OK press"|"the APK did not install"|"the screen did not change on the second down"|"no inner screen opened from the first three cards")
+                echo "NOTE: attempt $attempt failed in the emulator, not in the app ($FAIL_REASON) - trying once more"
+                adb shell am force-stop com.shashti.tv >/dev/null 2>&1 || true
+                adb shell pm clear com.shashti.tv >/dev/null 2>&1 || true
+            adb shell pm grant com.shashti.tv android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+            adb shell appops set com.shashti.tv POST_NOTIFICATION allow >/dev/null 2>&1 || true
+                sleep 5
+                attempt=$((attempt+1))
+                ;;
+              *)
+                echo "GATE FAIL: $FAIL_REASON"; exit 1
+                ;;
+            esac
+          done
+          [ "$ok" = "1" ] || { echo "GATE FAIL: $FAIL_REASON (twice)"; exit 1; }
+          echo "GATE PASS: no blank screen, the focus moves, no JS error, and the local self-test walked card -> detail -> player -> pause -> seek 30s"
+          SH
+          cat gate.sh
+      - name: Gate - run the check on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          script: bash gate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-shots
+          path: |
+            g1.png
+            g2.png
+            g3.png
+            g4.png
+            st0.png
+            st1.png
+            st-play.png
+            st1.xml
+            st2.xml
+            st-play.txt
+            st-pause.txt
+            st-right.txt
+            st-left.txt
+            gate-sha.txt
+            gate.log
+      - name: Gate - publish the check to the shots tag so a failure can be read
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: claude-test-shots
+          name: claude test shots
+          make_latest: false
+          prerelease: true
+          files: |
+            g1.png
+            g2.png
+            g3.png
+            g4.png
+            st0.png
+            st1.png
+            st-play.png
+            st1.xml
+            st2.xml
+            st-play.txt
+            st-pause.txt
+            st-right.txt
+            st-left.txt
+            gate-sha.txt
+            gate.log
+      - name: Gate - the file about to be published is the very one the emulator checked
+        run: |
+          sha256sum -c gate-sha.txt || { echo "GATE FAIL: the APK changed after the check"; exit 1; }
+      - name: Publish the test APK in its own pre-release
+        run: cp shashti-tv.apk "sajo-${{ steps.ver.outputs.code }}-test.apk"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sajo-${{ steps.ver.outputs.code }}-test
+          name: "Sajo TV ${{ steps.ver.outputs.label }} تجربة"
+          body: "نسخة تجربة. مش هي اللي البوكس بيحدّث منها؛ ثبّتها بإيدك لو عايز تجرّبها."
+          files: sajo-${{ steps.ver.outputs.code }}-test.apk
+          prerelease: true
+          make_latest: false
