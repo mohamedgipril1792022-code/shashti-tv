@@ -33,26 +33,31 @@ public class Sync {
     public static final String CLIENT_ID = "@SAJO_CLIENT_ID@";
     public static final String CLIENT_SECRET = "@SAJO_CLIENT_SECRET@";
     public static final String PROJECT_ID = "sajo-tv";
+    public static final String API_KEY = "@SAJO_API_KEY@";
 
     private static final String PREFS = "sync";
-    private static final String SCOPE = "openid email https://www.googleapis.com/auth/datastore";
+    /* كود الجهاز عند جوجل بيقبل نطاقات الهوية بس؛ datastore مرفوض هناك.
+       فبندخل بـ openid/email/profile، وبعدها بنبدّل الـid_token بـFirebase ID token
+       وده اللي بيقرا ويكتب في Firestore. */
+    private static final String SCOPE = "openid email profile";
     private static final String TAG = "sajo-sync";
 
     public static boolean enabled() {
         // القيم بتتحط وقت البيلد من أسرار الريبو؛ لو لسه placeholders يبقى التزامن مقفول
-        return ok(CLIENT_ID) && ok(CLIENT_SECRET) && ok(PROJECT_ID);
+        return ok(CLIENT_ID) && ok(CLIENT_SECRET) && ok(PROJECT_ID) && ok(API_KEY);
     }
 
     private static boolean ok(String v) { return v != null && v.length() > 0 && v.indexOf('@') < 0; }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
-    public static boolean signedIn(Context c) { return prefs(c).getString("refresh", "").length() > 0; }
+    public static boolean signedIn(Context c) { return prefs(c).getString("fbrt", "").length() > 0; }
 
     public static String email(Context c) { return prefs(c).getString("email", ""); }
 
     public static void signOut(Context c) {
-        prefs(c).edit().remove("refresh").remove("access").remove("exp").remove("uid").remove("email").apply();
+        prefs(c).edit().remove("refresh").remove("access").remove("exp").remove("uid").remove("email")
+                .remove("fb").remove("fbrt").remove("fbexp").remove("gid").remove("fberr").apply();
     }
 
     public interface Cb {
@@ -89,6 +94,11 @@ public class Sync {
                         if (t.has("access_token")) {
                             store(a, t);
                             final String em = email(a);
+                            if (!signedIn(a)) {
+                                final String fe = prefs(a).getString("fberr", "Firebase رفض الدخول");
+                                ui(a, new Runnable() { @Override public void run() { cb.done(false, "دخلت جوجل بس Firebase رفض: " + fe); } });
+                                return;
+                            }
                             ui(a, new Runnable() { @Override public void run() { cb.done(true, em.length() > 0 ? em : "اتسجل الدخول"); } });
                             return;
                         }
@@ -114,28 +124,58 @@ public class Sync {
         long exp = System.currentTimeMillis() + t.optLong("expires_in", 3600) * 1000L - 60000L;
         String idt = t.optString("id_token");
         String mail = claim(idt, "email");
-        String sub = claim(idt, "sub");
         SharedPreferences.Editor e = prefs(c).edit().putString("access", access).putLong("exp", exp);
         if (refresh.length() > 0) e.putString("refresh", refresh);
+        if (idt.length() > 0) e.putString("gid", idt);
         if (mail.length() > 0) e.putString("email", mail);
-        if (sub.length() > 0) e.putString("uid", sub);
         e.apply();
+        if (idt.length() > 0) firebase(c, idt);
     }
 
-    /** access token صالح، ويتجدد لو انتهى. بيرجع null لو مفيش دخول. */
+    /** يبدّل Google id_token بـFirebase ID token (ده اللي Firestore بيفهمه). */
+    private static boolean firebase(Context c, String googleIdToken) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("postBody", "id_token=" + enc(googleIdToken) + "&providerId=google.com");
+            body.put("requestUri", "http://localhost");
+            body.put("returnSecureToken", true);
+            JSONObject r = postJson("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" + enc(API_KEY), body.toString());
+            String id = r.optString("idToken");
+            if (id.length() == 0) {
+                String m = r.optString("error", r.toString());
+                prefs(c).edit().putString("fberr", m).apply();
+                Log.w(TAG, "firebase " + m);
+                return false;
+            }
+            prefs(c).edit().putString("fb", id)
+                    .putString("fbrt", r.optString("refreshToken"))
+                    .putString("uid", r.optString("localId"))
+                    .putLong("fbexp", System.currentTimeMillis() + 3000000L)
+                    .remove("fberr").apply();
+            return true;
+        } catch (Exception e) {
+            prefs(c).edit().putString("fberr", String.valueOf(e)).apply();
+            Log.w(TAG, "firebase " + e);
+            return false;
+        }
+    }
+
+    /** Firebase ID token صالح، ويتجدد لو انتهى. بيرجع null لو مفيش دخول. */
     static String token(Context c) {
         SharedPreferences p = prefs(c);
-        String at = p.getString("access", "");
-        if (at.length() > 0 && System.currentTimeMillis() < p.getLong("exp", 0)) return at;
-        String rt = p.getString("refresh", "");
+        String t = p.getString("fb", "");
+        if (t.length() > 0 && System.currentTimeMillis() < p.getLong("fbexp", 0)) return t;
+        String rt = p.getString("fbrt", "");
         if (rt.length() == 0) return null;
         try {
-            JSONObject t = postForm("https://oauth2.googleapis.com/token",
-                    "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET)
-                            + "&refresh_token=" + enc(rt) + "&grant_type=refresh_token");
-            if (!t.has("access_token")) return null;
-            store(c, t);
-            return t.optString("access_token");
+            JSONObject r = postForm("https://securetoken.googleapis.com/v1/token?key=" + enc(API_KEY),
+                    "grant_type=refresh_token&refresh_token=" + enc(rt));
+            String id = r.optString("id_token");
+            if (id.length() == 0) { Log.w(TAG, "refresh " + r); return null; }
+            p.edit().putString("fb", id)
+                    .putString("fbrt", r.optString("refresh_token", rt))
+                    .putLong("fbexp", System.currentTimeMillis() + 3000000L).apply();
+            return id;
         } catch (Exception e) {
             Log.w(TAG, "refresh " + e);
             return null;
@@ -214,6 +254,20 @@ public class Sync {
         JSONObject o = postFormRaw(url, body);
         if (o.has("error") && !o.has("access_token")) throw new Exception(o.optString("error"));
         return o;
+    }
+
+    private static JSONObject postJson(String url, String body) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setRequestMethod("POST");
+        h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "application/json");
+        h.setConnectTimeout(15000); h.setReadTimeout(20000);
+        OutputStream os = h.getOutputStream();
+        os.write(body.getBytes("UTF-8"));
+        os.close();
+        InputStream in = h.getResponseCode() < 400 ? h.getInputStream() : h.getErrorStream();
+        String s = read(in);
+        try { return new JSONObject(s); } catch (Exception e) { return new JSONObject().put("error", s); }
     }
 
     private static JSONObject postFormRaw(String url, String body) throws Exception {
