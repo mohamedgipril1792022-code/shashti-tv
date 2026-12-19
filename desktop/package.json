@@ -1,0 +1,50 @@
+{
+  "name": "sajo-tv-desktop",
+  "productName": "Sajo TV",
+  "version": "1.0.0",
+  "description": "Sajo TV for Windows — the same sites, favorites and watch history as the Android app",
+  "main": "main.js",
+  "author": "Sajo TV",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "prepare-web": "node prepare-web.js",
+    "start": "npm run prepare-web && electron .",
+    "dist": "npm run prepare-web && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "dependencies": {
+    "@cliqz/adblocker-electron": "1.33.0",
+    "cross-fetch": "4.0.0"
+  },
+  "build": {
+    "appId": "com.shashti.tv.desktop",
+    "productName": "Sajo TV",
+    "artifactName": "SajoTV-${version}-${arch}.${ext}",
+    "directories": { "output": "dist" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "sync.js",
+      "store.js",
+      "config.js",
+      "web/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "web/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Sajo TV"
+    }
+  }
+}
