@@ -15,6 +15,13 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/hls/index.m3u8':
             body = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n' + ''.join('#EXTINF:4.0,\nseg%d.ts\n' % i for i in range(12)) + '#EXT-X-ENDLIST\n'
             self.send_response(200); self.send_header('Content-Type', 'application/vnd.apple.mpegurl'); self.end_headers(); self.wfile.write(body.encode()); return
+        if p == '/hls/slow.m3u8':
+            body = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n' + ''.join('#EXTINF:4.0,\nslow%d.ts\n' % i for i in range(300)) + '#EXT-X-ENDLIST\n'
+            self.send_response(200); self.send_header('Content-Type', 'application/vnd.apple.mpegurl'); self.end_headers(); self.wfile.write(body.encode()); return
+        if p.startswith('/hls/slow'):
+            import time; time.sleep(0.3)
+            b = bytes(188 * 600)
+            self.send_response(200); self.send_header('Content-Type', 'video/mp2t'); self.end_headers(); self.wfile.write(b); return
         if p.startswith('/hls/seg'):
             b = bytes(188 * 600)
             self.send_response(200); self.send_header('Content-Type', 'video/mp2t'); self.end_headers(); self.wfile.write(b); return

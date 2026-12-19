@@ -4857,12 +4857,17 @@ public class MainActivity extends Activity {
                 android.util.Log.i("sajo-dl", id + " " + st + " " + info);
                 if ("done".equals(st)) android.widget.Toast.makeText(MainActivity.this, "⬇ اتحمّل: " + info + " — تلاقيه في «تحميلاتي»", android.widget.Toast.LENGTH_LONG).show();
                 else if ("fail".equals(st)) android.widget.Toast.makeText(MainActivity.this, "التحميل ما كملش: " + info, android.widget.Toast.LENGTH_LONG).show();
+                else if ("stopped".equals(st)) android.widget.Toast.makeText(MainActivity.this, "⏹ وقفت التحميل واتمسح الجزء اللي اتحمّل", android.widget.Toast.LENGTH_LONG).show();
                 try { web.evaluateJavascript("window.__sajoDl&&__sajoDl(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(st) + "," + org.json.JSONObject.quote(info == null ? "" : info) + ")", null); } catch (Throwable ignored) { }
             }));
             return ok ? "ok" : "busy";
         }
         @JavascriptInterface
         public String dlList() { return SajoPlay.dlList(MainActivity.this); }
+        @JavascriptInterface
+        public String dlNow() { return SajoPlay.dlNow(); }
+        @JavascriptInterface
+        public boolean dlStop() { return SajoPlay.dlStop(); }
         @JavascriptInterface
         public boolean dlDelete(String id) { return SajoPlay.dlDelete(MainActivity.this, id); }
 

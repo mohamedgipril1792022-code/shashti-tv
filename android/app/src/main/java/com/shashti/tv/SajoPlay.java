@@ -580,15 +580,28 @@ public final class SajoPlay {
 
     /* ---------- sajo-dl: downloads kept inside the app, played from it later (files under files/dl) ---------- */
     public interface DlListener { void state(String id, String state, String info); }
-    private static volatile boolean dlBusy = false;
+    private static volatile boolean dlBusy = false, dlCancel = false;
+    private static volatile String dlNowId = "", dlNowTitle = ""; private static volatile int dlNowPct = 0;
+    /** sajo-dlstop: what is downloading now ({} when nothing) */
+    public static String dlNow() {
+        if (!dlBusy) return "{}";
+        try { return new org.json.JSONObject().put("id", dlNowId).put("t", dlNowTitle).put("pct", dlNowPct).toString(); } catch (Throwable t) { return "{}"; }
+    }
+    public static boolean dlStop() { if (!dlBusy) return false; dlCancel = true; return true; }
+    private static final class Stopped extends RuntimeException { }
+    private static void checkStop() { if (dlCancel) throw new Stopped(); }
     public static File dlDir(android.content.Context c) { File d = new File(c.getFilesDir(), "dl"); if (!d.exists()) d.mkdirs(); return d; }
 
     /** stream = what our player plays (a /v?.. or /sajo-hls/m.m3u8?.. address, or a plain link); page = its watch page */
     public static boolean downloadStream(final android.content.Context ctx, final String stream, final String page, final String title, final DlListener cb) {
         if (dlBusy) return false;
-        dlBusy = true;
+        dlBusy = true; dlCancel = false;
+        final String id = "d" + System.currentTimeMillis();
+        dlNowId = id; dlNowTitle = title == null ? "" : title; dlNowPct = 0;
+        final DlListener cb0 = cb;
+        final DlListener cbx = (i, st, info) -> { if ("prog".equals(st)) { try { dlNowPct = Integer.parseInt(info); } catch (Throwable ignored) { } } cb0.state(i, st, info); };
         new Thread(() -> {
-            final String id = "d" + System.currentTimeMillis();
+            DlListener cb2 = cbx;
             try {
                 String media = stream, sid = null;
                 try {
@@ -601,21 +614,26 @@ public final class SajoPlay {
                 org.json.JSONObject meta = new org.json.JSONObject();
                 meta.put("t", title == null ? "" : title); meta.put("page", page == null ? "" : page); meta.put("at", System.currentTimeMillis());
                 if (isList(media, null)) {
-                    String r = dlHls(media, sess, page, new File(dir, id), id, cb);
-                    if (!r.isEmpty()) { cb.state(id, "fail", r); deleteTree(new File(dir, id)); return; }
+                    String r = dlHls(media, sess, page, new File(dir, id), id, cb2);
+                    if (!r.isEmpty()) { cb2.state(id, "fail", r); deleteTree(new File(dir, id)); return; }
                     meta.put("hls", true);
                 } else {
-                    String r = dlFile(media, sess, page, new File(dir, id + ".mp4"), id, cb);
-                    if (!r.isEmpty()) { cb.state(id, "fail", r); new File(dir, id + ".mp4").delete(); return; }
+                    String r = dlFile(media, sess, page, new File(dir, id + ".mp4"), id, cb2);
+                    if (!r.isEmpty()) { cb2.state(id, "fail", r); new File(dir, id + ".mp4").delete(); return; }
                     meta.put("hls", false);
                 }
                 FileOutputStream fo = new FileOutputStream(new File(dir, id + ".json"));
                 fo.write(meta.toString().getBytes("UTF-8")); fo.close();
-                cb.state(id, "done", title == null ? "" : title);
+                cb2.state(id, "done", title == null ? "" : title);
+            } catch (Stopped st) {
+                File dir = dlDir(ctx); deleteTree(new File(dir, id)); new File(dir, id + ".mp4").delete(); new File(dir, id + ".mp4.part").delete();
+                Log.i("sajo-dl", "stopped " + id);
+                cb2.state(id, "stopped", title == null ? "" : title);
             } catch (Throwable t) {
                 Log.i("sajo-dl", "ERR " + t);
-                cb.state(id, "fail", "حصلت مشكلة وهو بيحمّل");
-            } finally { dlBusy = false; }
+                File dir = dlDir(ctx); deleteTree(new File(dir, id)); new File(dir, id + ".mp4.part").delete();
+                cb2.state(id, "fail", "حصلت مشكلة وهو بيحمّل");
+            } finally { dlBusy = false; dlCancel = false; }
         }).start();
         return true;
     }
@@ -636,6 +654,7 @@ public final class SajoPlay {
         InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(part);
         byte[] b = new byte[65536]; int n;
         while ((n = in.read(b)) > 0) {
+            if (dlCancel) { fo.close(); in.close(); c.disconnect(); part.delete(); throw new Stopped(); }
             fo.write(b, 0, n); tot += n;
             int pct = len > 0 ? (int) (tot * 100 / len) : -1;
             if (pct >= 0 && pct / 10 != lastPct / 10) { lastPct = pct; cb.state(id, "prog", String.valueOf(pct)); }
@@ -693,6 +712,7 @@ public final class SajoPlay {
                 out.append(t).append('\n'); continue;
             }
             if (t.startsWith("#")) { out.append(t).append('\n'); continue; }
+            checkStop();
             String name = "p" + k + ".ts";
             String r = null;
             for (int tries = 0; tries < 3; tries++) { r = dlPiece(resolveUrl(base, t), sess, page, new File(dir, name)); if (r.isEmpty()) break; }

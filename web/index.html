@@ -1076,7 +1076,7 @@
       /* sajo-eps: لو مفيش بوستر، بلوك بلون العلامة وفيه أول حرف من الاسم بدل مساحة فاضية */
       var ph = document.createElement('div');
       ph.className = 'ph';
-      ph.textContent = it.addSite ? '＋' : it.dl ? '⬇' : it.cwAll ? '🗑' : ((((it.t || '?').trim().charAt(0)) || '?'));
+      ph.textContent = it.addSite ? '＋' : it.dlNow ? '⏳' : it.dl ? '⬇' : it.cwAll ? '🗑' : ((((it.t || '?').trim().charAt(0)) || '?'));
       img.addEventListener('error', function(){ c.classList.add('plain'); if(img.parentNode === c){ c.replaceChild(ph, img); } });
       if(it.p) img.src = it.p;
       if(it.yt){ var yic = document.createElement('div'); yic.className = 'yticon'; yic.textContent = '\u25b6'; c.appendChild(yic); }
@@ -1096,10 +1096,12 @@
         b.appendChild(f);
         if(it.keys && (it.p ? img : ph).parentNode === c) c.insertBefore(b, cap); else c.appendChild(b);
       }
+      if(it.dlNow) c.__dlnow = 1;
       if(it.keys) c.__cw = it;   /* sajo-cwdel: a long OK on this card offers to take it off the list */
       c.addEventListener('click', function(){
         if(it.cwAll){ cwAsk(it, c); return; }   /* sajo-cwall */
         if(it.addSite){ addSiteSheet(); return; }   /* sajo-addsite */
+        if(it.dlNow){ dlStopAsk(c); return; }   /* sajo-dlstop */
         if(it.dl){ dlAsk(it, c); return; }   /* sajo-dl */
         if(it.ytv){ ytPlay(it.ytv, it.t); } else if(it.yt){ ytScreen(''); } else if(it.ext){ location.href = it.u; }
         else if(it.keys && !catalogUrl(it.u)){
@@ -1268,7 +1270,8 @@
       if(cws.length){ var rcw = addRow('كمّل اللي بدأته'); rcw.loaded = true; fillRow(rcw, cws.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }])); }
       var pt = ''; try { pt = (window.Android && Android.playTest) ? Android.playTest() : ''; } catch(e){}
       if(/#sajorow$/.test(pt)){ window.__sajoPtDone = 1; var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
-      if(/#sajodl$/.test(pt)){ var dlr = dlItems(); if(dlr.length){ var rdl = addRow('تحميلاتي'); rdl.loaded = true; fillRow(rdl, dlr); } }   /* the walk downloads, then plays it from here */
+      if(/#sajodlstop$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dsw = pt.replace(/#sajodlstop$/, ''); setTimeout(function(){ dlGot(dsw, 'http://10.0.2.2:8000/', 'تجربة وقف'); setTimeout(function(){ buildHome(); }, 3000); }, 2500); }
+      if(/#sajodl(stop)?$/.test(pt)){ var dlr = dlItems(); var dn0 = dlNowInfo(); if(dn0) dlr.unshift({ u:'#dlnow', t:dn0.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn0.pct || 0) + '% · دوس عشان توقفه', dlNow:true }); if(dlr.length){ var rdl = addRow('تحميلاتي'); rdl.loaded = true; fillRow(rdl, dlr); } }   /* the walk downloads, then plays it from here */
       if(/#sajodl$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dlw = pt.replace(/#sajodl$/, ''); setTimeout(function(){ if(/\.m3u8$|\.mp4$/.test(dlw)) dlGot(dlw, 'http://10.0.2.2:8000/', 'تجربة تحميل ' + (/m3u8/.test(dlw) ? 'HLS' : 'ملف')); else dlStart(dlw, 'تجربة تحميل'); }, 2500); }
       if(/#sajoadd$/.test(pt)){ var rms = addRow('مواقعي'); rms.loaded = true; fillRow(rms, mySites().concat([{ u:'#addsite', t:'أضف موقع', addSite:true, sub:'رابط أي موقع' }])); }   /* the walk checks an added site's tile */
       var ptv = (pt.match(/youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})/) || [])[1];   /* sajo-ytsajo: the walk can ask for a YouTube video */
@@ -1311,6 +1314,8 @@
     if(cw.length) cw = cw.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }]);   /* sajo-cwall */
     fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
     var dls = dlItems();   /* sajo-dl */
+    var dn = dlNowInfo();   /* sajo-dlstop: the running download first, a press stops it */
+    if(dn) dls.unshift({ u:'#dlnow', t:dn.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn.pct || 0) + '% · دوس عشان توقفه', dlNow:true });
     if(dls.length){ var rd = addRow('تحميلاتي'); rd.loaded = true; fillRow(rd, dls); }
 
 
@@ -1674,7 +1679,28 @@
     autoFallback(pw.w, pw.t);
   };
   /* sajo-dl: download a film or episode into the app; it plays later from «تحميلاتي» without the site */
+  function dlNowInfo(){ try { var o = JSON.parse((window.Android && Android.dlNow) ? Android.dlNow() : '{}'); return o && o.id ? o : null; } catch(e){ return null; } }
+  /* sajo-dlstop: stop the download that is running; the part already saved is deleted */
+  function dlStopAsk(back){
+    var o = dlNowInfo();
+    if(!o){ say('مفيش تحميل شغال دلوقتي'); return; }
+    pchooseClose();
+    var box = document.createElement('div');
+    box.id = 'pchoose'; box.__back = back || document.querySelector('.focus');
+    box.innerHTML = '<div class="q"></div><div class="row2">' +
+      '<button class="big foc" id="pcS">⏹ وقّف التحميل</button><button class="big alt foc" id="pcW">كمّل التحميل</button></div>';
+    box.querySelector('.q').textContent = 'بيحمّل «' + (o.t || '') + '» · ' + (o.pct || 0) + '%';
+    document.body.appendChild(box);
+    box.querySelector('#pcS').addEventListener('click', function(){
+      pchooseClose();
+      var ok = false; try { ok = Android.dlStop(); } catch(e){}
+      log('dl stop ' + ok); say(ok ? 'بيوقّف التحميل…' : 'التحميل كان خلص');
+    });
+    box.querySelector('#pcW').addEventListener('click', function(){ var bk = box.__back; pchooseClose(); if(bk && bk.isConnected) setFocus(bk); });
+    setFocus(box.querySelector('#pcW'));
+  }
   function dlStart(w, t, btn){
+    if(dlNowInfo()){ dlStopAsk(btn); return; }   /* a download is running: offer to stop it */
     if(!(window.Android && Android.downloadStream && Android.playUrlAsync)){ say('التحميل مش متاح في النسخة دي'); return; }
     if(btn) btn.textContent = '⬇ بيدوّر على الفيديو…';
     say('بيدوّر على الفيديو عشان يحمّله…');
@@ -1682,6 +1708,7 @@
     try { Android.playUrlAsync(w, PLAYWAIT.id); } catch(e){ PLAYWAIT = null; log('dl ERR ' + e); say('التحميل ما بدأش'); }
   }
   function dlGot(u, w, t, btn){
+    if(dlNowInfo() && btn && /بيتحمّل/.test(btn.textContent || '')){ dlStopAsk(btn); return; }
     var r = '';
     try { r = Android.downloadStream(u, w || '', t || 'حلقة'); } catch(e){ log('dl ERR ' + e); }
     log('dl start ' + r + ' ' + w);
@@ -1693,8 +1720,10 @@
   var dlLastSay = 0;
   window.__sajoDl = function(id, st, info){
     log('dl ' + id + ' ' + st + ' ' + info);
-    if(st === 'prog'){ if(Date.now() - dlLastSay > 15000 && !PL){ dlLastSay = Date.now(); say('⬇ بيحمّل… ' + info + '%'); } return; }
-    if(st === 'done' && mode === 'rows' && !PL){ try { buildHome(); } catch(e){} }
+    if(st === 'prog'){
+      try { [].forEach.call(document.querySelectorAll('.card'), function(c){ if(c.__dlnow){ var sb = c.querySelector('.sub'); if(sb) sb.textContent = 'بيتحمّل ' + info + '% · دوس عشان توقفه'; } }); } catch(e){}
+      if(Date.now() - dlLastSay > 15000 && !PL){ dlLastSay = Date.now(); say('⬇ بيحمّل… ' + info + '%'); } return; }
+    if((st === 'done' || st === 'stopped' || st === 'fail') && mode === 'rows' && !PL){ try { buildHome(); } catch(e){} }
   };
   function dlItems(){
     var a = []; try { a = JSON.parse((window.Android && Android.dlList) ? Android.dlList() : '[]'); } catch(e){}

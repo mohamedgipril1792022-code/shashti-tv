@@ -22,4 +22,8 @@ k 20 1; k 20 1; k 20 1
 for r in $(seq 1 4); do keys 21 40; sleep 3; done; sleep 4; shot y2
 grep -E "years ahead|lazy " $O/live.txt | tail -6 | cut -c1-300 | sed 's/^/Y2: /'
 
+step stop
+st "http://10.0.2.2:8000/hls/slow.m3u8#sajodlstop"; sleep 14; shot s1
+A shell input tap 1175 700; sleep 3; shot s2; k 21 1; k 23 4; shot s3
+grep -E "sajo-dl|dl stop" $O/live.txt | tail -5 | cut -c1-220 | sed 's/^/STOP: /'
 kill $MOCK $LOGC 2>/dev/null; ls $O
