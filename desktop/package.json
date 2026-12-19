@@ -27,14 +27,6 @@
     "directories": {
       "output": "dist"
     },
-    "files": [
-      "main.js",
-      "preload.js",
-      "sync.js",
-      "store.js",
-      "config.js",
-      "web/**/*"
-    ],
     "win": {
       "target": [
         {
