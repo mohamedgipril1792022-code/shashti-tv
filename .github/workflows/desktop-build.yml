@@ -1,7 +1,7 @@
 name: Build Windows app
 
 # بينزل exe لساجو (مثبّت + محمول) من غير ما يلمس بيلد الأندرويد.
-# بيتشغّل بإيدينا بس (workflow_dispatch)، ومن أي فرع نختاره.
+# بيشتغل مع أي push على فرع desktop، وكمان بإيدينا (workflow_dispatch) من أي فرع.
 
 on:
   push:
@@ -33,12 +33,19 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Resolve the version
+        shell: bash
+        run: |
+          ver="${{ inputs.version }}"
+          if [ -z "$ver" ]; then ver="1.0.0"; fi
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          echo "version=$ver"
+
       - name: Fill the Google OAuth config from repository secrets
         shell: bash
         env:
           SAJO_CLIENT_ID: ${{ secrets.SAJO_CLIENT_ID }}
           SAJO_CLIENT_SECRET: ${{ secrets.SAJO_CLIENT_SECRET }}
-          VER: ${{ inputs.version }}
         run: |
           python - <<'PYEOF'
           import io, json, os
@@ -60,7 +67,7 @@ jobs:
         shell: bash
         run: |
           cd desktop
-          npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version
+          npm version "$VER" --no-git-tag-version --allow-same-version
           node -e "console.log('version', require('./package.json').version)"
 
       - name: Install dependencies
@@ -82,19 +89,19 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sajo-windows-${{ inputs.version }}
+          name: sajo-windows-${{ env.VER }}
           path: desktop/dist/*.exe
           if-no-files-found: error
 
       - name: Publish to a release tag
-        if: ${{ inputs.publish == 'yes' }}
+        if: ${{ inputs.publish != 'no' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="desktop-v${{ inputs.version }}"
+          tag="desktop-v$VER"
           gh release create "$tag" desktop/dist/*.exe \
             --target "$GITHUB_SHA" \
-            --title "Sajo TV للويندوز ${{ inputs.version }}" \
-            --notes "نسخة الويندوز ${{ inputs.version }} — مثبّت + نسخة محمولة." || \
+            --title "Sajo TV للويندوز $VER" \
+            --notes "نسخة الويندوز $VER — مثبّت + نسخة محمولة." || \
           gh release upload "$tag" desktop/dist/*.exe --clobber
