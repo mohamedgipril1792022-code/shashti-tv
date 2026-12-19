@@ -9,6 +9,15 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         p = self.path
+        if p == '/v.mp4':
+            b = open('web/selftest.mp4', 'rb').read()
+            self.send_response(200); self.send_header('Content-Type', 'video/mp4'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if p == '/hls/index.m3u8':
+            body = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n' + ''.join('#EXTINF:4.0,\nseg%d.ts\n' % i for i in range(12)) + '#EXT-X-ENDLIST\n'
+            self.send_response(200); self.send_header('Content-Type', 'application/vnd.apple.mpegurl'); self.end_headers(); self.wfile.write(body.encode()); return
+        if p.startswith('/hls/seg'):
+            b = bytes(188 * 600)
+            self.send_response(200); self.send_header('Content-Type', 'video/mp2t'); self.end_headers(); self.wfile.write(b); return
         if p.startswith('/img/'):
             self.send_response(200); self.send_header('Content-Type', 'image/png'); self.end_headers(); self.wfile.write(PNG); return
         m = re.match(r'^/category/test/(?:page/(\d+)/)?$', p)
