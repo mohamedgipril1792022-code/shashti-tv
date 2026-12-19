@@ -22,7 +22,8 @@ import java.net.URL;
 /** Checks the published version on GitHub Pages and installs a newer APK. */
 public class Updater {
     static final String VERSION_URL = "https://mohamedgipril1792022-code.github.io/shashti-tv/version.json";
-    static final String APK_URL = "https://github.com/mohamedgipril1792022-code/shashti-tv/releases/latest/download/shashti-tv.apk";
+    /* اسم الإصدار صريح: "latest/download" بيتحوّل لأحدث إصدار أي منصة، وإصدار الويندوز مالوش APK */
+    static final String APK_URL = "https://github.com/mohamedgipril1792022-code/shashti-tv/releases/download/latest/shashti-tv.apk";
 
     static int myCode(Activity a) {
         try { return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionCode; }
@@ -105,6 +106,8 @@ public class Updater {
                 }));
                 dlg.dismiss();
                 if (aborted) return;
+                if (apk == null || apk.length < 100000)
+                    throw new Exception("bad apk: " + (apk == null ? 0 : apk.length) + " bytes");
                 File f = new File(a.getExternalFilesDir(null), "sajo-tv-update.apk");
                 try (FileOutputStream o = new FileOutputStream(f)) { o.write(apk); }
                 a.runOnUiThread(() -> install(a, f));
