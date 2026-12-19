@@ -828,21 +828,21 @@
     var out = [];
     var back = sh.querySelector('.back');
     if(back) out.push([back]);
-    var acts = sh.querySelector('.acts');
-    if(acts){
-      var b = [].slice.call(acts.querySelectorAll('.foc'));
-      if(b.length) out.push(b);
+    /* sajo-eprows: buttons and episodes wrap on screen, so each line of them is its own row for Up and Down
+       (the box showed «⬇ كل الحلقات» on a second line under «شغّل», and Down skipped it) */
+    function byLines(els){
+      var lines = [];
+      els.forEach(function(b){
+        var top = Math.round(b.getBoundingClientRect().top), ln = null;
+        for(var q = 0; q < lines.length; q++) if(Math.abs(lines[q].top - top) < 12){ ln = lines[q]; break; }
+        if(!ln){ ln = { top:top, els:[] }; lines.push(ln); }
+        ln.els.push(b);
+      });
+      lines.sort(function(a, b){ return a.top - b.top; }).forEach(function(l){ out.push(l.els); });
     }
-    var eps = [].slice.call(sh.querySelectorAll('#eps .btn'));
-    /* sajo-eprows: the episodes wrap on screen, so each line of them is its own row for Up and Down */
-    var lines = [];
-    eps.forEach(function(b){
-      var top = Math.round(b.getBoundingClientRect().top), ln = null;
-      for(var q = 0; q < lines.length; q++) if(Math.abs(lines[q].top - top) < 12){ ln = lines[q]; break; }
-      if(!ln){ ln = { top:top, els:[] }; lines.push(ln); }
-      ln.els.push(b);
-    });
-    lines.sort(function(a, b){ return a.top - b.top; }).forEach(function(l){ out.push(l.els); });
+    var acts = sh.querySelector('.acts');
+    if(acts) byLines([].slice.call(acts.querySelectorAll('.foc')));
+    byLines([].slice.call(sh.querySelectorAll('#eps .btn')));
     return out;
   }
   function sheetNav(dir){
@@ -1343,12 +1343,7 @@
     try { matchRefresh(false); } catch(e){}
     try { defaultHero(); } catch(e){ log('heroDefault ERR ' + e); }
 
-    var sim = similarItems();
-    if(sim.length){
-      var rs = addRow('زي اللي شوفته');
-      rs.loaded = true;
-      fillRow(rs, sim);
-    }
+    /* sajo-nosim: the «زي اللي شوفته» row is off, at his ask */
 
     /* ترتيب الرئيسية المتفق عليه: العربي الأول، وبعدين نتفليكس وتركي وأجنبي، وبعدين الباقي */
     var ORDER = [
