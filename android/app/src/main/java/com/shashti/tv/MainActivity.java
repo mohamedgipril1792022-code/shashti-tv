@@ -207,6 +207,7 @@ public class MainActivity extends Activity {
 
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/dl/", new WebViewAssetLoader.InternalStoragePathHandler(this, SajoPlay.dlDir(this)))   /* sajo-dl: downloaded films play from here */
                 .build();
         adblock = new AdBlock(this);
 
@@ -4844,6 +4845,23 @@ public class MainActivity extends Activity {
         /** sajo-play3: why the last play attempt failed, for the message on screen. */
         @JavascriptInterface
         public String playError() { return SajoPlay.lastErr == null ? "" : SajoPlay.lastErr; }
+
+        /** sajo-dl: download what our player plays (or what the sniff found for a watch page) into the app */
+        @JavascriptInterface
+        public String downloadStream(final String stream, final String page, final String title) {
+            if (stream == null || stream.isEmpty()) return "none";
+            boolean ok = SajoPlay.downloadStream(MainActivity.this, stream, page, title, (id, st, info) -> runOnUiThread(() -> {
+                android.util.Log.i("sajo-dl", id + " " + st + " " + info);
+                if ("done".equals(st)) android.widget.Toast.makeText(MainActivity.this, "⬇ اتحمّل: " + info + " — تلاقيه في «تحميلاتي»", android.widget.Toast.LENGTH_LONG).show();
+                else if ("fail".equals(st)) android.widget.Toast.makeText(MainActivity.this, "التحميل ما كملش: " + info, android.widget.Toast.LENGTH_LONG).show();
+                try { web.evaluateJavascript("window.__sajoDl&&__sajoDl(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(st) + "," + org.json.JSONObject.quote(info == null ? "" : info) + ")", null); } catch (Throwable ignored) { }
+            }));
+            return ok ? "ok" : "busy";
+        }
+        @JavascriptInterface
+        public String dlList() { return SajoPlay.dlList(MainActivity.this); }
+        @JavascriptInterface
+        public boolean dlDelete(String id) { return SajoPlay.dlDelete(MainActivity.this, id); }
 
         /** sajo-play2: download the episode through the same chain. */
         @JavascriptInterface

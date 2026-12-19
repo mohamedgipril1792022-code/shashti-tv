@@ -577,4 +577,183 @@ public final class SajoPlay {
             }
         }).start();
     }
+
+    /* ---------- sajo-dl: downloads kept inside the app, played from it later (files under files/dl) ---------- */
+    public interface DlListener { void state(String id, String state, String info); }
+    private static volatile boolean dlBusy = false;
+    public static File dlDir(android.content.Context c) { File d = new File(c.getFilesDir(), "dl"); if (!d.exists()) d.mkdirs(); return d; }
+
+    /** stream = what our player plays (a /v?.. or /sajo-hls/m.m3u8?.. address, or a plain link); page = its watch page */
+    public static boolean downloadStream(final android.content.Context ctx, final String stream, final String page, final String title, final DlListener cb) {
+        if (dlBusy) return false;
+        dlBusy = true;
+        new Thread(() -> {
+            final String id = "d" + System.currentTimeMillis();
+            try {
+                String media = stream, sid = null;
+                try {
+                    android.net.Uri x = android.net.Uri.parse(stream);
+                    String qu = x.getQueryParameter("u");
+                    if (qu != null && !qu.isEmpty()) { media = qu; sid = x.getQueryParameter("s"); }
+                } catch (Throwable ignored) { }
+                java.util.Map<String, String> sess = sid == null ? null : SESS.get(sid);
+                File dir = dlDir(ctx);
+                org.json.JSONObject meta = new org.json.JSONObject();
+                meta.put("t", title == null ? "" : title); meta.put("page", page == null ? "" : page); meta.put("at", System.currentTimeMillis());
+                if (isList(media, null)) {
+                    String r = dlHls(media, sess, page, new File(dir, id), id, cb);
+                    if (!r.isEmpty()) { cb.state(id, "fail", r); deleteTree(new File(dir, id)); return; }
+                    meta.put("hls", true);
+                } else {
+                    String r = dlFile(media, sess, page, new File(dir, id + ".mp4"), id, cb);
+                    if (!r.isEmpty()) { cb.state(id, "fail", r); new File(dir, id + ".mp4").delete(); return; }
+                    meta.put("hls", false);
+                }
+                FileOutputStream fo = new FileOutputStream(new File(dir, id + ".json"));
+                fo.write(meta.toString().getBytes("UTF-8")); fo.close();
+                cb.state(id, "done", title == null ? "" : title);
+            } catch (Throwable t) {
+                Log.i("sajo-dl", "ERR " + t);
+                cb.state(id, "fail", "حصلت مشكلة وهو بيحمّل");
+            } finally { dlBusy = false; }
+        }).start();
+        return true;
+    }
+
+    private static HttpURLConnection dlOpen(String u, java.util.Map<String, String> sess, String page) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlSafe(u)).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+        applyHeaders(c, u, sess, page);
+        return c;
+    }
+
+    private static String dlFile(String u, java.util.Map<String, String> sess, String page, File out, String id, DlListener cb) throws Exception {
+        HttpURLConnection c = dlOpen(u, sess, page);
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) { c.disconnect(); Log.i("sajo-dl", "file code=" + code); return "السيرفر رفض التحميل"; }
+        long len = c.getContentLengthLong(), tot = 0; int lastPct = -1;
+        File part = new File(out.getPath() + ".part");
+        InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(part);
+        byte[] b = new byte[65536]; int n;
+        while ((n = in.read(b)) > 0) {
+            fo.write(b, 0, n); tot += n;
+            int pct = len > 0 ? (int) (tot * 100 / len) : -1;
+            if (pct >= 0 && pct / 10 != lastPct / 10) { lastPct = pct; cb.state(id, "prog", String.valueOf(pct)); }
+        }
+        fo.close(); in.close(); c.disconnect();
+        if (tot < 200000) { part.delete(); return "الملف اللي وصل مش فيديو"; }
+        part.renameTo(out);
+        Log.i("sajo-dl", "file done bytes=" + tot);
+        return "";
+    }
+
+    private static String readText(String u, java.util.Map<String, String> sess, String page) throws Exception {
+        HttpURLConnection c = dlOpen(u, sess, page);
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) { c.disconnect(); return ""; }
+        InputStream in = c.getInputStream(); ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] b = new byte[16384]; int n;
+        while (bo.size() < 4000000 && (n = in.read(b)) > 0) bo.write(b, 0, n);
+        in.close();
+        String base = c.getURL() != null ? c.getURL().toString() : u;
+        c.disconnect();
+        return base + "\n" + bo.toString("UTF-8");
+    }
+
+    /** an HLS list: the best variant, every piece saved, and a local list that points at the saved pieces */
+    private static String dlHls(String u, java.util.Map<String, String> sess, String page, File dir, String id, DlListener cb) throws Exception {
+        String got = readText(u, sess, page);
+        if (got.isEmpty()) return "قايمة الفيديو مش بتفتح";
+        String base = got.substring(0, got.indexOf('\n')), body = got.substring(got.indexOf('\n') + 1);
+        if (body.contains("#EXT-X-STREAM-INF")) {   /* a master list: the highest bandwidth */
+            String best = null; long bw = -1; String[] ls = body.split("\r?\n");
+            for (int i = 0; i < ls.length; i++) {
+                if (!ls[i].startsWith("#EXT-X-STREAM-INF")) continue;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("BANDWIDTH=(\\d+)").matcher(ls[i]);
+                long b = m.find() ? Long.parseLong(m.group(1)) : 0;
+                for (int j = i + 1; j < ls.length; j++) { String t = ls[j].trim(); if (t.isEmpty() || t.startsWith("#")) continue; if (b > bw) { bw = b; best = resolveUrl(base, t); } break; }
+            }
+            if (best == null) return "قايمة الفيديو فاضية";
+            got = readText(best, sess, page);
+            if (got.isEmpty()) return "قايمة الفيديو مش بتفتح";
+            base = got.substring(0, got.indexOf('\n')); body = got.substring(got.indexOf('\n') + 1);
+        }
+        if (body.contains("#EXT-X-KEY") && !body.contains("METHOD=NONE")) return "الفيديو ده متشفّر، والتحميل منه مش متاح";
+        if (!body.contains("#EXT-X-ENDLIST")) return "ده بث مباشر، مش بيتحمّل";
+        dir.mkdirs();
+        String[] ls = body.split("\r?\n");
+        int total = 0; for (String l : ls) { String t = l.trim(); if (!t.isEmpty() && !t.startsWith("#")) total++; }
+        StringBuilder out = new StringBuilder(); int k = 0, lastPct = -1;
+        for (String l : ls) {
+            String t = l.trim();
+            if (t.isEmpty()) continue;
+            if (t.startsWith("#EXT-X-MAP")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("URI=\"([^\"]+)\"").matcher(t);
+                if (m.find()) { String r = dlPiece(resolveUrl(base, m.group(1)), sess, page, new File(dir, "init.mp4")); if (!r.isEmpty()) return r; t = t.substring(0, m.start(1)) + "init.mp4" + t.substring(m.end(1)); }
+                out.append(t).append('\n'); continue;
+            }
+            if (t.startsWith("#")) { out.append(t).append('\n'); continue; }
+            String name = "p" + k + ".ts";
+            String r = null;
+            for (int tries = 0; tries < 3; tries++) { r = dlPiece(resolveUrl(base, t), sess, page, new File(dir, name)); if (r.isEmpty()) break; }
+            if (!r.isEmpty()) return r;
+            out.append(name).append('\n');
+            k++;
+            int pct = total > 0 ? k * 100 / total : 0;
+            if (pct / 5 != lastPct / 5) { lastPct = pct; cb.state(id, "prog", String.valueOf(pct)); }
+        }
+        FileOutputStream fo = new FileOutputStream(new File(dir, "index.m3u8"));
+        fo.write(out.toString().getBytes("UTF-8")); fo.close();
+        Log.i("sajo-dl", "hls done pieces=" + k);
+        return "";
+    }
+
+    private static String dlPiece(String u, java.util.Map<String, String> sess, String page, File out) {
+        try {
+            HttpURLConnection c = dlOpen(u, sess, page);
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) { c.disconnect(); return "السيرفر وقف التحميل في النص"; }
+            InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(out);
+            byte[] b = new byte[65536]; int n;
+            while ((n = in.read(b)) > 0) fo.write(b, 0, n);
+            fo.close(); in.close(); c.disconnect();
+            return "";
+        } catch (Throwable t) { return "النت وقف وهو بيحمّل"; }
+    }
+
+    static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] k = f.listFiles();
+        if (k != null) for (File x : k) deleteTree(x);
+        f.delete();
+    }
+
+    /** [{id, t, at, hls, mb}] newest first */
+    public static String dlList(android.content.Context ctx) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            File dir = dlDir(ctx);
+            File[] fs = dir.listFiles((d, n) -> n.endsWith(".json"));
+            if (fs == null) return "[]";
+            java.util.Arrays.sort(fs, (x, y) -> Long.compare(y.lastModified(), x.lastModified()));
+            for (File f : fs) {
+                String id = f.getName().replace(".json", "");
+                java.io.FileInputStream in = new java.io.FileInputStream(f); byte[] b = new byte[(int) f.length()]; int r = in.read(b); in.close();
+                org.json.JSONObject o = new org.json.JSONObject(new String(b, 0, Math.max(0, r), "UTF-8"));
+                File v = o.optBoolean("hls") ? new File(dir, id) : new File(dir, id + ".mp4");
+                if (!v.exists()) continue;
+                long sz = 0; if (v.isDirectory()) { File[] ps = v.listFiles(); if (ps != null) for (File p : ps) sz += p.length(); } else sz = v.length();
+                o.put("id", id); o.put("mb", sz / (1024 * 1024));
+                a.put(o);
+            }
+        } catch (Throwable t) { Log.i("sajo-dl", "list ERR " + t); }
+        return a.toString();
+    }
+
+    public static boolean dlDelete(android.content.Context ctx, String id) {
+        if (id == null || !id.matches("d\\d+")) return false;
+        File dir = dlDir(ctx);
+        deleteTree(new File(dir, id)); new File(dir, id + ".mp4").delete();
+        return new File(dir, id + ".json").delete();
+    }
 }
