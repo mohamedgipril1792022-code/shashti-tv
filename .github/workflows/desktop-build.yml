@@ -20,6 +20,10 @@ on:
         required: false
         default: 'yes'
 
+concurrency:
+  group: desktop-build
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -100,8 +104,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="desktop-v$VER"
+          # نبدأ نضيف كل مرة: الملفات القديمة بنفس الاسم بتتشال
+          gh release delete "$tag" --yes --cleanup-tag >/dev/null 2>&1 || true
           gh release create "$tag" desktop/dist/*.exe \
             --target "$GITHUB_SHA" \
             --title "Sajo TV للويندوز $VER" \
-            --notes "نسخة الويندوز $VER — مثبّت + نسخة محمولة." || \
-          gh release upload "$tag" desktop/dist/*.exe --clobber
+            --notes "نسخة الويندوز $VER — مثبّت + نسخة محمولة."
