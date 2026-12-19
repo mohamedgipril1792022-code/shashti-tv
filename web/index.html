@@ -2394,6 +2394,7 @@ var SYNC = (function(){
   function status(){
     var o = info();
     if(!o.enabled) return 'المزامنة مش مظبوطة على السيرفر';
+    if(!o.signed && o.account) return 'الحساب محفوظ (' + (o.email || '') + ') — المزامنة موقوفة';
     if(!o.signed) return o.err ? ('مش مربوط — ' + o.err) : 'مش مربوط';
     if(o.msg) return o.msg;
     if(o.at) { try { return 'آخر مزامنة: ' + new Date(o.at).toLocaleTimeString('ar-EG'); } catch(e){} }
@@ -2436,17 +2437,33 @@ var SYNC = (function(){
       var st = document.getElementById('synst');
       if(st) st.textContent = status();
       var b = document.getElementById('syn');
-      if(b) b.textContent = on() ? ('مربوط: ' + email()) : 'اربط حساب جوجل';
+      if(b) b.textContent = on() ? ('مربوط: ' + email()) : (info().account ? 'كمّل بالمزامنة' : 'اربط حساب جوجل');
     } catch(e){}
   };
   setInterval(function(){ push(false); try { window.__sajoSyncRefresh(); } catch(e){} }, 25000);
   window.addEventListener('pagehide', function(){ push(true); });
-  return { on: on, email: email, status: status, push: push, apply: apply };
+  return { on: on, email: email, status: status, push: push, apply: apply, info: info };
 })();
 document.addEventListener('click', function(ev){
   var t = ev.target; if(!t || !t.id) return;
-  if(t.id === 'syn'){ try { Android.syncStart(); say('اتبع الخطوات اللي هتظهرلك عشان تربط حساب جوجل'); } catch(e){ log('sync start ' + e); } }
-  else if(t.id === 'synout'){ try { Android.syncSignOut(); say('الحساب اتفصل، المزامنة وقفت'); } catch(e){} }
+  if(t.id === 'syn'){
+    try {
+      var o0 = SYNC.info ? SYNC.info() : {};
+      Android.syncStart();
+      say(o0.account ? 'برجّع المزامنة…' : 'اتبع الخطوات اللي هتظهرلك عشان تربط حساب جوجل');
+    } catch(e){ log('sync start ' + e); }
+  }
+  else if(t.id === 'synout'){
+    /* ضغطة تانية في خلال ٥ ثواني هي اللي بتوقف فعلاً — الحساب بيفضل محفوظ */
+    var now = Date.now();
+    if(!(window.__synOffAt && now - window.__synOffAt < 5000)){
+      window.__synOffAt = now;
+      say('اضغط «افصل» تاني لو متأكد — الحساب هيفضل محفوظ وترجع بضغطة');
+      return;
+    }
+    window.__synOffAt = 0;
+    try { Android.syncSignOut(); say('المزامنة اتوقفت — الحساب محفوظ، وترجع بزرار «كمّل بالمزامنة»'); } catch(e){}
+  }
   else if(t.id === 'synnow'){ try { SYNC.push(true); Android.syncPull(); say('بزامن دلوقتي…'); } catch(e){} }
 }, true);
 /* =============== end sajo-sync =============== */

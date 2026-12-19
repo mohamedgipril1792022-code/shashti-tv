@@ -4206,15 +4206,31 @@ public class MainActivity extends Activity {
                 o.put("at", sp.getLong("pushedAt", 0));
                 o.put("msg", sp.getString("msg", ""));
                 o.put("err", sp.getString("fberr", ""));
+                o.put("paused", Sync.paused(MainActivity.this));
+                o.put("account", Sync.hasAccount(MainActivity.this));
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
 
         @JavascriptInterface
-        public void syncStart() { runOnUiThread(new Runnable() { @Override public void run() { syncAsk(); } }); }
+        public void syncStart() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    /* فيه حساب محفوظ؟ نرجّعه بضغطة واحدة بدل كود جهاز جديد */
+                    if (Sync.hasAccount(MainActivity.this)) {
+                        Sync.resume(MainActivity.this);
+                        syncNote("مربوط");
+                        syncRefresh();
+                        syncPullNow(true);
+                        return;
+                    }
+                    syncAsk();
+                }
+            });
+        }
 
         @JavascriptInterface
-        public void syncSignOut() { Sync.signOut(MainActivity.this); syncNote(""); }
+        public void syncSignOut() { Sync.pause(MainActivity.this); syncNote(""); syncRefresh(); }
 
         @JavascriptInterface
         public void syncPush(String json) { syncPushNow(json); }
