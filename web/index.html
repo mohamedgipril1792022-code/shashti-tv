@@ -290,6 +290,19 @@
   body.phone #playBar{display:flex}
   #playBar{display:none; position:fixed; inset-inline:0; bottom:0; z-index:60; padding:10px 14px;
     background:linear-gradient(0deg,#04070a 70%,rgba(4,7,10,.6))}
+  /* sajo-narrowheader: الشريط العلوي على شاشات الموبايل الضيقة — مفيش تراكب */
+  @media (max-width: 620px){
+    header{padding:10px 12px; gap:8px}
+    header .hrow{gap:8px; min-width:0}
+    .logo{font-size:22px}
+    .logo .tv{font-size:11px; padding:0 5px; margin-inline-start:6px}
+    .vpill{height:40px; padding:0 8px; font-size:12px; min-width:0; flex:0 1 auto; overflow:hidden}
+    .vpill #vnum{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block}
+    .vpill #vdate{display:none}
+    .upd,.gear{width:44px; height:44px}
+    body.phone .vpill, body.phone .upd{height:40px}
+    body.phone .upd, body.phone .gear{width:44px; height:44px}
+  }
 </style>
 </head>
 <body>
