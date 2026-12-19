@@ -113,7 +113,10 @@ jobs:
           tag="desktop-v$VER"
           # نبدأ نضيف كل مرة: الملفات القديمة بنفس الاسم بتتشال
           gh release delete "$tag" --yes --cleanup-tag >/dev/null 2>&1 || true
+          # --prerelease مهم: من غيره إصدار الويندوز بيبقى هو "آخر إصدار" عند جيت هب،
+          # ووقتها لينك تحديث الأندرويد (releases/latest/download) بيودّي على ملف مش موجود
           gh release create "$tag" desktop/dist/*.exe \
             --target "$GITHUB_SHA" \
+            --prerelease \
             --title "Sajo TV للويندوز $VER" \
             --notes "نسخة الويندوز $VER — مثبّت + نسخة محمولة."
