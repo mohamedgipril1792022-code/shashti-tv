@@ -641,7 +641,7 @@ public final class SajoPlay {
             if (pct >= 0 && pct / 10 != lastPct / 10) { lastPct = pct; cb.state(id, "prog", String.valueOf(pct)); }
         }
         fo.close(); in.close(); c.disconnect();
-        if (tot < 200000) { part.delete(); return "الملف اللي وصل مش فيديو"; }
+        if (tot < 50000) { part.delete(); return "الملف اللي وصل مش فيديو"; }
         part.renameTo(out);
         Log.i("sajo-dl", "file done bytes=" + tot);
         return "";
