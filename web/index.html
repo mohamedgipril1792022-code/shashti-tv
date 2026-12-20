@@ -293,6 +293,10 @@
   #player .osd .omid:before{left:38px}
   #player .osd .omid:after{right:38px}
   #player .osd .obot{position:absolute; left:0; right:0; bottom:0; padding:80px 48px 30px; background:linear-gradient(transparent,rgba(0,0,0,.85))}
+  #player .osd .ochips{direction:rtl; display:flex; gap:12px; justify-content:center; margin-bottom:14px; pointer-events:auto}
+  #player .osd .ochip{background:rgba(0,0,0,.55); color:#fff; border:2px solid rgba(255,255,255,.35);
+    border-radius:999px; padding:8px 20px; font-size:19px; font-weight:700}
+  #player .osd .ochip.focus{border-color:var(--accent); background:rgba(224,6,19,.35)}
   #player .osd .omsg{direction:rtl; text-align:center; font-size:22px; font-weight:700; min-height:30px; margin-bottom:12px; text-shadow:0 2px 6px #000}
   #player .osd .obar{direction:ltr; position:relative; height:8px; border-radius:4px; background:rgba(255,255,255,.25)}
   #player .osd .obar i{position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:rgba(255,255,255,.35)}
@@ -1521,12 +1525,78 @@
     if(v && v.videoHeight) return 'الجودة: ' + qLabel(v.videoHeight);
     return 'الجودة';
   }
+  /* sajo-bar: quality / subtitles / speed live in the player's own bar, not in a
+     separate panel — Up moves the focus onto the bar's chips, left/right walks them,
+     OK steps to the next value, Down/Back leaves the bar. */
+  var barFocus = -1;
+  function chipLabels(){
+    return ['⚙ ' + curQualityLabel(), '💬 ' + curSubLabel(), '⏩ السرعة: ' + arNum(pspeedPref()) + '×'];
+  }
   function pmenuLabels(){
     if(!PL) return;
+    var lb = chipLabels();
     var q = PL.querySelector('#pqual'), s = PL.querySelector('#psub'), sp = PL.querySelector('#pspeed');
-    if(q) q.textContent = '⚙ ' + curQualityLabel();
-    if(s) s.textContent = '💬 ' + curSubLabel();
-    if(sp) sp.textContent = '⏩ السرعة: ' + arNum(pspeedPref()) + '×';
+    if(q) q.textContent = lb[0];
+    if(s) s.textContent = lb[1];
+    if(sp) sp.textContent = lb[2];
+    PL.querySelectorAll('.ochip').forEach(function(c, i){
+      c.textContent = lb[i];
+      c.classList.toggle('focus', barFocus === i);
+    });
+    try { if(window.Android && Android.osdChips) Android.osdChips(lb[0], lb[1], lb[2], barFocus); } catch(e){}
+  }
+  function barEnter(){
+    if(!pVideo()) return false;
+    barFocus = 0;
+    pmenuLabels();
+    osdShow('يمين/شمال للاختيار، OK للتغيير، ↓ للرجوع');
+    return true;
+  }
+  function barLeave(){
+    if(barFocus < 0) return false;
+    barFocus = -1;
+    pmenuLabels();
+    osdShow(null);
+    return true;
+  }
+  window.__sajoChip = function(i){ barFocus = i; chipCycle(i); };
+  function chipCycle(i){
+    var v = pVideo(); if(!v) return;
+    try {
+      if(i === 2){
+        var speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+        var n = speeds[(speeds.indexOf(pspeedPref()) + 1) % speeds.length];
+        LS.setItem('v2speed', String(n)); v.playbackRate = n;
+      } else if(i === 0){
+        var h = pHls(), pref = pqPref();
+        if(h && h.levels && h.levels.length > 1){
+          var hs = h.levels.map(function(lv){ return lv.height || 0; }).filter(function(x){ return x > 0; })
+            .sort(function(a, b){ return b - a; });
+          hs = hs.filter(function(x, k){ return hs.indexOf(x) === k; });
+          var opts = ['auto'].concat(hs.map(String));
+          var nx = opts[(opts.indexOf(pref) + 1) % opts.length];
+          LS.setItem('v2quality', nx); applyQualityPref();
+        } else if(!h && mp4Quals().length > 1){
+          var qs = mp4Quals(), cur = -1;
+          qs.forEach(function(q, k){ if(String(q.h || '') === pref) cur = k; });
+          var q2 = qs[(cur + 1) % qs.length];
+          if(q2.h) LS.setItem('v2quality', String(q2.h));
+          switchMp4(q2);
+        } else { osdShow('ملف واحد، مفيش جودات تانية'); return; }
+      } else if(i === 1){
+        var h2 = pHls(), spref = psubPref(), opts2 = ['off'];
+        ((h2 && h2.subtitleTracks) || []).forEach(function(t){ opts2.push('hls:' + subName(t)); });
+        sideTracks(v).forEach(function(t){ opts2.push('side:' + subName(t)); });
+        if(opts2.length === 1){ osdShow('مفيش ترجمة في الفيلم ده'); return; }
+        var at = opts2.indexOf(spref);
+        if(at < 0) at = 0;   /* auto (Arabic on): first OK turns it off, then walks the tracks */
+        LS.setItem('v2sub', opts2[(at + 1) % opts2.length]);
+        applySubPref();
+      }
+    } catch(e){ log('chip ERR ' + e); }
+    pmenuLabels();
+    osdShow(chipLabels()[i]);
+    log('chip ' + i + ' -> ' + chipLabels()[i]);
   }
   function applyQualityPref(){
     var h = pHls(); if(!h || !h.levels || !h.levels.length) return;
@@ -1573,7 +1643,7 @@
     }
     return false;
   }
-  window.__sajoPmenu = function(){ return pmenuOpen() ? 'open' : 'none'; };
+  window.__sajoPmenu = function(){ return barEnter() ? 'bar' : 'none'; };   /* sajo-bar: Menu/Guide lands on the bar chips */
   function pmenuOpen(){
     var v = pVideo(); if(!v) return false;
     pmenuClose();
@@ -1671,16 +1741,22 @@
       '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pqual">⚙ الجودة</button>' +
       '<button id="psub">💬 الترجمة</button><button id="pspeed">⏩ السرعة</button>' +
       '<button id="psite">↗ مشغل الموقع</button><button id="pclose">✕ قفل</button></div>' +
-      '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot"><div class="omsg"></div>' +
+      '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot">' +
+      '<div class="ochips"><button class="ochip"></button><button class="ochip"></button><button class="ochip"></button></div>' +
+      '<div class="omsg"></div>' +
       '<div class="obar"><i></i><b></b><u></u></div><div class="otime"><span class="ocur">0:00</span><span class="odur">--:--</span></div></div></div>';
     document.body.appendChild(p);
     PL = p;
     p.__w = watchUrl;   /* sajo-pchoose: the site's own page, for «مشغل الموقع» from inside the player */
     try { p.querySelector('#psite').addEventListener('click', function(){ toSitePlayer(); }); } catch(e){}
-    /* sajo-pmenu: the three buttons all open the one panel (Up on the remote does too) */
-    ['#pqual', '#psub', '#pspeed'].forEach(function(sel){
-      try { p.querySelector(sel).addEventListener('click', function(){ pmenuOpen(); }); } catch(e){}
+    /* sajo-bar: the bar's own buttons step to the next value, no separate panel */
+    ['#pqual', '#psub', '#pspeed'].forEach(function(sel, i){
+      try { p.querySelector(sel).addEventListener('click', function(){ chipCycle(i); }); } catch(e){}
     });
+    p.querySelectorAll('.ochip').forEach(function(c, i){
+      c.addEventListener('click', function(ev){ ev.stopPropagation(); barFocus = i; chipCycle(i); });
+    });
+    barFocus = -1;
     if(LS.getItem('v2subsize') === 'big') p.classList.add('subbig');
     osdWire(p, (PLAYCTX && PLAYCTX.t) || title || '');
     /* sajo-full: the video takes the whole screen as soon as it plays; Back shows the bar again, OK twice hides it */
@@ -1692,7 +1768,7 @@
       v.addEventListener('loadedmetadata', function(){ pmenuLabels(); applySubPref(); });
       v.addEventListener('playing', function once(){
         v.removeEventListener('playing', once); playerFull(true); pmenuLabels();
-        if(!window.__sajoMenuHint){ window.__sajoMenuHint = 1; setTimeout(function(){ osdShow('دوس ↑ للجودة والترجمة والسرعة'); }, 1200); }
+        if(!window.__sajoMenuHint){ window.__sajoMenuHint = 1; setTimeout(function(){ osdShow('دوس ↑ واختار الجودة والترجمة والسرعة من الشريط'); }, 1200); }
       });
       /* continue watching: start where it was left, and keep the place while it plays */
       v.addEventListener('loadedmetadata', function(){
@@ -2818,9 +2894,18 @@
       if(k === 'ArrowDown' || code === 20){ pmenuNav('down'); return; }
       return;
     }
+    if(PL && PL.classList.contains('full') && barFocus >= 0){   /* sajo-bar: the bar chips have the remote */
+      e.preventDefault();
+      if(k === 'Escape' || code === 4 || code === 27 || k === 'ArrowDown' || code === 20){ barLeave(); return; }
+      if(k === 'ArrowLeft' || code === 21){ barFocus = Math.min(2, barFocus + 1); pmenuLabels(); osdShow(null); return; }
+      if(k === 'ArrowRight' || code === 22){ barFocus = Math.max(0, barFocus - 1); pmenuLabels(); osdShow(null); return; }
+      if(k === 'Enter' || code === 13 || code === 23){ chipCycle(barFocus); return; }
+      osdShow(null);
+      return;
+    }
     if(PL && PL.classList.contains('full') && !(k === 'Escape' || code === 4 || code === 27)){   /* sajo-osd */
       e.preventDefault();
-      if((k === 'ArrowUp' || code === 19) && pVideo()){ pmenuOpen(); return; }   /* sajo-pmenu */
+      if((k === 'ArrowUp' || code === 19) && pVideo()){ barEnter(); return; }   /* sajo-bar */
       if(k === 'Enter' || code === 13 || code === 23){ window.__sajoAct('toggle'); return; }
       if(k === 'ArrowRight' || code === 22){ window.__sajoAct('rel', 30); return; }
       if(k === 'ArrowLeft' || code === 21){ window.__sajoAct('rel', -30); return; }
@@ -2890,6 +2975,7 @@
   /* sajo-back: زر الرجوع جوه التطبيق ما يخرجش منه - يقفل اللي مفتوح الأول */
   window.__sajoBack = function(){
     try {
+      if(barLeave()) return 1;   /* sajo-bar */
       if(pmenuClose()) return 1;   /* sajo-pmenu */
       if(cwAskClose()){ buildHome(); return 1; }   /* sajo-cwdel */
       if(document.getElementById('pchoose')){ var bk2 = document.getElementById('pchoose').__back; pchooseClose(); if(bk2 && bk2.isConnected) setFocus(bk2); return 1; }   /* sajo-pchoose */

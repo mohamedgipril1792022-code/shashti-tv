@@ -1656,6 +1656,9 @@ public class MainActivity extends Activity {
        by itself after 4 s while the film plays and stays while it is paused. */
     private FrameLayout osdView;
     private android.widget.TextView osdTitle, osdMsg, osdCur, osdDur;
+    /* sajo-bar: quality / subtitles / speed chips inside the player's own bar */
+    private final android.widget.TextView[] osdChips = new android.widget.TextView[3];
+    private int osdChipFocus = -1;
     private OsdBar osdBar;
     private View osdPause;
     private final Runnable osdHide = () -> { if (osdView != null) { osdView.setVisibility(View.GONE); if (osdMsg != null) osdMsg.setText(""); } };
@@ -1716,6 +1719,23 @@ public class MainActivity extends Activity {
         bot.setOrientation(android.widget.LinearLayout.VERTICAL);
         bot.setPadding((int) (36 * d), (int) (48 * d), (int) (36 * d), (int) (20 * d));
         bot.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xD9000000}));
+        /* sajo-bar: the chips row, right-to-left like the rest of the bar; a tap steps the value */
+        android.widget.LinearLayout chips = new android.widget.LinearLayout(this);
+        chips.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        chips.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        chips.setGravity(android.view.Gravity.CENTER);
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            android.widget.TextView c = osdText(16, true);
+            c.setSingleLine(true);
+            c.setPadding((int) (18 * d), (int) (7 * d), (int) (18 * d), (int) (7 * d));
+            c.setOnClickListener(v -> web.evaluateJavascript("window.__sajoChip&&__sajoChip(" + idx + ")", null));
+            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(-2, -2);
+            clp.leftMargin = (int) (6 * d); clp.rightMargin = (int) (6 * d); clp.bottomMargin = (int) (10 * d);
+            chips.addView(c, clp);
+            osdChips[i] = c;
+        }
+        bot.addView(chips, new android.widget.LinearLayout.LayoutParams(-1, -2));
         osdMsg = osdText(18, true);
         osdMsg.setTextDirection(View.TEXT_DIRECTION_RTL);
         osdMsg.setGravity(android.view.Gravity.CENTER);
@@ -1756,8 +1776,8 @@ public class MainActivity extends Activity {
             osdView.setVisibility(View.VISIBLE);
             osdView.bringToFront();
             root.removeCallbacks(osdHide);
-            if (!paused) root.postDelayed(osdHide, 4000);
-        } else if (paused) root.removeCallbacks(osdHide);
+            if (!paused && osdChipFocus < 0) root.postDelayed(osdHide, 4000);   /* sajo-bar: the bar stays while its chips have the remote */
+        } else if (paused || osdChipFocus >= 0) root.removeCallbacks(osdHide);
     }
     private void showMediaBar(String text, boolean fresh) {
         if (fresh) { mediaLabel = text; mediaLabelAt = SystemClock.uptimeMillis(); }
@@ -4821,6 +4841,27 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void osd(String title, double t, double d, double buf, boolean paused, String msg, int mode) {
             runOnUiThread(() -> osdSet(title, t, d, buf, paused, msg, mode));
+        }
+
+        /** sajo-bar: the bar's quality / subtitles / speed chips and which one has the remote (-1 = none). */
+        @JavascriptInterface
+        public void osdChips(String q, String sub, String spd, int focus) {
+            runOnUiThread(() -> {
+                osdBuild();
+                osdChipFocus = focus;
+                String[] lb = {q, sub, spd};
+                float dd = getResources().getDisplayMetrics().density;
+                for (int i = 0; i < 3; i++) {
+                    if (osdChips[i] == null) continue;
+                    osdChips[i].setText(lb[i] == null ? "" : lb[i]);
+                    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                    bg.setCornerRadius(999 * dd);
+                    if (i == focus) { bg.setColor(0x59E00613); bg.setStroke((int) (2 * dd), 0xFFE00613); }
+                    else { bg.setColor(0x8C000000); bg.setStroke((int) (2 * dd), 0x59FFFFFF); }
+                    osdChips[i].setBackground(bg);
+                }
+                if (focus >= 0) root.removeCallbacks(osdHide);
+            });
         }
 
         /** sajo-play2: the in-app player. The page asks for a local url (proxy adds Referer, passes Range). */
