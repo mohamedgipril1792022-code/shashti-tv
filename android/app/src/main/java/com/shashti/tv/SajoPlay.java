@@ -111,6 +111,48 @@ public final class SajoPlay {
         }
     }
 
+    /* sajo-sniff2: newer titles (7 Dogs, الجواهرجي) stream from extensionless file-host
+       addresses (d.arabseed.top/<id>, frdl.io/<id>) — no .mp4 in the URL for the regex or
+       the sniffer to match, so both missed the film and the site player took over after
+       ~10 s. A candidate is now believed only when its first bytes really are video. */
+    static boolean probeMedia(String url, java.util.Map<String, String> sess, String referer) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(urlSafe(url)).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(true);
+            applyHeaders(c, url, sess, referer);
+            c.setRequestProperty("Range", "bytes=0-2047");
+            int code = c.getResponseCode();
+            if (code != 200 && code != 206) return false;
+            String ct = c.getContentType();
+            String low = ct == null ? "" : ct.toLowerCase();
+            if (low.startsWith("text/html")) return false;
+            InputStream in = c.getInputStream();
+            byte[] b = new byte[2048];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            in.close();
+            boolean ok = false;
+            if (n > 500) {
+                String head = new String(b, 0, Math.min(n, 64), "UTF-8");
+                if (head.startsWith("#EXTM3U")) ok = true;
+                else if (n > 12 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p') ok = true;   /* mp4 */
+                else if (n > 4 && (b[0] & 0xFF) == 0x1A && (b[1] & 0xFF) == 0x45 && (b[2] & 0xFF) == 0xDF && (b[3] & 0xFF) == 0xA3) ok = true;   /* webm/mkv */
+                else if (low.startsWith("video/") || low.contains("mpegurl")) ok = true;
+                else if (low.startsWith("application/octet-stream") && code == 206) ok = true;
+            }
+            Log.i("sajo-play", "probeMedia " + ok + " code=" + code + " ct=" + ct + " " + url);
+            return ok;
+        } catch (Throwable t) {
+            Log.i("sajo-play", "probeMedia ERR " + t + " " + url);
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /* sajo-play4: the site now puts the video inside the film page itself, and some file names carry
        spaces (El Kalam Ala Eh Awwel Layla.2026.1080p.mp4). A raw space makes the request fail with 404,
        so every candidate is encoded first, and the iframes are walked one inside the other. */
@@ -255,6 +297,41 @@ public final class SajoPlay {
         return null;
     }
 
+    /* sajo-sniff2: extensionless file-host links in the page, and the site's /l/<base64>
+       wrapped links (the download page wraps d.arabseed.top/<id> that way). Each candidate
+       must prove its first bytes are video before it is believed. */
+    private static String[] tryCandidates(String html, String referer, String host) {
+        java.util.List<String> cands = new java.util.ArrayList<>();
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("/l/([A-Za-z0-9+/=_-]{12,})").matcher(html);
+            while (m.find() && cands.size() < 8) {
+                try {
+                    String dec = new String(android.util.Base64.decode(m.group(1),
+                            android.util.Base64.URL_SAFE | android.util.Base64.DEFAULT), "UTF-8").trim();
+                    if (dec.startsWith("http") && !cands.contains(dec)) cands.add(dec);
+                } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) { }
+        for (String u : pickAll(html, "(https?://(?:[a-z0-9-]+\\.)?(?:arabseed\\.[a-z]+|frdl\\.io)/[^\"'<>\\s]+)")) {
+            String v = urlSafe(u);
+            if (!cands.contains(v) && cands.size() < 8) cands.add(v);
+        }
+        for (String u : cands) {
+            if (probeMedia(u, null, referer)) {
+                Log.i("sajo-play", "resolved candidate " + u);
+                return new String[]{u, referer};
+            }
+            /* a file-host landing page: the direct link may be inside it */
+            String h = get(u, referer, 10000, 12000);
+            if (!h.isEmpty()) {
+                String[] got = tryFiles(pickAll(h, MP4_RX), u, "filehost");
+                if (got != null) return got;
+            }
+        }
+        return null;
+    }
+
     private static String[] tryPage(String html, String referer, String host, int depth) {
         if (html == null || html.isEmpty()) return null;
         collectMenu(html, referer, host);   /* sajo-pmenu */
@@ -266,8 +343,12 @@ public final class SajoPlay {
             collectMenu(gwHtml, referer, host);   /* sajo-pmenu */
             got = tryFiles(pickAll(gwHtml, MP4_RX), referer, "gateway");
             if (got != null) return got;
+            got = tryCandidates(gwHtml, referer, host);   /* sajo-sniff2 */
+            if (got != null) return got;
             if (lastErr.isEmpty()) lastErr = "مفيش ملف في السيرفر";
         }
+        got = tryCandidates(html, referer, host);   /* sajo-sniff2 */
+        if (got != null) return got;
         if (depth < 2) {
             for (String f : pickAll(html, IFRAME_RX)) {
                 String u = absUrl(f, host);
@@ -289,7 +370,7 @@ public final class SajoPlay {
         synchronized (lastQuals) { lastQuals.clear(); }
         if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
         if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{urlSafe(watchUrl), watchUrl};   /* sajo-selftest: a direct video file */
-        String host = "https://myseed.tv";
+        String host = "https://myseed.sbs";   /* sajo-sniff2: the site moved tv -> sbs */
         try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
         String page = get(watchUrl, watchUrl, 15000, 20000);
         if (page.isEmpty()) { lastErr = "صفحة الفيلم مش بترد"; Log.i("sajo-play", "FAIL watch " + watchUrl); return null; }

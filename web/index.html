@@ -382,7 +382,7 @@
     clearTimeout(d._t); d._t = setTimeout(function(){ d.classList.remove('on'); }, 2600);
     log('toast ' + m);
   }
-  function base(){ return (LS.getItem('v2base') || 'https://myseed.tv').replace(/\/+$/, ''); }
+  function base(){ return (LS.getItem('v2base') || 'https://myseed.sbs').replace('myseed.tv', 'myseed.sbs').replace(/\/+$/, ''); }   /* sajo-sniff2: the site moved tv -> sbs */
   function fontScale(){ return parseFloat(LS.getItem('v2font') || '1') || 1; }
   function jget(k, d){ try { return JSON.parse(LS.getItem(k) || 'null') || d; } catch(e){ return d; } }
   function jset(k, v){ try { LS.setItem(k, JSON.stringify(v)); } catch(e){} }
@@ -647,7 +647,7 @@
   /* ---------- مواقعي: قايمة المواقع اللي في التطبيق زي ما هي ---------- */
   var OUR_SITES = [
     ['يلا شوت', 'https://www.ysscores.com/ar/home'],
-    ['عرب سيد', 'https://myseed.tv/'],
+    ['عرب سيد', 'https://myseed.sbs/'],
     ['ايجي ديد', 'https://egydeead.net/'],
     ['توب سينما', 'https://topcineema.com/'],
     ['تكتك سينما', 'https://www.tuktukcinemas.com/'],
@@ -1747,6 +1747,17 @@
         if(tick){ try { clearInterval(tick); } catch(e){} }
         try { log('player video fail ' + reason); } catch(e){}
         try { closePlayer(); } catch(e){}
+        /* sajo-sniff2: one more try through the other route before the site player —
+           the first link found is not always the one that plays */
+        var rk = 'retry:' + watchUrl, last = 0;
+        try { last = +(sessionStorage.getItem(rk) || 0); } catch(e){}
+        if(/^https?:/.test(watchUrl) && Date.now() - last > 120000){
+          try { sessionStorage.setItem(rk, String(Date.now())); } catch(e){}
+          say('المشغل بيحاول مرة تانية…');
+          log('player retry ' + watchUrl);
+          setTimeout(function(){ playSajo(watchUrl, title); }, 600);
+          return;
+        }
         autoFallback(watchUrl, title);
       }
       v.addEventListener('error', function(){
@@ -1761,7 +1772,11 @@
         if(done) return;
         var rs = 0;
         try { rs = v.readyState; } catch(e){}
-        if(rs < 2) fail('الفيديو مش بيتحمّل');
+        if(rs < 2){
+          /* sajo-sniff2: metadata arrived, the picture is just slow — give it 10 s more */
+          if(rs >= 1){ setTimeout(function(){ if(!done && v.readyState < 2) fail('الفيديو مش بيتحمّل'); }, 10000); return; }
+          fail('الفيديو مش بيتحمّل');
+        }
       }, 10000);   /* sajo-fast: no picture in 10 s: the site's own player takes over */
     })();
     if(isHls){ hlsAttach(p.querySelector('video'), u); }
