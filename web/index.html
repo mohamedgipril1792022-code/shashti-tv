@@ -1613,7 +1613,7 @@
   }
   function mp4Quals(){
     if(!PL) return [];
-    if(PL.__quals) return PL.__quals;
+    if(PL.__quals && PL.__quals.length > 1) return PL.__quals;   /* sajo-quals: the full list lands a moment after play starts */
     var list = [];
     try { if(window.Android && Android.playQualities) list = JSON.parse(Android.playQualities() || '[]'); } catch(e){ list = []; }
     PL.__quals = (list || []).filter(function(x){ return x && x.u; });

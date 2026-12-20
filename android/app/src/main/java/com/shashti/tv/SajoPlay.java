@@ -182,7 +182,7 @@ public final class SajoPlay {
             synchronized (lastQuals) {
                 boolean seen = false;
                 for (String[] s : lastQuals) if (s[0].equals(u)) { seen = true; break; }
-                if (!seen && lastQuals.size() < 8) lastQuals.add(new String[]{u, referer});
+                if (!seen && lastQuals.size() < 8) lastQuals.add(new String[]{u, referer, String.valueOf(qualityOf(u))});
             }
         }
     }
@@ -227,10 +227,10 @@ public final class SajoPlay {
             int port = startProxy();
             java.util.List<String[]> copy;
             synchronized (lastQuals) { copy = new java.util.ArrayList<>(lastQuals); }
-            copy.sort((x, y) -> Integer.compare(qualityOf(y[0]), qualityOf(x[0])));
+            copy.sort((x, y) -> Integer.compare(heightOf(y), heightOf(x)));
             java.util.Set<Integer> seenH = new java.util.HashSet<>();
             for (String[] s : copy) {
-                int h = qualityOf(s[0]);
+                int h = heightOf(s);
                 if (h > 0 && !seenH.add(h)) continue;   /* one file per quality */
                 org.json.JSONObject o = new org.json.JSONObject();
                 o.put("u", "http://127.0.0.1:" + port + "/v?u=" + URLEncoder.encode(s[0], "UTF-8")
@@ -242,6 +242,11 @@ public final class SajoPlay {
             }
         } catch (Throwable t) { Log.i("sajo-play", "quals json ERR " + t); }
         return a.toString();
+    }
+
+    private static int heightOf(String[] e) {
+        try { if (e.length > 2) { int h = Integer.parseInt(e[2]); if (h > 0) return h; } } catch (Throwable ignored) { }
+        return qualityOf(e[0]);
     }
 
     private static int qualityOf(String u) {
@@ -363,6 +368,52 @@ public final class SajoPlay {
         return null;
     }
 
+    /* sajo-quals: the watch page only carries the default quality (usually 480p) — the
+       other qualities are a JS swap inside the page, no links. The download page lists
+       every quality as a section («تحميل 1080p» …) with /l/<base64> server links, so the
+       qualities for the player's bar are read from there. */
+    static void fetchQualities(String watchUrl) {
+        try {
+            if (watchUrl == null) return;
+            String low = watchUrl.toLowerCase();
+            if (!low.contains("myseed.") && !low.contains("arabseed.")) return;
+            String dl = watchUrl.replaceAll("/watch/?$", "/download/");
+            if (dl.equals(watchUrl)) return;
+            String html = get(dl, watchUrl, 12000, 15000);
+            if (html.isEmpty()) return;
+            java.util.Map<Integer, String> best = new java.util.TreeMap<>();
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?:تحميل\\s+(2160|1440|1080|720|576|480|360|240)p)|/l/([A-Za-z0-9+/=_-]{12,})")
+                    .matcher(html);
+            int cur = 0;
+            while (m.find()) {
+                if (m.group(1) != null) { cur = Integer.parseInt(m.group(1)); continue; }
+                if (cur <= 0) continue;
+                try {
+                    String dec = new String(android.util.Base64.decode(m.group(2),
+                            android.util.Base64.URL_SAFE | android.util.Base64.DEFAULT), "UTF-8").trim();
+                    if (!dec.startsWith("http")) continue;
+                    String have = best.get(cur);
+                    /* the direct server first; a file-host landing page only if nothing else */
+                    if (have == null || (dec.contains("arabseed.") && !have.contains("arabseed.")))
+                        best.put(cur, dec);
+                } catch (Throwable ignored) { }
+            }
+            for (java.util.Map.Entry<Integer, String> e : best.entrySet()) {
+                if (!probeMedia(e.getValue(), null, dl)) continue;
+                synchronized (lastQuals) {
+                    boolean seen = false;
+                    for (String[] q : lastQuals) if (q[0].equals(e.getValue())) seen = true;
+                    if (!seen && lastQuals.size() < 8)
+                        lastQuals.add(new String[]{e.getValue(), dl, String.valueOf(e.getKey())});
+                }
+                Log.i("sajo-play", "quality " + e.getKey() + "p " + e.getValue());
+            }
+        } catch (Throwable t) {
+            Log.i("sajo-play", "fetchQualities ERR " + t);
+        }
+    }
+
     /** returns {mp4, referer} or null, and leaves the reason in lastErr */
     public static String[] resolve(String watchUrl) {
         lastErr = "";
@@ -376,7 +427,27 @@ public final class SajoPlay {
         if (page.isEmpty()) { lastErr = "صفحة الفيلم مش بترد"; Log.i("sajo-play", "FAIL watch " + watchUrl); return null; }
         Log.i("sajo-play", "page mp4=" + pickAll(page, MP4_RX).size() + " iframes=" + pickAll(page, IFRAME_RX).size());
         String[] got = tryPage(page, watchUrl, host, 0);
-        if (got != null) return got;
+        if (got != null) {
+            /* sajo-quals: fill the bar's quality list in the background, play starts now */
+            final String w = watchUrl;
+            new Thread(() -> fetchQualities(w)).start();
+            return got;
+        }
+        /* sajo-quals: no playable link on the watch page — the download page's direct
+           quality files play just as well; start with the lightest one that is 480p+ */
+        fetchQualities(watchUrl);
+        synchronized (lastQuals) {
+            String[] pick = null;
+            for (String[] q : lastQuals) {
+                int h = heightOf(q);
+                if (h >= 480 && (pick == null || h < heightOf(pick))) pick = q;
+            }
+            if (pick == null && !lastQuals.isEmpty()) pick = lastQuals.get(0);
+            if (pick != null) {
+                Log.i("sajo-play", "resolved from download page " + heightOf(pick) + "p");
+                return new String[]{pick[0], pick[1]};
+            }
+        }
         if (lastErr.isEmpty()) lastErr = "مفيش سيرفر شغال";
         Log.i("sajo-play", "FAIL all " + lastErr + " " + watchUrl);
         return null;
