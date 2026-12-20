@@ -1046,9 +1046,16 @@ public class MainActivity extends Activity {
         }
         if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_GUIDE) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                if (atHome()) web.evaluateJavascript("window.tileMenuFocused&&tileMenuFocused()", null);
+                if (atHome() && pagePlayer) web.evaluateJavascript("window.__sajoPmenu&&__sajoPmenu()", null);   /* sajo-pmenu */
+                else if (atHome()) web.evaluateJavascript("window.tileMenuFocused&&tileMenuFocused()", null);
                 else showSiteMenu();
             }
+            return true;
+        }
+        /* sajo-pmenu: the quality/subtitle/speed panel takes OK and the arrows while it is open */
+        if (pmenuOpen && atHome()) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN
+                    && (e.getRepeatCount() == 0 || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) ytJsKey(code);
             return true;
         }
         // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
@@ -1582,6 +1589,7 @@ public class MainActivity extends Activity {
     private boolean fsPage = false;
     /** إحنا في وضع المشاهدة: إما اللاعب مكبّر بتاعنا أو الصفحة نفسها في فول سكرين */
     private volatile boolean pagePlayer = false;   /* sajo-media: a player is open in the page */
+    private volatile boolean pmenuOpen = false;    /* sajo-pmenu: quality/subtitle/speed panel is open */
     /** sajo-selftest: true only when the emulator gate started the app with -e selftest 1. */
     private boolean isSelftest() {
         Intent in = getIntent();
@@ -3690,11 +3698,37 @@ public class MainActivity extends Activity {
         holdCpu(false);
     }
 
+    /* sajo-pip: on the phone, Home while our player is playing shrinks it to a floating
+       window (picture-in-picture) instead of stopping the film. The box never does this. */
+    private volatile boolean inPip = false;
+
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (isTv || !pagePlayer || Build.VERSION.SDK_INT < 26) return;
+        try {
+            android.app.PictureInPictureParams.Builder b = new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9));
+            if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(true);
+            if (enterPictureInPictureMode(b.build())) {
+                inPip = true;
+                Log.i("sajo-pip", "entered");
+            }
+        } catch (Throwable t) { Log.i("sajo-pip", "ERR " + t); }
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean isInPip, android.content.res.Configuration cfg) {
+        super.onPictureInPictureModeChanged(isInPip, cfg);
+        inPip = isInPip;
+        Log.i("sajo-pip", isInPip ? "on" : "off");
+        if (!isInPip && activityPaused) web.onPause();   /* the floating window was closed */
+    }
+
     @Override protected void onPause() {
         super.onPause();
         activityPaused = true;
         if (castCtx != null) castCtx.getSessionManager().removeSessionManagerListener(castListener, CastSession.class);
-        if (ytBackground()) keepPlaying();
+        if (inPip) { /* the film keeps playing in the floating window */ }
+        else if (ytBackground()) keepPlaying();
         else web.onPause();
     }
     private volatile boolean bgPlay = false;
@@ -4776,7 +4810,11 @@ public class MainActivity extends Activity {
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
         @JavascriptInterface
-        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); }
+        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) { pmenuOpen = false; runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); } }
+
+        /** sajo-pmenu: while the panel is open the remote drives it, not the video */
+        @JavascriptInterface
+        public void pmenuState(int on) { pmenuOpen = (on == 1); }
 
         /** sajo-osd: the page tells the app what our player's control bar shows (see osdSet). */
         @JavascriptInterface
@@ -4817,14 +4855,14 @@ public class MainActivity extends Activity {
             if (watchUrl == null || !watchUrl.startsWith("http") || watchUrl.toLowerCase().endsWith(".mp4")) { answer.a("", "مفيش صفحة"); return; }
             runOnUiThread(() -> {
                 if (playReq != id) return;
-                SajoSniff.start(MainActivity.this, root, adblock, watchUrl, web.getSettings().getUserAgentString(), 13000, (media, hd, why) -> {
+                SajoSniff.start(MainActivity.this, root, adblock, watchUrl, web.getSettings().getUserAgentString(), 13000, (media, hd, why, subs) -> {
                     if (media == null) { answer.a("", why); return; }
                     if ("mpd".equals(why)) { answer.a("", "صيغة الفيديو مش مدعومة"); return; }
                     new Thread(() -> {
                         java.util.Map<String, String> sess = hd == null ? new java.util.HashMap<>() : hd;
                         String bad = SajoPlay.check(media, sess);
                         if (!bad.isEmpty()) { answer.a("", bad); return; }
-                        answer.a(SajoPlay.playCaptured(media, sess), "sniff-" + why);
+                        answer.a(SajoPlay.playCaptured(media, sess, subs), "sniff-" + why);
                     }).start();
                 });
             });
@@ -4848,6 +4886,13 @@ public class MainActivity extends Activity {
         /** sajo-play3: why the last play attempt failed, for the message on screen. */
         @JavascriptInterface
         public String playError() { return SajoPlay.lastErr == null ? "" : SajoPlay.lastErr; }
+
+        /** sajo-pmenu: subtitle files and quality files for the film that is playing (JSON) */
+        @JavascriptInterface
+        public String playSubs() { try { return SajoPlay.playSubsJson(); } catch (Throwable t) { return "[]"; } }
+
+        @JavascriptInterface
+        public String playQualities() { try { return SajoPlay.playQualsJson(); } catch (Throwable t) { return "[]"; } }
 
         /** sajo-dl: download what our player plays (or what the sniff found for a watch page) into the app */
         @JavascriptInterface

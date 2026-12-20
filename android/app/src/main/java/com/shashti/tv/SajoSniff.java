@@ -32,7 +32,7 @@ import java.util.Map;
  */
 final class SajoSniff {
 
-    interface Done { void got(String media, Map<String, String> headers, String why); }
+    interface Done { void got(String media, Map<String, String> headers, String why, java.util.List<String> subs); }
 
     private static SajoSniff cur;
 
@@ -47,6 +47,9 @@ final class SajoSniff {
     private String startHost;
     private String mp4;
     private Map<String, String> mp4Hdr;
+    /* sajo-pmenu: subtitle files the site's player asked for, for our player's subtitle menu */
+    private final java.util.List<String> subs =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
 
     /* runs in every frame of the hidden page: keep it silent, and press "play" for it */
     private static final String AUTO_JS =
@@ -151,6 +154,10 @@ final class SajoSniff {
         int q = path.indexOf('?');
         if (q > 0) path = path.substring(0, q);
         if (isAd(low)) return;
+        if (path.endsWith(".vtt") || path.endsWith(".srt")) {   /* sajo-pmenu */
+            synchronized (subs) { if (!subs.contains(u) && subs.size() < 6) { subs.add(u); Log.i("sajo-play", "sniff sub " + u); } }
+            return;
+        }
         final Map<String, String> copy = hd == null ? new HashMap<>() : new HashMap<>(hd);
         if (path.endsWith(".m3u8") || path.endsWith(".mpd") || low.contains(".m3u8?") || low.contains("mpegurl")) {
             Log.i("sajo-play", "sniff got stream " + u);
@@ -181,7 +188,9 @@ final class SajoSniff {
         }
         Log.i("sajo-play", "sniff end " + why + " " + (media == null ? "-" : media));
         if (report && cb != null) {
-            try { cb.got(media, hd, why); } catch (Throwable t) { Log.i("sajo-play", "sniff cb ERR " + t); }
+            java.util.List<String> got;
+            synchronized (subs) { got = new java.util.ArrayList<>(subs); }
+            try { cb.got(media, hd, why, got); } catch (Throwable t) { Log.i("sajo-play", "sniff cb ERR " + t); }
         }
     }
 }

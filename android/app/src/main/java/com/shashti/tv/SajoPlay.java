@@ -117,6 +117,115 @@ public final class SajoPlay {
     private static final String MP4_RX = "(https?://[^\"'<>]+\\.mp4[^\"'<>]*)";
     private static final String GW_RX = "(https?://[^\"'<>\\s]*player-gateway[^\"'<>\\s]*)";
     private static final String IFRAME_RX = "<iframe[^>]+src=\"([^\"]+)\"";
+    /* sajo-pmenu: sidecar subtitles and the other quality files a page offers, kept for the
+       player's quality/subtitle menu (the page asks for them through playSubs/playQualities) */
+    private static final String SUB_RX = "(https?://[^\"'<>\\s]+\\.(?:vtt|srt)(?:\\?[^\"'<>\\s]*)?)";
+    private static final java.util.List<String[]> lastSubs =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String[]>());   /* {url, referer, sessionId} */
+    private static final java.util.List<String[]> lastQuals =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String[]>());  /* {url, referer} */
+
+    private static void collectMenu(String html, String referer, String host) {
+        if (html == null || html.isEmpty()) return;
+        for (String raw : pickAll(html, SUB_RX)) {
+            String u = urlSafe(absUrl(raw, host));
+            synchronized (lastSubs) {
+                boolean seen = false;
+                for (String[] s : lastSubs) if (s[0].equals(u)) { seen = true; break; }
+                if (!seen && lastSubs.size() < 6) { lastSubs.add(new String[]{u, referer, ""}); Log.i("sajo-play", "sub found " + u); }
+            }
+        }
+        for (String raw : pickAll(html, MP4_RX)) {
+            String u = urlSafe(raw);
+            synchronized (lastQuals) {
+                boolean seen = false;
+                for (String[] s : lastQuals) if (s[0].equals(u)) { seen = true; break; }
+                if (!seen && lastQuals.size() < 8) lastQuals.add(new String[]{u, referer});
+            }
+        }
+    }
+
+    private static String subLang(String u) {
+        String low = u.toLowerCase();
+        if (low.contains("arab") || low.contains("/ar.") || low.contains("_ar") || low.contains("-ar") || low.contains("ara")) return "ar";
+        if (low.contains("english") || low.contains("/en.") || low.contains("_en") || low.contains("-en") || low.contains("eng")) return "en";
+        return "";
+    }
+
+    /** [{u,label,lang}] — subtitle files for the film that is playing, served from the app's own address */
+    public static String playSubsJson() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            synchronized (lastSubs) {
+                int n = 0;
+                for (String[] s : lastSubs) {
+                    String sid = s.length > 2 ? s[2] : "";
+                    if (sid == null || sid.isEmpty()) {
+                        java.util.Map<String, String> sess = new java.util.HashMap<>();
+                        if (s[1] != null && !s[1].isEmpty()) sess.put("Referer", s[1]);
+                        synchronized (SESS) { sid = "s" + (++sessSeq); SESS.put(sid, sess); }
+                        if (s.length > 2) s[2] = sid;
+                    }
+                    String lang = subLang(s[0]);
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("u", pageUrl(s[0], sid, false));
+                    o.put("lang", lang);
+                    o.put("label", "ar".equals(lang) ? "عربي" : "en".equals(lang) ? "English" : "ترجمة " + (++n));
+                    a.put(o);
+                }
+            }
+        } catch (Throwable t) { Log.i("sajo-play", "subs json ERR " + t); }
+        return a.toString();
+    }
+
+    /** [{u,label,h}] — the quality files the page offered, best first, through the local proxy */
+    public static String playQualsJson() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            int port = startProxy();
+            java.util.List<String[]> copy;
+            synchronized (lastQuals) { copy = new java.util.ArrayList<>(lastQuals); }
+            copy.sort((x, y) -> Integer.compare(qualityOf(y[0]), qualityOf(x[0])));
+            java.util.Set<Integer> seenH = new java.util.HashSet<>();
+            for (String[] s : copy) {
+                int h = qualityOf(s[0]);
+                if (h > 0 && !seenH.add(h)) continue;   /* one file per quality */
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("u", "http://127.0.0.1:" + port + "/v?u=" + URLEncoder.encode(s[0], "UTF-8")
+                        + "&r=" + URLEncoder.encode(s[1] == null ? "" : s[1], "UTF-8"));
+                o.put("h", h);
+                o.put("label", h > 0 ? h + "p" : "جودة تانية");
+                a.put(o);
+                if (a.length() >= 6) break;
+            }
+        } catch (Throwable t) { Log.i("sajo-play", "quals json ERR " + t); }
+        return a.toString();
+    }
+
+    private static int qualityOf(String u) {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(2160|1440|1080|720|576|480|360|240)p?[^0-9]").matcher(u.toLowerCase() + " ");
+            if (m.find()) return Integer.parseInt(m.group(1));
+        } catch (Throwable ignored) { }
+        return 0;
+    }
+
+    static boolean isSub(String url) {
+        if (url == null) return false;
+        String p = url.toLowerCase();
+        int q = p.indexOf('?');
+        if (q > 0) p = p.substring(0, q);
+        return p.endsWith(".vtt") || p.endsWith(".srt");
+    }
+
+    /** an .srt file as WebVTT (the only subtitle format a <track> reads) */
+    static String toVtt(String body, String url) {
+        if (body == null) return "WEBVTT\n\n";
+        String b = body.replace("\uFEFF", "").trim();
+        if (b.startsWith("WEBVTT")) return b + "\n";
+        b = b.replaceAll("(\\d{2}:\\d{2}:\\d{2}),(\\d{3})", "$1.$2");
+        return "WEBVTT\n\n" + b + "\n";
+    }
 
     private static String urlSafe(String u) {
         if (u == null) return "";
@@ -148,11 +257,13 @@ public final class SajoPlay {
 
     private static String[] tryPage(String html, String referer, String host, int depth) {
         if (html == null || html.isEmpty()) return null;
+        collectMenu(html, referer, host);   /* sajo-pmenu */
         String[] got = tryFiles(pickAll(html, MP4_RX), referer, depth == 0 ? "page" : ("iframe" + depth));
         if (got != null) return got;
         for (String gw : pickAll(html, GW_RX)) {
             String gwHtml = get(absUrl(gw, host), referer, 15000, 20000);
             if (gwHtml.isEmpty()) { lastErr = "السيرفر مش بترد"; continue; }
+            collectMenu(gwHtml, referer, host);   /* sajo-pmenu */
             got = tryFiles(pickAll(gwHtml, MP4_RX), referer, "gateway");
             if (got != null) return got;
             if (lastErr.isEmpty()) lastErr = "مفيش ملف في السيرفر";
@@ -174,6 +285,8 @@ public final class SajoPlay {
     /** returns {mp4, referer} or null, and leaves the reason in lastErr */
     public static String[] resolve(String watchUrl) {
         lastErr = "";
+        synchronized (lastSubs) { lastSubs.clear(); }   /* sajo-pmenu: this film's menu only */
+        synchronized (lastQuals) { lastQuals.clear(); }
         if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
         if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{urlSafe(watchUrl), watchUrl};   /* sajo-selftest: a direct video file */
         String host = "https://myseed.tv";
@@ -270,10 +383,25 @@ public final class SajoPlay {
 
     /** a local url for a stream caught from the page: /m.m3u8?.. for a list (hls), /v?.. for a file */
     public static String playCaptured(String media, java.util.Map<String, String> sess) {
+        return playCaptured(media, sess, null);
+    }
+
+    /** sajo-pmenu: the same, with the subtitle files the hidden page asked for */
+    public static String playCaptured(String media, java.util.Map<String, String> sess, java.util.List<String> subs) {
         int port = startProxy();
         if (port <= 0) return "";
         String id;
         synchronized (SESS) { id = "s" + (++sessSeq); SESS.put(id, sess == null ? new java.util.HashMap<String, String>() : sess); }
+        if (subs != null && !subs.isEmpty()) {
+            synchronized (lastSubs) {
+                for (String u : subs) {
+                    boolean seen = false;
+                    for (String[] s : lastSubs) if (s[0].equals(u)) { seen = true; break; }
+                    if (!seen && lastSubs.size() < 6) lastSubs.add(new String[]{u, "", id});
+                }
+            }
+            Log.i("sajo-play", "subs caught=" + subs.size());
+        }
         boolean list = isList(media, null);
         return list ? pageUrl(media, id, true) : localUrl(port, media, id, false);
     }
@@ -321,6 +449,19 @@ public final class SajoPlay {
                 Log.i("sajo-play", "hls code=" + code + " " + u);
                 c.disconnect();
                 return new android.webkit.WebResourceResponse("text/plain", "utf-8", code, "Error", rh, new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            if (isSub(u)) {   /* sajo-pmenu: a subtitle file, .srt turned into WebVTT for the <track> */
+                InputStream lb = c.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] bb = new byte[16384];
+                int k;
+                while (bo.size() < 4000000 && (k = lb.read(bb)) > 0) bo.write(bb, 0, k);
+                lb.close();
+                c.disconnect();
+                String out = toVtt(bo.toString("UTF-8"), u);
+                Log.i("sajo-play", "sub code=" + code + " len=" + out.length() + " " + u);
+                return new android.webkit.WebResourceResponse("text/vtt", "utf-8", 200, "OK", rh,
+                        new java.io.ByteArrayInputStream(out.getBytes("UTF-8")));
             }
             if (path.endsWith("/m.m3u8") || isList(u, ct)) {
                 InputStream lb = c.getInputStream();
@@ -467,6 +608,19 @@ public final class SajoPlay {
             applyHeaders(c, u, sess, r);
             if (!range.isEmpty()) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
+            if (isSub(u) && code < 400) {   /* sajo-pmenu */
+                InputStream lb = c.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] bb = new byte[16384];
+                int k;
+                while (bo.size() < 4000000 && (k = lb.read(bb)) > 0) bo.write(bb, 0, k);
+                lb.close();
+                c.disconnect();
+                byte[] outb = toVtt(bo.toString("UTF-8"), u).getBytes("UTF-8");
+                write(s.getOutputStream(), "HTTP/1.1 200 OK\r\nContent-Type: text/vtt; charset=utf-8\r\n"
+                        + "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nContent-Length: " + outb.length + "\r\nConnection: close\r\n\r\n", outb);
+                return;
+            }
             if (path.startsWith("/m.m3u8") || isList(u, c.getContentType())) {
                 /* sajo-sniff: a playlist — its addresses are rewritten so every piece comes back through here */
                 InputStream lb = code >= 400 ? null : c.getInputStream();
