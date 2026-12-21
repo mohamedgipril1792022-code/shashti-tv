@@ -13,7 +13,7 @@ def get(u, ref=None, rng=None):
         return str(e), u, {}, b''
 L = json.load(open('diag/list.json'))
 out = open('out/res-page.txt', 'w')
-for w in [L[0], L[23]]:
+for w in [L[0]]:
     st, fu, hd, b = get(w, w); s = b.decode('utf8', 'ignore')
     out.write('#### WATCH %s %s len %d\n' % (w, st, len(s)))
     seen = []
@@ -24,11 +24,13 @@ for w in [L[0], L[23]]:
         out.write('SN %s\n' % re.sub(r'\s+', ' ', s[max(0, k - 400):k + 500]))
         if len(seen) > 14: break
     # the third-party/js files the page loads, for the quality script
+    for m in list(re.finditer(r'admin-ajax|wp-json|ajaxurl|qualities__list', s))[:8]:
+        out.write('AJ %s\n' % re.sub(r'\s+', ' ', s[max(0, m.start() - 300):m.start() + 400]))
     js = [x for x in re.findall(r'<script[^>]+src="([^"]+)"', s) if 'myseed' in x]
     out.write('JS %s\n' % js)
     for j in js:
-        if re.search(r'player|watch|quality|single|main|custom', j):
+        if True:
             st2, fu2, h2, b2 = get(j, w); t = b2.decode('utf8', 'ignore')
-            for m in list(re.finditer(r'quality|vids\.php|data-quality', t))[:6]:
+            for m in list(re.finditer(r'qualities__list|data-quality|data-qu\b|getServers|admin-ajax|ajaxurl|watch_servers|servers__list', t))[:12]:
                 out.write('JSN %s: %s\n' % (j[-60:], re.sub(r'\s+', ' ', t[max(0, m.start() - 300):m.start() + 400])))
 out.close(); print(open('out/res-page.txt').read()[:2000])
