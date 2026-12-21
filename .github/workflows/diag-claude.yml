@@ -26,23 +26,33 @@ jobs:
             chunk: keys
     steps:
       - uses: actions/checkout@v4
+      - name: Only the listed machines (diag/only), when that file names any
+        id: only
+        run: |
+          me="${{ matrix.build }}-${{ matrix.chunk }}"
+          if [ -s diag/only ] && ! grep -qw -- "$me" diag/only; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - name: KVM
+        if: steps.only.outputs.skip == '0'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Which build run
+        if: steps.only.outputs.skip == '0'
         id: runid
         run: echo "id=$(cat diag/run-${{ matrix.build }})" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: steps.only.outputs.skip == '0'
         with:
           name: shashti-tv-apk
           run-id: ${{ steps.runid.outputs.id }}
           github-token: ${{ github.token }}
           path: fromrun
       - name: Get the APK
+        if: steps.only.outputs.skip == '0'
         run: cp fromrun/shashti-tv.apk app.apk; ls -l app.apk; mkdir -p out
       - uses: reactivecircus/android-emulator-runner@v2
+        if: steps.only.outputs.skip == '0'
         env:
           CHUNK: ${{ matrix.chunk }}
           BUILD: ${{ matrix.build }}
@@ -54,10 +64,11 @@ jobs:
           disk-size: 4096M
           script: bash diag/walk.sh
       - uses: softprops/action-gh-release@v2
-        if: always()
+        if: always() && steps.only.outputs.skip == '0'
         with:
           tag_name: claude-diag
           name: claude diag shots
           prerelease: true
           make_latest: false
           files: out/res-*
+          fail_on_unmatched_files: false

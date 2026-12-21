@@ -15,22 +15,26 @@ step keys
 ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart $O/long.mp4 && ls -l $O/long.mp4
 A shell setprop debug.shashti.tv 1; A logcat -c
 st "http://10.0.2.2:8000/long.mp4"; sleep 30
+A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-1start.png >/dev/null
 K(){ echo "KEY $*"; A shell input keyevent "$@"; sleep 3; }
-K 23; K 23; K 22; K 22; K 21
-echo "KEY hold 22"; A shell input keyevent --duration 3000 22 || A shell input keyevent --longpress 22; sleep 3
-K 19; K 21; K 23; K 20
+K 23; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-2ok.png >/dev/null
+K 23; K 22; K 22; K 21
+echo "KEY hold 22"; A emu event send EV_KEY:KEY_RIGHT:1; sleep 2.5; A emu event send EV_KEY:KEY_RIGHT:0; sleep 3
+K 19; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-3up.png >/dev/null
+K 21; K 23; K 20
 A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/keys.png >/dev/null
-A logcat -d -s SajoV2:I sajo-key:I | grep -E "PKEY|PACT|sajo-key" | cut -c1-260 | sed 's/^/KEYS: /' | tee -a $R
-rm -f $O/long.mp4; cp $O/keys.png $O/res-keys.png 2>/dev/null
+A logcat -d -s SajoV2:I sajo-key:I sajo-play:I AndroidRuntime:E ActivityTaskManager:I | grep -vE "sajo-key.* a=1 " | cut -c1-260 | sed 's/^/KEYS: /' | tee -a $R
+rm -f $O/long.mp4; cp $O/keys.png $O/res-keys-4end.png 2>/dev/null
 else
 step batch
 st "http://10.0.2.2:8000/list.json#sajobatch"
-bad=0
+bad=0; DEAD=0
 for i in $(seq 1 40); do sleep 15
-  if timeout 60 "$ADB" logcat -d -s SajoV2:I sajo-play:I > $O/live.new 2>/dev/null && [ -s $O/live.new ]; then mv $O/live.new $O/live.txt; bad=0; else bad=$((bad+1)); echo "ADB SLOW at $i ($bad)"; [ $bad -ge 4 ] && { echo "ADB DEAD at $i"; break; }; continue; fi
+  if timeout 60 "$ADB" logcat -d -s SajoV2:I sajo-play:I > $O/live.new 2>/dev/null && [ -s $O/live.new ]; then mv $O/live.new $O/live.txt; bad=0; else bad=$((bad+1)); echo "ADB SLOW at $i ($bad)"; [ $bad -ge 4 ] && { echo "ADB DEAD at $i"; DEAD=1; break; }; continue; fi
   echo "PROG $i $(grep -c 'BATCH ' $O/live.txt) $(grep 'BATCH ' $O/live.txt | tail -1 | cut -c1-200)"; grep -q "BATCH done" $O/live.txt && break
 done
 grep -E "BATCH" $O/live.txt | cut -c1-300 | sed 's/^/RES: /' | tee -a $R; echo "LIST $(cat $O/list.json)" >> $R
 grep -E "sajo-play" $O/live.txt | cut -c1-260 | tail -60 | sed "s/^/PLAY: /" >> $R
 fi
 kill $MOCK 2>/dev/null; ls $O
+[ "$CHUNK" = keys ] || grep -q "BATCH done" $R || exit 1
