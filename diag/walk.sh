@@ -19,7 +19,8 @@ A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-1start.png 
 K(){ echo "KEY $*"; A shell input keyevent "$@"; sleep 3; }
 K 23; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-2ok.png >/dev/null
 K 23; K 22; K 22; K 21
-echo "KEY hold 22"; A emu event send EV_KEY:KEY_RIGHT:1; sleep 2.5; A emu event send EV_KEY:KEY_RIGHT:0; sleep 3
+echo "KEY hold 22"; DEV=$(A shell getevent -pl 2>/dev/null | tr -d '\r' | awk '/add device/{d=$4} /KEY_RIGHT/{print d; exit}'); echo "DEV $DEV"
+if [ -n "$DEV" ]; then A shell "sendevent $DEV 1 106 1; sendevent $DEV 0 0 0; sleep 2.5; sendevent $DEV 1 106 0; sendevent $DEV 0 0 0"; else A shell input keyevent --longpress 22; fi; sleep 3
 K 19; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-3up.png >/dev/null
 K 21; K 23; K 20
 A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/keys.png >/dev/null
