@@ -8,8 +8,8 @@ def get(u):
     except Exception as e:
         return ''
 B = 'https://myseed.sbs'
-cats = ['/category/netflix/netflix-movies/', '/category/arabic-movies/', '/category/foreign-movies/',
-        '/category/turkish-series/', '/category/arabic-series/', '/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%85%d8%b5%d8%b1%d9%8a%d9%87/']
+cats = ['/category/netflix/netflix-movies/', '/category/arabic-movies/', '/category/foreign-movies/', '/category/indian-movies/',
+        '/category/netflix/netflix-series/', '/category/turkish-series/', '/category/arabic-series/', '/category/foreign-series/']
 per = int(sys.argv[1]) if len(sys.argv) > 1 else 5
 out = []
 for c in cats:
@@ -23,7 +23,7 @@ for c in cats:
         m = re.search(r'<a[^>]+class="[^"]*watch__btn[^"]*"[^>]+href="([^"]+)"', p) or re.search(r'href="([^"]+)"[^>]+class="[^"]*watch__btn', p)
         if m:
             out.append(html.unescape(m.group(1))); n += 1
-    print('CAT', c, 'links', len(links), 'taken', n)
+    print('CAT', c, 'len', len(s), 'links', len(links), 'taken', n, 'blocks', s.count('movie__block'))
 json.dump(out, open('out/list.json', 'w'))
 print('LIST', len(out))
 for u in out: print('W', u)
