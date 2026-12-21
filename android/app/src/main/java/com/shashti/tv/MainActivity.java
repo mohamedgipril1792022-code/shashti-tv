@@ -485,6 +485,7 @@ public class MainActivity extends Activity {
                 WebView tmp = new WebView(MainActivity.this);
                 final boolean[] done = {false};
                 tmp.setWebViewClient(new WebViewClient() {
+                    @Override public boolean onRenderProcessGone(WebView gv, android.webkit.RenderProcessGoneDetail gd) { try { android.util.Log.i("sajo-play", "hidden page renderer gone"); } catch (Throwable ignored) { } return true; }   /* sajo-gone: a page that falls over must not close Sajo */
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView t, WebResourceRequest r) {
                         if (!done[0]) { done[0] = true; newWindow(r.getUrl().toString(), gesture); }
@@ -656,6 +657,7 @@ public class MainActivity extends Activity {
             bs.setSupportMultipleWindows(true);
             bgTab.setWebChromeClient(new WebChromeClient());
             bgTab.setWebViewClient(new WebViewClient() {
+                @Override public boolean onRenderProcessGone(WebView gv, android.webkit.RenderProcessGoneDetail gd) { try { android.util.Log.i("sajo-play", "hidden page renderer gone"); } catch (Throwable ignored) { } return true; }   /* sajo-gone: a page that falls over must not close Sajo */
                 @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                     String sc = r.getUrl().getScheme();
                     return !"http".equals(sc) && !"https".equals(sc);

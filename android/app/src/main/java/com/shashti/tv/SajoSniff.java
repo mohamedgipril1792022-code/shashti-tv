@@ -108,6 +108,7 @@ final class SajoSniff {
             @Override public boolean onJsConfirm(WebView v, String u, String msg, android.webkit.JsResult r) { r.cancel(); return true; }
         });
         w.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView gv, android.webkit.RenderProcessGoneDetail gd) { try { android.util.Log.i("sajo-play", "hidden page renderer gone"); } catch (Throwable ignored) { } return true; }   /* sajo-gone: a page that falls over must not close Sajo */
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
