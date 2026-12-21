@@ -260,25 +260,9 @@
   #player video{flex:1; min-height:0; width:100%; background:#000; object-fit:contain}
   #player.full .pbar{display:none}
   #player.full video,#player.full iframe{position:fixed; inset:0; width:100vw; height:100vh}
-  #player .pbar{display:flex; gap:12px; padding:10px 14px; background:#0b0f14; justify-content:space-between; align-items:center; flex-wrap:wrap}
+  #player .pbar{display:flex; gap:12px; padding:10px 14px; background:#0b0f14; justify-content:space-between; align-items:center}
   #player .pbar button{background:var(--row); color:var(--ink); border:2px solid transparent; border-radius:12px;
     padding:10px 18px; font-size:16px; font-family:inherit; cursor:pointer}
-  #player .pbar button.focus{border-color:var(--accent)}
-  /* sajo-pmenu: quality / subtitles / speed, one panel the remote walks with up/down (Up opens it) */
-  #pmenu{position:fixed; top:0; bottom:0; inset-inline-start:0; width:min(420px,88vw); z-index:90;
-    background:rgba(8,12,18,.96); color:#fff; padding:26px 22px; overflow-y:auto; direction:rtl;
-    box-shadow:0 0 60px rgba(0,0,0,.7)}
-  #pmenu h2{margin:18px 0 10px; font-size:20px; color:var(--gold)}
-  #pmenu h2:first-child{margin-top:0}
-  #pmenu button{display:flex; width:100%; justify-content:space-between; align-items:center; gap:12px;
-    background:rgba(255,255,255,.06); color:#fff; border:2px solid transparent; border-radius:12px;
-    padding:13px 16px; margin:0 0 8px; font-size:18px; font-family:inherit; cursor:pointer; text-align:right}
-  #pmenu button.focus{border-color:var(--accent); background:rgba(224,6,19,.18)}
-  #pmenu button .chk{color:#37c46f; font-weight:700}
-  #pmenu .hint{color:#93a3b8; font-size:15px; line-height:1.6; margin-top:14px}
-  /* sajo-subs: readable captions on a TV, bigger when he asks for it in the menu */
-  #player video::cue{background:rgba(0,0,0,.78); color:#fff; font-size:26px; line-height:1.45}
-  #player.subbig video::cue{font-size:38px}
   /* sajo-osd: our player's control bar — title on top, pause sign in the middle, time and progress at the bottom */
   #player .osd{display:none}
   #player.full .osd{display:block; position:fixed; top:0; left:0; right:0; bottom:0; z-index:3; pointer-events:none; opacity:0; transition:opacity .25s; color:#fff}
@@ -293,10 +277,6 @@
   #player .osd .omid:before{left:38px}
   #player .osd .omid:after{right:38px}
   #player .osd .obot{position:absolute; left:0; right:0; bottom:0; padding:80px 48px 30px; background:linear-gradient(transparent,rgba(0,0,0,.85))}
-  #player .osd .ochips{direction:rtl; display:flex; gap:12px; justify-content:center; margin-bottom:14px; pointer-events:auto}
-  #player .osd .ochip{background:rgba(0,0,0,.55); color:#fff; border:2px solid rgba(255,255,255,.35);
-    border-radius:999px; padding:8px 20px; font-size:19px; font-weight:700}
-  #player .osd .ochip.focus{border-color:var(--accent); background:rgba(224,6,19,.35)}
   #player .osd .omsg{direction:rtl; text-align:center; font-size:22px; font-weight:700; min-height:30px; margin-bottom:12px; text-shadow:0 2px 6px #000}
   #player .osd .obar{direction:ltr; position:relative; height:8px; border-radius:4px; background:rgba(255,255,255,.25)}
   #player .osd .obar i{position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:rgba(255,255,255,.35)}
@@ -386,7 +366,7 @@
     clearTimeout(d._t); d._t = setTimeout(function(){ d.classList.remove('on'); }, 2600);
     log('toast ' + m);
   }
-  function base(){ return (LS.getItem('v2base') || 'https://myseed.sbs').replace('myseed.tv', 'myseed.sbs').replace(/\/+$/, ''); }   /* sajo-sniff2: the site moved tv -> sbs */
+  function base(){ return (LS.getItem('v2base') || 'https://myseed.tv').replace(/\/+$/, ''); }
   function fontScale(){ return parseFloat(LS.getItem('v2font') || '1') || 1; }
   function jget(k, d){ try { return JSON.parse(LS.getItem(k) || 'null') || d; } catch(e){ return d; } }
   function jset(k, v){ try { LS.setItem(k, JSON.stringify(v)); } catch(e){} }
@@ -651,7 +631,7 @@
   /* ---------- مواقعي: قايمة المواقع اللي في التطبيق زي ما هي ---------- */
   var OUR_SITES = [
     ['يلا شوت', 'https://www.ysscores.com/ar/home'],
-    ['عرب سيد', 'https://myseed.sbs/'],
+    ['عرب سيد', 'https://myseed.tv/'],
     ['ايجي ديد', 'https://egydeead.net/'],
     ['توب سينما', 'https://topcineema.com/'],
     ['تكتك سينما', 'https://www.tuktukcinemas.com/'],
@@ -1404,330 +1384,13 @@
 
     setFocus(document.getElementById('q').closest('.search'));
     cur = { r:0, i:0 };
-    log('home rows=' + rows.length + ' cont=' + cw.length + ' follow=' + fl.length + ' mine=' + ms.length + ' phone=' + PHONE);
+    log('home rows=' + rows.length + ' cont=' + cw.length + ' follow=' + fl.length + ' similar=' + sim.length + ' mine=' + ms.length + ' phone=' + PHONE);
   }
 
   /* ---------- صفحة العمل ---------- */
   /* ---------- مشغلنا: بروكسي محلي بيحط Referer ويمرّر Range ---------- */
   var PL = null;
   var PLAYCTX = null;   /* sajo-cw2: what is playing — its continue-watching key, picture and name */
-
-  /* ---------- sajo-pmenu: الجودة والترجمة والسرعة ----------
-     HLS: the levels and subtitle renditions hls.js found in the list.
-     MP4: the other quality files the page offered, plus sidecar .vtt/.srt subtitles
-     the app caught from the page (Android.playSubs / playQualities). Choices are
-     remembered (v2quality / v2sub / v2speed) and applied to the next film too;
-     with no saved subtitle choice an Arabic track turns itself on. */
-  function pqPref(){ return LS.getItem('v2quality') || 'auto'; }
-  function psubPref(){ return LS.getItem('v2sub') || ''; }   /* '' = auto (Arabic if there is one) */
-  function pspeedPref(){ var s = parseFloat(LS.getItem('v2speed') || '1'); return (s >= 0.5 && s <= 2) ? s : 1; }
-  function arNum(n){ return String(n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
-  function qLabel(h){ return h ? arNum(h) + 'p' : 'جودة'; }
-  function subName(t){
-    var n = String((t && (t.name || t.label)) || '').trim(), l = String((t && (t.lang || t.language)) || '').toLowerCase();
-    if(/^(ar|ara|arabic)/.test(l) || /arab|عربي|العربية/i.test(n)) return 'عربي';
-    if(/^(en|eng|english)/.test(l) || /english/i.test(n)) return 'English';
-    return n || l || 'ترجمة';
-  }
-  function isArSub(t){
-    var n = String((t && (t.name || t.label)) || ''), l = String((t && (t.lang || t.language)) || '').toLowerCase();
-    return /^(ar|ara|arabic)/.test(l) || /arab|عربي|العربية/i.test(n);
-  }
-  function pVideo(){ return PL ? PL.querySelector('video') : null; }
-  function pHls(){ var v = pVideo(); return v ? (v.__hls || null) : null; }
-  function sideTracks(v){
-    var out = [];
-    try { for(var i = 0; i < v.textTracks.length; i++){ var t = v.textTracks[i]; if(t.__side) out.push(t); } } catch(e){}
-    return out;
-  }
-  function addSideSubs(p, v){
-    var list = [];
-    try { if(window.Android && Android.playSubs) list = JSON.parse(Android.playSubs() || '[]'); } catch(e){ list = []; }
-    if(!list || !list.length) return;
-    list.slice(0, 6).forEach(function(s, i){
-      if(!s || !s.u) return;
-      var tr = document.createElement('track');
-      tr.kind = 'subtitles'; tr.label = s.label || ('ترجمة ' + (i + 1)); tr.srclang = s.lang || '';
-      tr.src = s.u; tr.__side = 1;
-      v.appendChild(tr);
-      try { if(v.textTracks[i]) v.textTracks[v.textTracks.length - 1].__side = 1; } catch(e){}
-    });
-    /* the TextTrack objects appear once the track elements are in; mark ours by label order */
-    try {
-      var els = v.querySelectorAll('track'), k = 0;
-      for(var j = 0; j < v.textTracks.length && k < els.length; j++){
-        if(v.textTracks[j].label === els[k].label){ v.textTracks[j].__side = 1; k++; }
-      }
-    } catch(e){}
-    log('subs sidecar=' + list.length);
-    setTimeout(function(){ applySubPref(); pmenuLabels(); }, 600);
-  }
-  function applySubPref(){
-    var v = pVideo(); if(!v) return;
-    var h = pHls(), pref = psubPref();
-    var htracks = (h && h.subtitleTracks) ? h.subtitleTracks : [];
-    var sides = sideTracks(v);
-    function off(){
-      try { if(h){ h.subtitleTrack = -1; h.subtitleDisplay = false; } } catch(e){}
-      sides.forEach(function(t){ try { t.mode = 'hidden'; } catch(e){} });
-    }
-    if(pref === 'off'){ off(); return; }
-    var i, t;
-    if(pref.indexOf('hls:') === 0 || pref.indexOf('side:') === 0){
-      var want = pref.slice(pref.indexOf(':') + 1);
-      if(pref.indexOf('hls:') === 0){
-        for(i = 0; i < htracks.length; i++){ if(subName(htracks[i]) === want || String(htracks[i].lang || '') === want){
-          try { h.subtitleDisplay = true; h.subtitleTrack = htracks[i].id; } catch(e){}
-          sides.forEach(function(x){ try { x.mode = 'hidden'; } catch(e){} });
-          return;
-        } }
-      } else {
-        for(i = 0; i < sides.length; i++){ if(subName(sides[i]) === want || String(sides[i].language || '') === want){
-          try { if(h){ h.subtitleTrack = -1; h.subtitleDisplay = false; } } catch(e){}
-          sides.forEach(function(x){ try { x.mode = (x === sides[i]) ? 'showing' : 'hidden'; } catch(e){} });
-          return;
-        } }
-      }
-      return;   /* the remembered track is not in this film: leave whatever is on */
-    }
-    /* auto: Arabic on, if this film has it */
-    for(i = 0; i < htracks.length; i++){ if(isArSub(htracks[i])){
-      try { h.subtitleDisplay = true; h.subtitleTrack = htracks[i].id; } catch(e){}
-      log('subs auto hls ' + subName(htracks[i])); return;
-    } }
-    for(i = 0; i < sides.length; i++){ t = sides[i]; if(isArSub(t)){
-      sides.forEach(function(x){ try { x.mode = (x === t) ? 'showing' : 'hidden'; } catch(e){} });
-      log('subs auto sidecar ' + subName(t)); return;
-    } }
-  }
-  function curSubLabel(){
-    var v = pVideo(); if(!v) return 'الترجمة';
-    var h = pHls();
-    try {
-      if(h && h.subtitleTracks && h.subtitleTrack >= 0){
-        var t = h.subtitleTracks.filter(function(x){ return x.id === h.subtitleTrack; })[0];
-        if(t) return 'الترجمة: ' + subName(t);
-      }
-    } catch(e){}
-    var sides = sideTracks(v);
-    for(var i = 0; i < sides.length; i++) if(sides[i].mode === 'showing') return 'الترجمة: ' + subName(sides[i]);
-    return 'الترجمة: مقفولة';
-  }
-  function curQualityLabel(){
-    var v = pVideo(), h = pHls(), pref = pqPref();
-    try {
-      if(h && h.levels && h.levels.length){
-        var idx = (h.currentLevel >= 0) ? h.currentLevel : h.loadLevel;
-        var lv = h.levels[idx];
-        if(lv && lv.height) return 'الجودة: ' + qLabel(lv.height) + (pref === 'auto' ? ' (تلقائي)' : '');
-        return 'الجودة: تلقائي';
-      }
-    } catch(e){}
-    if(v && v.videoHeight) return 'الجودة: ' + qLabel(v.videoHeight);
-    return 'الجودة';
-  }
-  /* sajo-bar: quality / subtitles / speed live in the player's own bar, not in a
-     separate panel — Up moves the focus onto the bar's chips, left/right walks them,
-     OK steps to the next value, Down/Back leaves the bar. */
-  var barFocus = -1;
-  function chipLabels(){
-    return ['⚙ ' + curQualityLabel(), '💬 ' + curSubLabel(), '⏩ السرعة: ' + arNum(pspeedPref()) + '×'];
-  }
-  function pmenuLabels(){
-    if(!PL) return;
-    var lb = chipLabels();
-    var q = PL.querySelector('#pqual'), s = PL.querySelector('#psub'), sp = PL.querySelector('#pspeed');
-    if(q) q.textContent = lb[0];
-    if(s) s.textContent = lb[1];
-    if(sp) sp.textContent = lb[2];
-    PL.querySelectorAll('.ochip').forEach(function(c, i){
-      c.textContent = lb[i];
-      c.classList.toggle('focus', barFocus === i);
-    });
-    try { if(window.Android && Android.osdChips) Android.osdChips(lb[0], lb[1], lb[2], barFocus); } catch(e){}
-  }
-  function barEnter(){
-    if(!pVideo()) return false;
-    barFocus = 0;
-    pmenuLabels();
-    osdShow('يمين/شمال للاختيار، OK للتغيير، ↓ للرجوع');
-    return true;
-  }
-  function barLeave(){
-    if(barFocus < 0) return false;
-    barFocus = -1;
-    pmenuLabels();
-    osdShow(null);
-    return true;
-  }
-  window.__sajoChip = function(i){ barFocus = i; chipCycle(i); };
-  function chipCycle(i){
-    var v = pVideo(); if(!v) return;
-    try {
-      if(i === 2){
-        var speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-        var n = speeds[(speeds.indexOf(pspeedPref()) + 1) % speeds.length];
-        LS.setItem('v2speed', String(n)); v.playbackRate = n;
-      } else if(i === 0){
-        var h = pHls(), pref = pqPref();
-        if(h && h.levels && h.levels.length > 1){
-          var hs = h.levels.map(function(lv){ return lv.height || 0; }).filter(function(x){ return x > 0; })
-            .sort(function(a, b){ return b - a; });
-          hs = hs.filter(function(x, k){ return hs.indexOf(x) === k; });
-          var opts = ['auto'].concat(hs.map(String));
-          var nx = opts[(opts.indexOf(pref) + 1) % opts.length];
-          LS.setItem('v2quality', nx); applyQualityPref();
-        } else if(!h && mp4Quals().length > 1){
-          var qs = mp4Quals(), cur = -1;
-          qs.forEach(function(q, k){ if(String(q.h || '') === pref) cur = k; });
-          var q2 = qs[(cur + 1) % qs.length];
-          if(q2.h) LS.setItem('v2quality', String(q2.h));
-          switchMp4(q2);
-        } else { osdShow('ملف واحد، مفيش جودات تانية'); return; }
-      } else if(i === 1){
-        var h2 = pHls(), spref = psubPref(), opts2 = ['off'];
-        ((h2 && h2.subtitleTracks) || []).forEach(function(t){ opts2.push('hls:' + subName(t)); });
-        sideTracks(v).forEach(function(t){ opts2.push('side:' + subName(t)); });
-        if(opts2.length === 1){ osdShow('مفيش ترجمة في الفيلم ده'); return; }
-        var at = opts2.indexOf(spref);
-        if(at < 0) at = 0;   /* auto (Arabic on): first OK turns it off, then walks the tracks */
-        LS.setItem('v2sub', opts2[(at + 1) % opts2.length]);
-        applySubPref();
-      }
-    } catch(e){ log('chip ERR ' + e); }
-    pmenuLabels();
-    osdShow(chipLabels()[i]);
-    log('chip ' + i + ' -> ' + chipLabels()[i]);
-  }
-  function applyQualityPref(){
-    var h = pHls(); if(!h || !h.levels || !h.levels.length) return;
-    var pref = pqPref();
-    if(pref === 'auto'){ try { h.currentLevel = -1; } catch(e){} return; }
-    var want = parseInt(pref, 10) || 0, best = -1, bestH = -1, low = -1, lowH = 1e9;
-    h.levels.forEach(function(lv, i){
-      var hh = lv.height || 0;
-      if(hh && hh <= want && hh > bestH){ bestH = hh; best = i; }
-      if(hh && hh < lowH){ lowH = hh; low = i; }
-    });
-    var pick = best >= 0 ? best : low;
-    if(pick >= 0){ try { h.currentLevel = pick; } catch(e){} log('quality pref ' + pref + ' -> level ' + pick); }
-  }
-  function mp4Quals(){
-    if(!PL) return [];
-    if(PL.__quals && PL.__quals.length > 1) return PL.__quals;   /* sajo-quals: the full list lands a moment after play starts */
-    var list = [];
-    try { if(window.Android && Android.playQualities) list = JSON.parse(Android.playQualities() || '[]'); } catch(e){ list = []; }
-    PL.__quals = (list || []).filter(function(x){ return x && x.u; });
-    return PL.__quals;
-  }
-  function switchMp4(q){
-    var v = pVideo(); if(!v || !q || !q.u) return;
-    if(v.currentSrc && v.currentSrc.indexOf(encodeURIComponent(q.u.split('?')[0])) >= 0) return;
-    PL.__qRevert = { src: v.currentSrc || v.src, t: v.currentTime || 0, at: Date.now() };
-    var t = v.currentTime || 0, wasPaused = v.paused;
-    v.src = q.u;
-    v.addEventListener('loadedmetadata', function once(){
-      v.removeEventListener('loadedmetadata', once);
-      try { if(t > 1) v.currentTime = t; } catch(e){}
-      v.playbackRate = pspeedPref();
-      if(!wasPaused){ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }
-      pmenuLabels();
-    });
-    log('quality mp4 -> ' + (q.label || q.u));
-  }
-  function pmenuClose(){
-    var m = document.getElementById('pmenu');
-    if(m){
-      m.remove();
-      try { if(window.Android && Android.pmenuState) Android.pmenuState(0); } catch(e){}
-      return true;
-    }
-    return false;
-  }
-  window.__sajoPmenu = function(){ return barEnter() ? 'bar' : 'none'; };   /* sajo-bar: Menu/Guide lands on the bar chips */
-  function pmenuOpen(){
-    var v = pVideo(); if(!v) return false;
-    pmenuClose();
-    var h = pHls(), pref = pqPref(), spref = psubPref();
-    var m = document.createElement('div');
-    m.id = 'pmenu';
-    var html = '<h2>الجودة</h2>';
-    var qitems = [];
-    if(h && h.levels && h.levels.length > 1){
-      qitems.push({ label:'تلقائي (حسب النت)', on:pref === 'auto', act:function(){ LS.setItem('v2quality', 'auto'); applyQualityPref(); } });
-      h.levels.map(function(lv, i){ return { lv:lv, i:i }; })
-        .sort(function(a, b){ return (b.lv.height || 0) - (a.lv.height || 0) || (b.lv.bitrate || 0) - (a.lv.bitrate || 0); })
-        .forEach(function(x){
-          var lv = x.lv, hh = lv.height || 0;
-          qitems.push({ label:qLabel(hh) + (lv.bitrate ? ' · ' + arNum((lv.bitrate / 1000000).toFixed(1)) + ' ميجا/ث' : ''),
-            on:String(hh) === pref,
-            act:function(){ LS.setItem('v2quality', String(hh)); try { h.currentLevel = x.i; } catch(e){ applyQualityPref(); } } });
-        });
-    } else if(!h && mp4Quals().length > 1){
-      mp4Quals().forEach(function(q){
-        qitems.push({ label:q.label || qLabel(q.h), on:String(q.h || '') === pref,
-          act:function(){ if(q.h) LS.setItem('v2quality', String(q.h)); switchMp4(q); } });
-      });
-    } else {
-      qitems.push({ label:(v.videoHeight ? qLabel(v.videoHeight) + ' — ملف واحد، مفيش جودات تانية' : 'ملف واحد، مفيش جودات تانية'), on:true, act:function(){} });
-    }
-    html += qitems.map(function(_, i){ return '<button class="foc" data-g="q" data-i="' + i + '"></button>'; }).join('');
-
-    html += '<h2>الترجمة</h2>';
-    var sitems = [{ label:'مقفولة', on:spref === 'off', act:function(){ LS.setItem('v2sub', 'off'); applySubPref(); } }];
-    var htracks = (h && h.subtitleTracks) ? h.subtitleTracks : [];
-    htracks.forEach(function(t){
-      sitems.push({ label:subName(t), on:spref === 'hls:' + subName(t),
-        act:function(){ LS.setItem('v2sub', 'hls:' + subName(t)); applySubPref(); } });
-    });
-    sideTracks(v).forEach(function(t){
-      sitems.push({ label:subName(t), on:spref === 'side:' + subName(t),
-        act:function(){ LS.setItem('v2sub', 'side:' + subName(t)); applySubPref(); } });
-    });
-    if(sitems.length === 1) sitems.push({ label:'مفيش ترجمة في الفيلم ده', on:false, act:function(){} });
-    var big = LS.getItem('v2subsize') === 'big';
-    sitems.push({ label:big ? 'حجم الترجمة: كبيرة' : 'حجم الترجمة: عادية', on:big, keep:true,
-      act:function(){ var b = LS.getItem('v2subsize') === 'big'; LS.setItem('v2subsize', b ? '' : 'big'); if(PL) PL.classList.toggle('subbig', !b); } });
-    html += sitems.map(function(_, i){ return '<button class="foc" data-g="s" data-i="' + i + '"></button>'; }).join('');
-
-    html += '<h2>سرعة التشغيل</h2>';
-    var speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-    var vitems = speeds.map(function(s){
-      return { label:arNum(s) + '×' + (s === 1 ? ' (العادية)' : ''), on:pspeedPref() === s,
-        act:function(){ LS.setItem('v2speed', String(s)); var vv = pVideo(); if(vv) vv.playbackRate = s; } };
-    });
-    html += vitems.map(function(_, i){ return '<button class="foc" data-g="v" data-i="' + i + '"></button>'; }).join('');
-    html += '<div class="hint">فوق/تحت للتنقل، OK للاختيار، ورجوع للقفل. اختيارك بيتحفظ للفيلم اللي بعده.</div>';
-    m.innerHTML = html;
-    var groups = { q:qitems, s:sitems, v:vitems };
-    m.querySelectorAll('button').forEach(function(b){
-      var it = groups[b.getAttribute('data-g')][+b.getAttribute('data-i')];
-      b.innerHTML = '<span></span>' + (it.on ? '<span class="chk">✓</span>' : '');
-      b.querySelector('span').textContent = it.label;
-      b.addEventListener('click', function(){
-        try { it.act(); } catch(e){ log('pmenu ERR ' + e); }
-        pmenuLabels();
-        if(it.keep){ pmenuOpen(); return; }
-        pmenuClose();
-        osdShow(it.label);
-      });
-    });
-    document.body.appendChild(m);
-    try { if(window.Android && Android.pmenuState) Android.pmenuState(1); } catch(e){}
-    var first = m.querySelector('button .chk');
-    setFocus(first ? first.closest('button') : m.querySelector('button'));
-    log('pmenu open q=' + qitems.length + ' s=' + sitems.length);
-    return true;
-  }
-  function pmenuNav(dir){
-    var m = document.getElementById('pmenu'); if(!m) return false;
-    var list = [].slice.call(m.querySelectorAll('button.foc'));
-    var cur0 = m.querySelector('button.focus');
-    var k = list.indexOf(cur0); if(k < 0) k = 0;
-    var n = Math.max(0, Math.min(list.length - 1, k + (dir === 'up' ? -1 : 1)));
-    if(n !== k){ setFocus(list[n]); list[n].scrollIntoView({ block:'nearest' }); }
-    return true;
-  }
   function playWatch(watchUrl, title, got){
     if(!got && !(window.Android && Android.playUrl)) return false;
     var u = got || '';
@@ -1739,38 +1402,19 @@
     p.id = 'player';
     var isHls = /\/m\.m3u8\?|\/dl\/d\d+\/index\.m3u8$/.test(u);   /* sajo-sniff: a stream list caught from the site's player plays through hls.js */
     p.innerHTML = '<video' + (isHls ? '' : ' src="' + esc(u) + '"') + ' autoplay playsinline></video>' +
-      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pqual">⚙ الجودة</button>' +
-      '<button id="psub">💬 الترجمة</button><button id="pspeed">⏩ السرعة</button>' +
-      '<button id="psite">↗ مشغل الموقع</button><button id="pclose">✕ قفل</button></div>' +
-      '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot">' +
-      '<div class="ochips"><button class="ochip"></button><button class="ochip"></button><button class="ochip"></button></div>' +
-      '<div class="omsg"></div>' +
+      '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="psite">↗ مشغل الموقع</button><button id="pclose">✕ قفل</button></div>' +
+      '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot"><div class="omsg"></div>' +
       '<div class="obar"><i></i><b></b><u></u></div><div class="otime"><span class="ocur">0:00</span><span class="odur">--:--</span></div></div></div>';
     document.body.appendChild(p);
     PL = p;
     p.__w = watchUrl;   /* sajo-pchoose: the site's own page, for «مشغل الموقع» from inside the player */
     try { p.querySelector('#psite').addEventListener('click', function(){ toSitePlayer(); }); } catch(e){}
-    /* sajo-bar: the bar's own buttons step to the next value, no separate panel */
-    ['#pqual', '#psub', '#pspeed'].forEach(function(sel, i){
-      try { p.querySelector(sel).addEventListener('click', function(){ chipCycle(i); }); } catch(e){}
-    });
-    p.querySelectorAll('.ochip').forEach(function(c, i){
-      c.addEventListener('click', function(ev){ ev.stopPropagation(); barFocus = i; chipCycle(i); });
-    });
-    barFocus = -1;
-    if(LS.getItem('v2subsize') === 'big') p.classList.add('subbig');
     osdWire(p, (PLAYCTX && PLAYCTX.t) || title || '');
     /* sajo-full: the video takes the whole screen as soon as it plays; Back shows the bar again, OK twice hides it */
     (function(){
       var v = p.querySelector('video'); if(!v) return;
       var ctx = PLAYCTX || { k:normKey(watchUrl), p:'', t:title }, lastSave = 0, resumed = false;
-      v.playbackRate = pspeedPref();   /* sajo-pmenu */
-      addSideSubs(p, v);
-      v.addEventListener('loadedmetadata', function(){ pmenuLabels(); applySubPref(); });
-      v.addEventListener('playing', function once(){
-        v.removeEventListener('playing', once); playerFull(true); pmenuLabels();
-        if(!window.__sajoMenuHint){ window.__sajoMenuHint = 1; setTimeout(function(){ osdShow('دوس ↑ واختار الجودة والترجمة والسرعة من الشريط'); }, 1200); }
-      });
+      v.addEventListener('playing', function once(){ v.removeEventListener('playing', once); playerFull(true); });
       /* continue watching: start where it was left, and keep the place while it plays */
       v.addEventListener('loadedmetadata', function(){
         if(resumed) return; resumed = true;
@@ -1805,42 +1449,13 @@
       var done = false, tick = 0;
       function fail(reason){
         if(done) return;
-        /* sajo-pmenu: a quality file that will not load goes back to the one that was playing */
-        if(PL && PL.__qRevert && Date.now() - PL.__qRevert.at < 20000){
-          var rv = PL.__qRevert; PL.__qRevert = null;
-          try {
-            v.src = rv.src;
-            v.addEventListener('loadedmetadata', function once2(){
-              v.removeEventListener('loadedmetadata', once2);
-              try { if(rv.t > 1) v.currentTime = rv.t; } catch(e){}
-              var pr = v.play(); if(pr && pr.catch) pr.catch(function(){});
-            });
-            say('الجودة دي مش شغالة، رجعنا للي قبلها');
-            log('quality revert ' + reason);
-            return;
-          } catch(e){}
-        }
         done = true;
         if(tick){ try { clearInterval(tick); } catch(e){} }
         try { log('player video fail ' + reason); } catch(e){}
         try { closePlayer(); } catch(e){}
-        /* sajo-sniff2: one more try through the other route before the site player —
-           the first link found is not always the one that plays */
-        var rk = 'retry:' + watchUrl, last = 0;
-        try { last = +(sessionStorage.getItem(rk) || 0); } catch(e){}
-        if(/^https?:/.test(watchUrl) && Date.now() - last > 120000){
-          try { sessionStorage.setItem(rk, String(Date.now())); } catch(e){}
-          say('المشغل بيحاول مرة تانية…');
-          log('player retry ' + watchUrl);
-          setTimeout(function(){ playSajo(watchUrl, title); }, 600);
-          return;
-        }
         autoFallback(watchUrl, title);
       }
-      v.addEventListener('error', function(){
-        if(PL && PL.__qRevert){ var wasDone = done; done = false; fail('quality'); done = wasDone; return; }
-        fail('الفيديو مش بيتحمّل');
-      });
+      v.addEventListener('error', function(){ fail('الفيديو مش بيتحمّل'); });
       tick = setInterval(function(){
         if(done) return;
         try { if(v.readyState >= 2 || v.currentTime > 0.3){ done = true; clearInterval(tick); } } catch(e){}
@@ -1849,11 +1464,7 @@
         if(done) return;
         var rs = 0;
         try { rs = v.readyState; } catch(e){}
-        if(rs < 2){
-          /* sajo-sniff2: metadata arrived, the picture is just slow — give it 10 s more */
-          if(rs >= 1){ setTimeout(function(){ if(!done && v.readyState < 2) fail('الفيديو مش بيتحمّل'); }, 10000); return; }
-          fail('الفيديو مش بيتحمّل');
-        }
+        if(rs < 2) fail('الفيديو مش بيتحمّل');
       }, 10000);   /* sajo-fast: no picture in 10 s: the site's own player takes over */
     })();
     if(isHls){ hlsAttach(p.querySelector('video'), u); }
@@ -1989,16 +1600,9 @@
           try { v.dispatchEvent(new Event('error')); } catch(x){}
         });
         h.on(Hls.Events.MANIFEST_PARSED, function(e, d){
-          try { log('hls ok levels=' + (d && d.levels ? d.levels.length : 0) +
-            ' subs=' + ((h.subtitleTracks || []).length)); } catch(x){}
-          applyQualityPref(); applySubPref(); pmenuLabels();   /* sajo-pmenu */
+          try { log('hls ok levels=' + (d && d.levels ? d.levels.length : 0)); } catch(x){}
           try { var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); } catch(x){}
         });
-        /* sajo-pmenu: subtitle renditions can arrive after the manifest; keep the choice applied */
-        try { h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function(){ applySubPref(); pmenuLabels(); }); } catch(x){}
-        try { h.on(Hls.Events.LEVEL_SWITCHED, function(e, d){
-          log('hls level -> ' + (d ? d.level : '?')); pmenuLabels();
-        }); } catch(x){}
         h.loadSource(u);
         h.attachMedia(v);
       } else if(v.canPlayType('application/vnd.apple.mpegurl')){
@@ -2010,7 +1614,6 @@
     });
   }
   function closePlayer(){
-    pmenuClose();   /* sajo-pmenu */
     try { if(window.Android && Android.ytKeep) Android.ytKeep(0); } catch(e){}
     if(!PL) return;
     try { if(PL.__save) PL.__save(); } catch(e){}
@@ -2904,30 +2507,8 @@
   var lastKeyAt = 0;   /* sajo-navperf: السهم الممسوك ما ينفّذش كل دوسة */
   document.addEventListener('keydown', function(e){
     var k = e.key, code = e.keyCode;
-    if(document.getElementById('pmenu')){   /* sajo-pmenu */
-      e.preventDefault();
-      if(k === 'Escape' || code === 4 || code === 27){ pmenuClose(); return; }
-      if(k === 'Enter' || code === 13 || code === 23){
-        var pf2 = document.querySelector('#pmenu button.focus');
-        if(pf2) pf2.click();
-        return;
-      }
-      if(k === 'ArrowUp' || code === 19){ pmenuNav('up'); return; }
-      if(k === 'ArrowDown' || code === 20){ pmenuNav('down'); return; }
-      return;
-    }
-    if(PL && PL.classList.contains('full') && barFocus >= 0){   /* sajo-bar: the bar chips have the remote */
-      e.preventDefault();
-      if(k === 'Escape' || code === 4 || code === 27 || k === 'ArrowDown' || code === 20){ barLeave(); return; }
-      if(k === 'ArrowLeft' || code === 21){ barFocus = Math.min(2, barFocus + 1); pmenuLabels(); osdShow(null); return; }
-      if(k === 'ArrowRight' || code === 22){ barFocus = Math.max(0, barFocus - 1); pmenuLabels(); osdShow(null); return; }
-      if(k === 'Enter' || code === 13 || code === 23){ chipCycle(barFocus); return; }
-      osdShow(null);
-      return;
-    }
     if(PL && PL.classList.contains('full') && !(k === 'Escape' || code === 4 || code === 27)){   /* sajo-osd */
       e.preventDefault();
-      if((k === 'ArrowUp' || code === 19) && pVideo()){ barEnter(); return; }   /* sajo-bar */
       if(k === 'Enter' || code === 13 || code === 23){ window.__sajoAct('toggle'); return; }
       if(k === 'ArrowRight' || code === 22){ window.__sajoAct('rel', 30); return; }
       if(k === 'ArrowLeft' || code === 21){ window.__sajoAct('rel', -30); return; }
@@ -2997,8 +2578,6 @@
   /* sajo-back: زر الرجوع جوه التطبيق ما يخرجش منه - يقفل اللي مفتوح الأول */
   window.__sajoBack = function(){
     try {
-      if(barLeave()) return 1;   /* sajo-bar */
-      if(pmenuClose()) return 1;   /* sajo-pmenu */
       if(cwAskClose()){ buildHome(); return 1; }   /* sajo-cwdel */
       if(document.getElementById('pchoose')){ var bk2 = document.getElementById('pchoose').__back; pchooseClose(); if(bk2 && bk2.isConnected) setFocus(bk2); return 1; }   /* sajo-pchoose */
       if(PLAYWAIT){ PLAYWAIT = null; try { Android.playCancel(); } catch(e){} say('اتلغى'); return 1; }   /* sajo-sniff */
