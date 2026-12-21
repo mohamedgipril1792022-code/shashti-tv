@@ -62,6 +62,7 @@ jobs:
           arch: x86_64
           ram-size: 4096M
           disk-size: 4096M
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
           script: bash diag/walk.sh
       - uses: softprops/action-gh-release@v2
         if: always() && steps.only.outputs.skip == '0'
