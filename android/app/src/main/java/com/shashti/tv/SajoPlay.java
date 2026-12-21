@@ -372,9 +372,104 @@ public final class SajoPlay {
        other qualities are a JS swap inside the page, no links. The download page lists
        every quality as a section («تحميل 1080p» …) with /l/<base64> server links, so the
        qualities for the player's bar are read from there. */
+    /* sajo-quals2: MySeed's watch page now switches quality itself: «اضغط هنا لأختيار الجودة»
+       posts the film's id and the quality to <site>/get__quality__servers/ and gets back the
+       direct server for that quality (/vids.php?t=… -> player-gateway -> the cdn's video.mp4).
+       The download page's links lead to file-host pages, not to a file. So each quality the
+       watch page lists is asked for the same way, followed to its file, and checked. */
+    private static volatile int qualGen = 0;
+
+    private static String postForm(String url, String body, String referer, String origin) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(12000); c.setReadTimeout(15000);
+            c.setRequestMethod("POST"); c.setDoOutput(true);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept", "application/json, text/javascript, */*; q=0.01");
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            c.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+            c.setRequestProperty("Referer", referer);
+            c.setRequestProperty("Origin", origin);
+            OutputStream os = c.getOutputStream(); os.write(body.getBytes("UTF-8")); os.close();
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) { Log.i("sajo-play", "post code=" + code + " " + url); return ""; }
+            InputStream in = c.getInputStream(); ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] b = new byte[8192]; int n;
+            while (bo.size() < 400000 && (n = in.read(b)) > 0) bo.write(b, 0, n);
+            in.close();
+            return bo.toString("UTF-8");
+        } catch (Throwable t) {
+            Log.i("sajo-play", "post ERR " + t + " " + url);
+            return "";
+        } finally { if (c != null) c.disconnect(); }
+    }
+
+    private static String rx1(String s, String rx) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(rx).matcher(s);
+        return m.find() ? m.group(1) : "";
+    }
+
+    static void fetchSiteQualities(String watchUrl, int gen) {
+        try {
+            String host = "https://myseed.sbs";
+            try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
+            String page = get(watchUrl, watchUrl, 12000, 15000);
+            if (page.isEmpty() || gen != qualGen) return;
+            int qs = page.indexOf("qualities__list");
+            if (qs < 0) return;
+            int qe = page.indexOf("</ul>", qs);
+            String block = page.substring(qs, qe > qs ? qe : Math.min(page.length(), qs + 3000));
+            String token = rx1(page, "csrf__token['\"]?\\s*:\\s*['\"]([^'\"]+)");
+            String pid = rx1(page, "psot_id['\"]?\\s*:\\s*['\"]?(\\d+)");
+            if (pid.isEmpty()) pid = rx1(page, "data-post=\"(\\d+)\"");
+            String active = rx1(block, "class=\"active\"[^>]*data-quality=\"(\\d+)\"");
+            java.util.List<String> qualities = pickAll(block, "data-quality=\"(\\d+)\"");
+            Log.i("sajo-play", "site qualities " + qualities + " active=" + active + " pid=" + pid + " tok=" + !token.isEmpty());
+            if (token.isEmpty() || pid.isEmpty() || qualities.size() < 2) return;
+            /* what already plays is the page's active quality: give its files that height */
+            if (!active.isEmpty()) synchronized (lastQuals) {
+                for (String[] q : lastQuals) if (heightOf(q) <= 0 && q.length > 2) q[2] = active;
+            }
+            for (String q : qualities) {
+                if (gen != qualGen) return;
+                if (q.equals(active)) continue;
+                String js = postForm(host + "/get__quality__servers/",
+                        "post_id=" + URLEncoder.encode(pid, "UTF-8") + "&quality=" + URLEncoder.encode(q, "UTF-8")
+                                + "&csrf_token=" + URLEncoder.encode(token, "UTF-8"), watchUrl, host);
+                String server = "";
+                try { org.json.JSONObject o = new org.json.JSONObject(js); if ("success".equals(o.optString("type"))) server = o.optString("server", ""); } catch (Throwable ignored) { }
+                if (server.isEmpty()) { Log.i("sajo-play", "site quality " + q + " none"); continue; }
+                String vids = absUrl(server, host);
+                String vh = get(vids, watchUrl, 15000, 20000);
+                String[] got = null;
+                if (!vh.isEmpty()) {
+                    for (String gw : pickAll(vh, GW_RX)) {
+                        String gwHtml = get(absUrl(gw, host), vids, 15000, 20000);
+                        got = tryFiles(pickAll(gwHtml, MP4_RX), vids, "quality" + q);
+                        if (got != null) break;
+                    }
+                    if (got == null) got = tryFiles(pickAll(vh, MP4_RX), vids, "quality" + q);
+                }
+                if (got == null || gen != qualGen) { Log.i("sajo-play", "site quality " + q + " no file"); continue; }
+                synchronized (lastQuals) {
+                    boolean seen = false;
+                    for (String[] e : lastQuals) if (e[0].equals(got[0])) { e[2] = q; seen = true; }
+                    if (!seen && lastQuals.size() < 8) lastQuals.add(new String[]{got[0], got[1], q});
+                }
+                Log.i("sajo-play", "site quality " + q + "p " + got[0]);
+            }
+        } catch (Throwable t) {
+            Log.i("sajo-play", "site qualities ERR " + t);
+        }
+    }
+
     static void fetchQualities(String watchUrl) {
         try {
             if (watchUrl == null) return;
+            int gen = qualGen;
+            if (watchUrl.toLowerCase().contains("myseed.")) fetchSiteQualities(watchUrl, gen);   /* sajo-quals2 */
+            if (gen != qualGen) return;
             String low = watchUrl.toLowerCase();
             if (!low.contains("myseed.") && !low.contains("arabseed.")) return;
             String dl = watchUrl.replaceAll("/watch/?$", "/download/");
@@ -419,6 +514,7 @@ public final class SajoPlay {
         lastErr = "";
         synchronized (lastSubs) { lastSubs.clear(); }   /* sajo-pmenu: this film's menu only */
         synchronized (lastQuals) { lastQuals.clear(); }
+        qualGen++;   /* sajo-quals2: a slower lookup for the previous film adds nothing now */
         if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
         if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{urlSafe(watchUrl), watchUrl};   /* sajo-selftest: a direct video file */
         String host = "https://myseed.sbs";   /* sajo-sniff2: the site moved tv -> sbs */
