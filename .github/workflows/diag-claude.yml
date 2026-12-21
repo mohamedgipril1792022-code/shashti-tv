@@ -44,6 +44,7 @@ jobs:
           target: google_apis
           arch: x86_64
           ram-size: 4096M
+          cores: 4
           disk-size: 4096M
           script: bash diag/walk.sh
       - uses: softprops/action-gh-release@v2
