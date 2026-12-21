@@ -32,7 +32,7 @@ import java.util.Map;
  */
 final class SajoSniff {
 
-    interface Done { void got(String media, Map<String, String> headers, String why); }
+    interface Done { void got(String media, Map<String, String> headers, String why, java.util.List<String> subs); }
 
     private static SajoSniff cur;
 
@@ -47,6 +47,12 @@ final class SajoSniff {
     private String startHost;
     private String mp4;
     private Map<String, String> mp4Hdr;
+    /* sajo-pmenu: subtitle files the site's player asked for, for our player's subtitle menu */
+    private final java.util.List<String> subs =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+    /* sajo-sniff2: extensionless candidates already probed, so each is checked once */
+    private final java.util.Set<String> probed =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
     /* runs in every frame of the hidden page: keep it silent, and press "play" for it */
     private static final String AUTO_JS =
@@ -54,6 +60,9 @@ final class SajoSniff {
         "var SEL=['.jw-icon-display','.jw-display-icon-container','.vjs-big-play-button','.plyr__control--overlaid','.fp-play','.play-button','.playbtn','.btn-play','#play','.play','[aria-label=\"Play\"]','[aria-label=\"play\"]','button[title*=\"Play\"]'];" +
         "var n=0;function tick(){n++;try{var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++){var v=vs[i];v.muted=true;v.volume=0;if(v.paused&&n%2===0){try{var pr=v.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}}}" +
         "if(n<=12){for(var j=0;j<SEL.length;j++){var b=document.querySelector(SEL[j]);if(b){try{b.click()}catch(e){}break}}}" +
+        /* sajo-sniff2: an ad layer eats real clicks on these pages; ask the player itself */
+        "try{if(window.jwplayer){var jw=jwplayer();if(jw&&jw.play&&jw.getState&&jw.getState()!=='playing')jw.play()}}catch(e){}" +
+        "try{if(window.videojs&&videojs.getPlayers){var ps=videojs.getPlayers();for(var pk in ps){if(ps[pk]&&ps[pk].paused&&ps[pk].paused())ps[pk].play()}}}catch(e){}" +
         "if(window.top===window&&(n===5||n===11)&&!document.querySelector('video,iframe[src*=\"/vid/\"],iframe[src*=\"/e/\"],iframe[src*=\"embed\"],iframe[src*=\"player\"]')){var as=document.querySelectorAll('a,button,li,div');for(var k=0;k<as.length&&k<3000;k++){var t=(as[k].textContent||'').trim();if(t.length<30&&/(سيرفر|مشاهدة|شاهد|Server|Watch)/i.test(t)){try{as[k].click()}catch(e){}break}}}" +
         "}catch(e){}if(n<30)setTimeout(tick,700)}setTimeout(tick,600)})()";
 
@@ -99,6 +108,7 @@ final class SajoSniff {
             @Override public boolean onJsConfirm(WebView v, String u, String msg, android.webkit.JsResult r) { r.cancel(); return true; }
         });
         w.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView gv, android.webkit.RenderProcessGoneDetail gd) { try { android.util.Log.i("sajo-play", "hidden page renderer gone"); } catch (Throwable ignored) { } return true; }   /* sajo-gone: a page that falls over must not close Sajo */
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
@@ -151,6 +161,10 @@ final class SajoSniff {
         int q = path.indexOf('?');
         if (q > 0) path = path.substring(0, q);
         if (isAd(low)) return;
+        if (path.endsWith(".vtt") || path.endsWith(".srt")) {   /* sajo-pmenu */
+            synchronized (subs) { if (!subs.contains(u) && subs.size() < 6) { subs.add(u); Log.i("sajo-play", "sniff sub " + u); } }
+            return;
+        }
         final Map<String, String> copy = hd == null ? new HashMap<>() : new HashMap<>(hd);
         if (path.endsWith(".m3u8") || path.endsWith(".mpd") || low.contains(".m3u8?") || low.contains("mpegurl")) {
             Log.i("sajo-play", "sniff got stream " + u);
@@ -163,6 +177,34 @@ final class SajoSniff {
                 mp4Hdr = copy;
                 /* a file: give a stream a moment to show up too (some pages play a short clip first) */
                 h.postDelayed(() -> { if (!done && mp4 != null) finish(mp4, mp4Hdr, "mp4", true); }, 2500);
+            }
+        } else {
+            /* sajo-sniff2: the film may stream from an extensionless file-host address
+               (d.arabseed.top/<id>) — the old extension filter never saw it, the sniff
+               timed out and the site player took over. A request that looks like media
+               (a Range header, a known file host, a video-ish path) is probed, and only
+               believed when its first bytes really are video. */
+            boolean statik = path.matches(".*\\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|json|html?|php|xml|txt)$");
+            boolean knownHost = low.contains("arabseed.") || low.contains("frdl.io");
+            boolean ranged = false;
+            for (String k : copy.keySet()) if (k != null && k.equalsIgnoreCase("Range")) ranged = true;
+            boolean videoish = path.contains("/vids/") || path.contains("/video") || path.contains("/stream");
+            if (!statik && (knownHost || ranged || videoish)
+                    && !low.contains("google") && !low.contains("youtube") && !low.contains("facebook")
+                    && probed.size() < 10 && probed.add(u)) {
+                Log.i("sajo-play", "sniff candidate " + u);
+                new Thread(() -> {
+                    if (done || mp4 != null) return;
+                    if (SajoPlay.probeMedia(u, copy, null)) {
+                        Log.i("sajo-play", "sniff candidate is video " + u);
+                        h.post(() -> {
+                            if (done || mp4 != null) return;
+                            mp4 = u;
+                            mp4Hdr = copy;
+                            h.postDelayed(() -> { if (!done && mp4 != null) finish(mp4, mp4Hdr, "file", true); }, 800);
+                        });
+                    }
+                }).start();
             }
         }
     }
@@ -181,7 +223,9 @@ final class SajoSniff {
         }
         Log.i("sajo-play", "sniff end " + why + " " + (media == null ? "-" : media));
         if (report && cb != null) {
-            try { cb.got(media, hd, why); } catch (Throwable t) { Log.i("sajo-play", "sniff cb ERR " + t); }
+            java.util.List<String> got;
+            synchronized (subs) { got = new java.util.ArrayList<>(subs); }
+            try { cb.got(media, hd, why, got); } catch (Throwable t) { Log.i("sajo-play", "sniff cb ERR " + t); }
         }
     }
 }

@@ -62,6 +62,7 @@ public final class SajoFetcher {
                     s.setUserAgentString(s.getUserAgentString().replace("; wv", ""));
                 } catch (Throwable ignored) { }
                 w.setWebViewClient(new WebViewClient() {
+                    @Override public boolean onRenderProcessGone(WebView gv, android.webkit.RenderProcessGoneDetail gd) { try { android.util.Log.i("sajo-play", "hidden page renderer gone"); } catch (Throwable ignored) { } return true; }   /* sajo-gone: a page that falls over must not close Sajo */
                     @Override public void onPageFinished(WebView v, String u) {
                         try {
                             v.evaluateJavascript(
