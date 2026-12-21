@@ -29,6 +29,20 @@ for w in pick:
         h = html.unescape(h); hh = re.sub(r'^https?://([^/]+).*', r'\1', h)
         hosts[hh] = hosts.get(hh, 0) + 1
     out.write('HOSTS %s\n' % json.dumps(hosts, ensure_ascii=False)[:1500])
+    for k in [m.start() for m in re.finditer('/l/', s)][:4] + [m.start() for m in re.finditer('data-quality', s)][:3]:
+        out.write('LSNIP %s\n' % re.sub(r'\s+', ' ', s[max(0, k - 450):k + 150]))
+    for b in re.findall(r'/l/([A-Za-z0-9+/=_-]{12,})', s)[:3]:
+        try:
+            dec = base64.urlsafe_b64decode(b + '=' * (-len(b) % 4)).decode('utf8', 'ignore')
+            for ref in [d, None]:
+                try:
+                    h = {'User-Agent': UA, 'Range': 'bytes=0-2047'}
+                    if ref: h['Referer'] = ref
+                    r = urllib.request.urlopen(urllib.request.Request(dec, headers=h), timeout=20)
+                    bb = r.read(2048)
+                    out.write('FETCH %s ref=%s -> %s %s ct=%s len=%s head=%r\n' % (dec, bool(ref), r.status, r.geturl(), r.headers.get('Content-Type'), r.headers.get('Content-Range') or r.headers.get('Content-Length'), bb[:16]))
+                except Exception as e: out.write('FETCH %s ref=%s ERR %s\n' % (dec, bool(ref), e))
+        except Exception as e: out.write('DEC? %s\n' % e)
     for b in re.findall(r'/l/([A-Za-z0-9+/=_-]{12,})', s)[:12]:
         try: out.write('L %s\n' % base64.urlsafe_b64decode(b + '=' * (-len(b) % 4)).decode('utf8', 'ignore')[:200])
         except Exception as e: out.write('L? %s\n' % b[:60])
