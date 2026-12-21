@@ -51,6 +51,11 @@ jobs:
       - name: Get the APK
         if: steps.only.outputs.skip == '0'
         run: cp fromrun/shashti-tv.apk app.apk; ls -l app.apk; mkdir -p out
+      - name: A 10-minute film for the remote-key test
+        if: steps.only.outputs.skip == '0' && matrix.chunk == 'keys'
+        run: |
+          sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart out/long.mp4; ls -l out/long.mp4
       - uses: reactivecircus/android-emulator-runner@v2
         if: steps.only.outputs.skip == '0'
         env:

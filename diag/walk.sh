@@ -12,7 +12,7 @@ A shell wm size 1280x720; A shell wm density 213
 A logcat -G 16M; A logcat -c
 if [ "$CHUNK" = keys ]; then
 step keys
-ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart $O/long.mp4 && ls -l $O/long.mp4
+[ -s $O/long.mp4 ] || ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart $O/long.mp4 && ls -l $O/long.mp4
 A shell setprop debug.shashti.tv 1; A logcat -c
 st "http://10.0.2.2:8000/long.mp4"; sleep 30
 A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-1start.png >/dev/null
@@ -24,6 +24,7 @@ K 19; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-3up.p
 K 21; K 23; K 20
 A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/keys.png >/dev/null
 A logcat -d -s SajoV2:I sajo-key:I sajo-play:I AndroidRuntime:E ActivityTaskManager:I | grep -vE "sajo-key.* a=1 " | cut -c1-260 | sed 's/^/KEYS: /' | tee -a $R
+A logcat -d -b crash | tail -40 | sed 's/^/CRASH: /' | tee -a $R
 rm -f $O/long.mp4; cp $O/keys.png $O/res-keys-4end.png 2>/dev/null
 else
 step batch
