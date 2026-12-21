@@ -100,7 +100,8 @@ public final class SajoPlay {
             if (code != 200 && code != 206) return false;
             InputStream in = c.getInputStream();
             byte[] b = new byte[2048];
-            int n = in.read(b);
+            int n = 0, r;   /* sajo-quals2: one read can bring only a few bytes on a slow server; read until 2 KB */
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
             in.close();
             return n > 500;
         } catch (Throwable t) {
@@ -377,7 +378,7 @@ public final class SajoPlay {
        direct server for that quality (/vids.php?t=… -> player-gateway -> the cdn's video.mp4).
        The download page's links lead to file-host pages, not to a file. So each quality the
        watch page lists is asked for the same way, followed to its file, and checked. */
-    private static volatile int qualGen = 0;
+    private static volatile String qualFor = "";   /* the film whose qualities are being gathered */
 
     private static String postForm(String url, String body, String referer, String origin) {
         HttpURLConnection c = null;
@@ -410,12 +411,12 @@ public final class SajoPlay {
         return m.find() ? m.group(1) : "";
     }
 
-    static void fetchSiteQualities(String watchUrl, int gen) {
+    static void fetchSiteQualities(String watchUrl) {
         try {
             String host = "https://myseed.sbs";
             try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
             String page = get(watchUrl, watchUrl, 12000, 15000);
-            if (page.isEmpty() || gen != qualGen) return;
+            if (page.isEmpty() || !watchUrl.equals(qualFor)) return;
             int qs = page.indexOf("qualities__list");
             if (qs < 0) return;
             int qe = page.indexOf("</ul>", qs);
@@ -432,7 +433,7 @@ public final class SajoPlay {
                 for (String[] q : lastQuals) if (heightOf(q) <= 0 && q.length > 2) q[2] = active;
             }
             for (String q : qualities) {
-                if (gen != qualGen) return;
+                if (!watchUrl.equals(qualFor)) return;
                 if (q.equals(active)) continue;
                 String js = postForm(host + "/get__quality__servers/",
                         "post_id=" + URLEncoder.encode(pid, "UTF-8") + "&quality=" + URLEncoder.encode(q, "UTF-8")
@@ -451,7 +452,7 @@ public final class SajoPlay {
                     }
                     if (got == null) got = tryFiles(pickAll(vh, MP4_RX), vids, "quality" + q);
                 }
-                if (got == null || gen != qualGen) { Log.i("sajo-play", "site quality " + q + " no file"); continue; }
+                if (got == null || !watchUrl.equals(qualFor)) { Log.i("sajo-play", "site quality " + q + " no file"); continue; }
                 synchronized (lastQuals) {
                     boolean seen = false;
                     for (String[] e : lastQuals) if (e[0].equals(got[0])) { e[2] = q; seen = true; }
@@ -467,9 +468,8 @@ public final class SajoPlay {
     static void fetchQualities(String watchUrl) {
         try {
             if (watchUrl == null) return;
-            int gen = qualGen;
-            if (watchUrl.toLowerCase().contains("myseed.")) fetchSiteQualities(watchUrl, gen);   /* sajo-quals2 */
-            if (gen != qualGen) return;
+            if (watchUrl.toLowerCase().contains("myseed.")) fetchSiteQualities(watchUrl);   /* sajo-quals2 */
+            if (!watchUrl.equals(qualFor)) return;
             String low = watchUrl.toLowerCase();
             if (!low.contains("myseed.") && !low.contains("arabseed.")) return;
             String dl = watchUrl.replaceAll("/watch/?$", "/download/");
@@ -514,7 +514,7 @@ public final class SajoPlay {
         lastErr = "";
         synchronized (lastSubs) { lastSubs.clear(); }   /* sajo-pmenu: this film's menu only */
         synchronized (lastQuals) { lastQuals.clear(); }
-        qualGen++;   /* sajo-quals2: a slower lookup for the previous film adds nothing now */
+        qualFor = watchUrl == null ? "" : watchUrl;   /* sajo-quals2: a slower lookup for another film adds nothing now */
         if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
         if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{urlSafe(watchUrl), watchUrl};   /* sajo-selftest: a direct video file */
         String host = "https://myseed.sbs";   /* sajo-sniff2: the site moved tv -> sbs */
