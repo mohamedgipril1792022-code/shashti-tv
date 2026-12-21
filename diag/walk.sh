@@ -5,28 +5,30 @@ step(){ echo "STEP $(date +%H:%M:%S) $1"; }
 O=out
 st(){ A shell am force-stop com.shashti.tv; sleep 1; timeout 60 "$ADB" shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 -e playtest "$1" >/dev/null; }
 R=$O/res-$BUILD-$CHUNK.txt; : > $R
-[ "$CHUNK" = keys ] || python3 -c "import json,sys; l=json.load(open('diag/list.json')); c=int(sys.argv[1]); json.dump(l[c*3:c*3+3], open('out/list.json','w'))" "$CHUNK"
+case "$CHUNK" in keys*) ;; *) python3 -c "import json,sys; l=json.load(open('diag/list.json')); c=int(sys.argv[1]); json.dump(l[c*3:c*3+3], open('out/list.json','w'))" "$CHUNK";; esac
 python3 diag/mock.py >/dev/null 2>&1 & MOCK=$!; sleep 2
 A install -r app.apk
 A shell wm size 1280x720; A shell wm density 213
 A logcat -G 16M; A logcat -c
-if [ "$CHUNK" = keys ]; then
+if [ "${CHUNK#keys}" != "$CHUNK" ]; then
 step keys
 [ -s $O/long.mp4 ] || ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart $O/long.mp4 && ls -l $O/long.mp4
 A shell setprop debug.shashti.tv 1; A logcat -c
 st "http://10.0.2.2:8000/long.mp4"; sleep 30
-A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-1start.png >/dev/null
+A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-$CHUNK-1start.png >/dev/null
 K(){ echo "KEY $*"; A shell input keyevent "$@"; sleep 3; }
-K 23; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-2ok.png >/dev/null
+K 23; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-$CHUNK-2ok.png >/dev/null
 K 23; K 22; K 22; K 21
 echo "KEY hold 22"; DEV=$(A shell getevent -pl 2>/dev/null | tr -d '\r' | awk '/add device/{d=$4} /KEY_RIGHT/{print d; exit}'); echo "DEV $DEV"
 if [ -n "$DEV" ]; then A shell "sendevent $DEV 1 106 1; sendevent $DEV 0 0 0; sleep 2.5; sendevent $DEV 1 106 0; sendevent $DEV 0 0 0"; else A shell input keyevent --longpress 22; fi; sleep 3
-K 19; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-keys-3up.png >/dev/null
+K 19; A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-$CHUNK-3up.png >/dev/null
 K 21; K 23; K 20
 A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/keys.png >/dev/null
 A logcat -d -s SajoV2:I sajo-key:I sajo-play:I AndroidRuntime:E ActivityTaskManager:I | grep -vE "sajo-key.* a=1 " | cut -c1-260 | sed 's/^/KEYS: /' | tee -a $R
 A logcat -d -b crash | tail -40 | sed 's/^/CRASH: /' | tee -a $R
-rm -f $O/long.mp4; cp $O/keys.png $O/res-keys-4end.png 2>/dev/null
+A shell dumpsys activity exit-info com.shashti.tv | head -40 | sed 's/^/EXIT: /' | tee -a $R
+A shell dumpsys meminfo com.shashti.tv | grep -E "TOTAL|Native Heap|Graphics" | sed 's/^/MEM: /' | tee -a $R
+rm -f $O/long.mp4; cp $O/keys.png $O/res-$CHUNK-4end.png 2>/dev/null
 else
 step batch
 st "http://10.0.2.2:8000/list.json#sajobatch"
@@ -39,4 +41,4 @@ grep -E "BATCH" $O/live.txt | cut -c1-300 | sed 's/^/RES: /' | tee -a $R; echo "
 grep -E "sajo-play" $O/live.txt | cut -c1-260 | tail -60 | sed "s/^/PLAY: /" >> $R
 fi
 kill $MOCK 2>/dev/null; ls $O
-[ "$CHUNK" = keys ] || grep -q "BATCH done" $R || exit 1
+case "$CHUNK" in keys*) exit 0;; esac; grep -q "BATCH done" $R || exit 1

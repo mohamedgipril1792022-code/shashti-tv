@@ -20,10 +20,14 @@ jobs:
       max-parallel: 20
       matrix:
         build: [base, muse]
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, keys]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, keys, keys2, keys3]
         exclude:
           - build: base
             chunk: keys
+          - build: base
+            chunk: keys2
+          - build: base
+            chunk: keys3
     steps:
       - uses: actions/checkout@v4
       - name: Only the listed machines (diag/only), when that file names any
@@ -52,7 +56,7 @@ jobs:
         if: steps.only.outputs.skip == '0'
         run: cp fromrun/shashti-tv.apk app.apk; ls -l app.apk; mkdir -p out
       - name: A 10-minute film for the remote-key test
-        if: steps.only.outputs.skip == '0' && matrix.chunk == 'keys'
+        if: steps.only.outputs.skip == '0' && startsWith(matrix.chunk, 'keys')
         run: |
           sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
           ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart out/long.mp4; ls -l out/long.mp4
