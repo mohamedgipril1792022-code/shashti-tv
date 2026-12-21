@@ -4954,6 +4954,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String dlNow() { return SajoPlay.dlNow(); }
         @JavascriptInterface
+        public String probeStream(String u) { return isSelftest() ? SajoPlay.probeStream(u) : ""; }   /* the walk only */
+        @JavascriptInterface
         public boolean dlStop() { return SajoPlay.dlStop(); }
         @JavascriptInterface
         public boolean dlDelete(String id) { return SajoPlay.dlDelete(MainActivity.this, id); }

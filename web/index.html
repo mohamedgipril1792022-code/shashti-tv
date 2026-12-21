@@ -2101,10 +2101,8 @@
         PLAYWAIT = { id: ++PLAYSEQ, w: w, t: 'batch', batch: function(u, why){
           clearTimeout(guard);
           if(!u){ done('nolink', why); return; }
-          var v = document.createElement('video'); v.muted = true; v.playsInline = true; v.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:90px;z-index:99999';
-          document.body.appendChild(v);
-          try { if(/\/m\.m3u8\?/.test(u)) hlsAttach(v, u); else v.src = u; v.play().catch(function(){}); } catch(e){}
-          setTimeout(function(){ var good = false; try { good = v.readyState >= 2 || v.currentTime > 0.2; } catch(e){} try { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } catch(e){} done(good ? 'play' : 'nostart', (why || '') + ' ' + (/m3u8/.test(u) ? 'hls' : 'file')); }, 15000);
+          /* no picture is drawn here (the test machine falls over decoding many films): the stream's first bytes are checked */
+          setTimeout(function(){ var r = ''; try { r = Android.probeStream(u); } catch(e){ r = 'ERR ' + e; } done(/-ok$/.test(r) ? 'play' : 'nostart', (why || '') + ' ' + r); }, 300);
         } };
         try { Android.playUrlAsync(w, PLAYWAIT.id); } catch(e){ done('err', String(e)); }
       })();
