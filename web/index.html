@@ -1927,6 +1927,7 @@
     return v || null;
   };
   window.__sajoAct = function(op, n){
+    if(SELFTEST) setTimeout(function(){ var v = pVideo(); try { Android.v2log('PACT ' + op + ' ' + (n || '') + ' paused=' + (v ? v.paused : '-') + ' t=' + (v ? v.currentTime.toFixed(1) : '-')); } catch(x){} }, 600);   /* the walk reads what each key did */
     try{
       if(op === 'full'){ return playerFull(true) ? 'full' : 'none'; }
       var v = window.__sajoYtVideo();
@@ -2904,6 +2905,7 @@
   var lastKeyAt = 0;   /* sajo-navperf: السهم الممسوك ما ينفّذش كل دوسة */
   document.addEventListener('keydown', function(e){
     var k = e.key, code = e.keyCode;
+    if(SELFTEST && PL){ var rep0 = e.repeat; setTimeout(function(){ var v = pVideo(), c = document.querySelector('#player .ochip.focus'); try { Android.v2log('PKEY ' + code + ' rep=' + (rep0 ? 1 : 0) + ' full=' + PL.classList.contains('full') + ' paused=' + (v ? v.paused : '-') + ' t=' + (v ? v.currentTime.toFixed(1) : '-') + ' bar=' + barFocus + ' chip=' + (c ? c.textContent : '-') + ' menu=' + !!document.getElementById('pmenu')); } catch(x){} }, 600); }   /* the walk reads what each key did */
     if(document.getElementById('pmenu')){   /* sajo-pmenu */
       e.preventDefault();
       if(k === 'Escape' || code === 4 || code === 27){ pmenuClose(); return; }
