@@ -1,54 +1,31 @@
-# what MySeed's download pages hold now (qualities and their server links), for the player's quality list
-import urllib.request, re, json, html, base64, sys
+# test only: what MySeed's quality links (d.arabseed.top, frdl) lead to
+import urllib.request, re, json, html, base64, http.cookiejar
 UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
-def get(u, ref=None):
+cj = http.cookiejar.CookieJar(); op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+def get(u, ref=None, rng=None, data=None):
     h = {'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'}
     if ref: h['Referer'] = ref
+    if rng: h['Range'] = rng
     try:
-        r = urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=20)
-        return r.status, r.geturl(), r.read().decode('utf8', 'ignore')
+        r = op.open(urllib.request.Request(u, headers=h, data=data), timeout=25)
+        return r.status, r.geturl(), dict(r.headers), r.read(400000 if not rng else 4096)
     except Exception as e:
-        return str(e), u, ''
+        return str(e), u, {}, b''
 L = json.load(open('diag/list.json'))
-pick = [L[0], L[5], L[23], L[30]]
 out = open('out/res-page.txt', 'w')
-for w in pick:
+for w in [L[0], L[23]]:
     d = re.sub(r'/watch/?$', '/download/', w)
-    st, fu, s = get(d, w)
-    out.write('==== %s %s %s len %d\n' % (d, st, fu, len(s)))
-    out.write('count تحميل %d /l/ %d data-quality %d\n' % (s.count('تحميل'), s.count('/l/'), s.count('data-quality')))
-    for m in re.finditer(r'(\d{3,4})\s*p', s):
-        pass
-    out.write('Ps %s\n' % sorted(set(re.findall(r'\b(2160|1440|1080|720|576|480|360|240)p\b', s))))
-    i = s.find('تحميل'); 
-    body = s[s.find('<main') if '<main' in s else 0:]
-    for k in [m.start() for m in re.finditer('1080|720|480', body)][:6]:
-        out.write('SNIP %s\n' % re.sub(r'\s+', ' ', body[max(0, k - 250):k + 350]))
-    hosts = {}
-    for h in re.findall(r'href="([^"]+)"', s):
-        h = html.unescape(h); hh = re.sub(r'^https?://([^/]+).*', r'\1', h)
-        hosts[hh] = hosts.get(hh, 0) + 1
-    out.write('HOSTS %s\n' % json.dumps(hosts, ensure_ascii=False)[:1500])
-    for k in [m.start() for m in re.finditer('/l/', s)][:4] + [m.start() for m in re.finditer('data-quality', s)][:3]:
-        out.write('LSNIP %s\n' % re.sub(r'\s+', ' ', s[max(0, k - 450):k + 150]))
-    for b in re.findall(r'/l/([A-Za-z0-9+/=_-]{12,})', s)[:3]:
-        try:
-            dec = base64.urlsafe_b64decode(b + '=' * (-len(b) % 4)).decode('utf8', 'ignore')
-            for ref in [d, None]:
-                try:
-                    h = {'User-Agent': UA, 'Range': 'bytes=0-2047'}
-                    if ref: h['Referer'] = ref
-                    r = urllib.request.urlopen(urllib.request.Request(dec, headers=h), timeout=20)
-                    bb = r.read(2048)
-                    out.write('FETCH %s ref=%s -> %s %s ct=%s len=%s head=%r\n' % (dec, bool(ref), r.status, r.geturl(), r.headers.get('Content-Type'), r.headers.get('Content-Range') or r.headers.get('Content-Length'), bb[:16]))
-                except Exception as e: out.write('FETCH %s ref=%s ERR %s\n' % (dec, bool(ref), e))
-        except Exception as e: out.write('DEC? %s\n' % e)
-    for b in re.findall(r'/l/([A-Za-z0-9+/=_-]{12,})', s)[:12]:
-        try: out.write('L %s\n' % base64.urlsafe_b64decode(b + '=' * (-len(b) % 4)).decode('utf8', 'ignore')[:200])
-        except Exception as e: out.write('L? %s\n' % b[:60])
-    # the watch page's own quality switch
-    st2, fu2, s2 = get(w, w)
-    out.write('WATCH qual-words %s\n' % sorted(set(re.findall(r'\b(2160|1440|1080|720|576|480|360|240)p?\b', s2)))[:20])
-    for k in [m.start() for m in re.finditer(r'1080|720|quality|جود', s2)][:5]:
-        out.write('WSNIP %s\n' % re.sub(r'\s+', ' ', s2[max(0, k - 200):k + 300]))
-out.close(); print(open('out/res-page.txt').read()[:3000])
+    st, fu, hd, b = get(d, w); s = b.decode('utf8', 'ignore')
+    links = re.findall(r'/l/([A-Za-z0-9+/=_-]{12,})', s)
+    for bb in links[:2]:
+        dec = base64.urlsafe_b64decode(bb + '=' * (-len(bb) % 4)).decode()
+        for ref in [d, 'https://myseed.sbs/']:
+            st, fu, hd, body = get(dec, ref)
+            out.write('==== %s ref=%s -> %s %s %s\n%s\n' % (dec, ref, st, fu, {k: v for k, v in hd.items() if k.lower() in ('content-type', 'content-length', 'location', 'set-cookie', 'refresh')}, body.decode('utf8', 'ignore')[:3000]))
+        # the myseed /l/ redirect itself
+        st, fu, hd, body = get('https://myseed.sbs/l/' + bb, d)
+        out.write('==== MYSEED-L %s -> %s %s\n%s\n' % (bb[:20], st, fu, body.decode('utf8', 'ignore')[:1500]))
+        # any file-looking address inside the landing page, tried with a Range
+        for cand in set(re.findall(r'https?://[^"\'<>\s]+', body.decode('utf8', 'ignore')))[:0] if False else []:
+            pass
+out.close(); print(open('out/res-page.txt').read()[:4000])
