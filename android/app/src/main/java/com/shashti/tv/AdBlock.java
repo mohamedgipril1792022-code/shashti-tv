@@ -42,6 +42,10 @@ public class AdBlock {
         {"https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/AnnoyancesFilter/Popups/sections/antiadblock.txt", "adg_antiadblock.txt", "1"},
         {"https://raw.githubusercontent.com/easylist/antiadblockfilters/refs/heads/master/antiadblockfilters/antiadblock_english.txt", "easylist_antiadblock.txt", "1"},
         {"https://raw.githubusercontent.com/bogachenko/fuckfuckadblock/master/fuckfuckadblock.txt", "fuckfuckadblock.txt", "1"},
+        // sajo-morelists: تتبع + برمجيات خبيثة + سيرفرات إعلانات — صغيرة الحجم وفايدتها واضحة (AdGuard Base اتسابت: ٧.٥ ميجا وتداخل كبير مع EasyList)
+        {"https://easylist.to/easylist/easyprivacy.txt", "easyprivacy.txt", "1"},
+        {"https://ublockorigin.github.io/uAssets/filters/badware.txt", "ubo_badware.txt", "1"},
+        {"https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext", "peterlowe.txt", "1"},
     };
 
     private final SharedPreferences prefs;
@@ -62,6 +66,7 @@ public class AdBlock {
     }
 
     private void loadLists() {
+        long t0 = System.currentTimeMillis();   /* sajo-morelists: قد إيه القوايم بتاخد عشان تحمّل (بيتطبع في اللوج) */
         FilterEngine e = new FilterEngine();
         for (String[] l : LISTS) {
             File f = new File(dir, l[1]);
@@ -70,6 +75,7 @@ public class AdBlock {
         }
         engine = e;
         ready = true;
+        android.util.Log.i("sajo-ad", "lists ready in " + (System.currentTimeMillis() - t0) + "ms rules=" + e.ruleCount);
     }
 
     private static void download(String url, File to) {
