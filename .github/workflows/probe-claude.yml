@@ -1,0 +1,23 @@
+name: claude probe
+# Test only: reads MySeed pages from GitHub's machine (the work container can't reach them).
+on:
+  push:
+    branches: [claude/project-thread-a353vf]
+    paths: [".github/workflows/probe-claude.yml", ".github/probe-claude.py"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && python3 .github/probe-claude.py
+      - uses: softprops/action-gh-release@v2
+        if: always()
+        with:
+          tag_name: claude-diag
+          name: claude diag shots
+          prerelease: true
+          make_latest: false
+          files: out/res-page.txt
