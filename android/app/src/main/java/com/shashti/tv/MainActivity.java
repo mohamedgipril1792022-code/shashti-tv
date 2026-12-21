@@ -4909,9 +4909,17 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** sajo-ownplayer: مفتاح المشغل الخاص. مقفول = الصفحة تشتغل بمشغل الموقع زي ما هي، والكود كله فاضل مكانه. */
+        @JavascriptInterface public boolean ownPlayer() { return getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("ownplayer", true); }
+        @JavascriptInterface public void setOwnPlayer(boolean on) {
+            getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("ownplayer", on).apply();
+            MainActivity.this.diag("ownplayer " + on);
+        }
+
         /** sajo-play2: the in-app player. The page asks for a local url (proxy adds Referer, passes Range). */
         @JavascriptInterface
         public String playUrl(String watchUrl) {
+            if (!ownPlayer()) return "";
             try { return SajoPlay.playUrl(watchUrl); }
             catch (Throwable t) { MainActivity.this.diag("playUrl ERR " + t); return ""; }
         }
@@ -4920,6 +4928,11 @@ public class MainActivity extends Activity {
             site's own player asks for in a hidden page. The first that answers wins; the page gets __sajoPlayGot(id,url,why). */
         @JavascriptInterface
         public void playUrlAsync(final String watchUrl, final int id) {
+            if (!ownPlayer()) {   /* المشغل الخاص مقفول: الصفحة تفتح بمشغل الموقع */
+                final int fid = id;
+                runOnUiThread(() -> web.evaluateJavascript("window.__sajoPlayGot&&__sajoPlayGot(" + fid + ",\"\",\"ownplayer-off\")", null));
+                return;
+            }
             playReq = id;
             final boolean[] answered = {false};
             final java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(2);
