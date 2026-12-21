@@ -28,12 +28,14 @@ for w in [L[0], L[23]]:
     tok = (re.search(r'csrf__token["\']?\s*:\s*["\']([^"\']+)', s) or [0, ''])[1]
     out.write('#### %s pid=%s tok=%s\n' % (w, pid, tok[:12]))
     for q in ['720', '1080']:
-        for url in ['https://myseed.sbs/wp-admin/admin-ajax.php?action=get__quality__servers', 'https://myseed.sbs/get__quality__servers']:
+        for url in ['https://myseed.sbs/get__quality__servers/']:
             data = urllib.parse.urlencode({'post_id': pid, 'quality': q, 'csrf_token': tok}).encode()
             st2, fu2, h2, b2 = get(url, w, data=data, extra={'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Origin': 'https://myseed.sbs'})
             body = b2.decode('utf8', 'ignore')
-            out.write('Q%s %s -> %s %s\n' % (q, url, st2, body[:900]))
-            links = re.findall(r'data-link=\\?"([^"\\]+)', body)
+            try: js = json.loads(body)
+            except Exception: js = {}
+            out.write('Q%s %s -> %s keys=%s server=%s\n' % (q, url, st2, list(js.keys()), js.get('server')))
+            links = [js['server']] if js.get('server') else []
             for lk in links[:1]:
                 lk = lk if lk.startswith('http') else 'https://myseed.sbs' + lk
                 st3, fu3, h3, b3 = get(lk, w); v = b3.decode('utf8', 'ignore')
