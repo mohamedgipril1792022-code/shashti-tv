@@ -1284,6 +1284,7 @@
         var eps = []; for(var k = 1; k <= 12; k++) eps.push({ u:epb + 'ep-' + k + '/', t:'مسلسل تجربة الحلقة ' + k, ep:k });
         openItem({ u:epb + 'ep-12/', t:'مسلسل تجربة', p:'', eps:eps });
       }, 2500); }   /* the walk checks the episodes grid and «كل الحلقات» */
+      if(/#sajobatch$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ batchRun(pt.replace(/#sajobatch$/, '')); }, 2500); }
       if(/#sajorow$/.test(pt)){ window.__sajoPtDone = 1; var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
       if(/#sajodlstop$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dsw = pt.replace(/#sajodlstop$/, ''); setTimeout(function(){ dlGot(dsw, 'http://10.0.2.2:8000/', 'تجربة وقف'); setTimeout(function(){ buildHome(); }, 3000); }, 2500); }
       if(/#sajodl(stop)?$/.test(pt)){ var dlr = dlItems(); var dn0 = dlNowInfo(); if(dn0) dlr.unshift({ u:'#dlnow', t:dn0.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn0.pct || 0) + '% · دوس عشان توقفه', dlNow:true }); if(dlr.length){ var rdl = addRow('تحميلاتي'); rdl.loaded = true; fillRow(rdl, dlr); } }   /* the walk downloads, then plays it from here */
@@ -1678,6 +1679,7 @@
   window.__sajoPlayGot = function(id, u, why){
     if(!PLAYWAIT || PLAYWAIT.id !== id) return;
     var pw = PLAYWAIT; PLAYWAIT = null;
+    if(pw.batch){ pw.batch(u, why); return; }   /* the walk measures many titles */
     log('play got ' + (u ? 'yes' : 'no') + ' ' + (why || '') + ' ' + pw.w + (pw.dl ? ' (download)' : ''));
     if(pw.dl){
       if(u) dlGot(u, pw.w, pw.t, pw.btn);
@@ -1689,6 +1691,28 @@
     autoFallback(pw.w, pw.t);
   };
   /* sajo-dl: download a film or episode into the app; it plays later from «تحميلاتي» without the site */
+  /* the walk only: try many watch pages one after another and say which really play in Sajo's player */
+  function batchRun(listUrl){
+    raw(listUrl).then(function(txt){
+      var list = []; try { list = JSON.parse(txt); } catch(e){ Android.v2log('BATCH list ERR ' + e); return; }
+      var i = 0, ok = 0;
+      (function next(){
+        if(i >= list.length){ Android.v2log('BATCH done ' + ok + '/' + list.length); return; }
+        var w = list[i++], t0 = Date.now(), fin = false;
+        function done(res, why){ if(fin) return; fin = true; if(res === 'play') ok++; Android.v2log('BATCH ' + i + ' ' + res + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (why || '') + ' ' + w); setTimeout(next, 800); }
+        var guard = setTimeout(function(){ PLAYWAIT = null; try { Android.playCancel(); } catch(e){} done('timeout'); }, 60000);
+        PLAYWAIT = { id: ++PLAYSEQ, w: w, t: 'batch', batch: function(u, why){
+          clearTimeout(guard);
+          if(!u){ done('nolink', why); return; }
+          var v = document.createElement('video'); v.muted = true; v.playsInline = true; v.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:90px;z-index:99999';
+          document.body.appendChild(v);
+          try { if(/\/m\.m3u8\?/.test(u)) hlsAttach(v, u); else v.src = u; v.play().catch(function(){}); } catch(e){}
+          setTimeout(function(){ var good = false; try { good = v.readyState >= 2 || v.currentTime > 0.2; } catch(e){} try { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } catch(e){} done(good ? 'play' : 'nostart', (why || '') + ' ' + (/m3u8/.test(u) ? 'hls' : 'file')); }, 15000);
+        } };
+        try { Android.playUrlAsync(w, PLAYWAIT.id); } catch(e){ done('err', String(e)); }
+      })();
+    });
+  }
   /* sajo-dlall: episodes wait their turn; one downloads at a time */
   var DLQ = [];
   function dlQueueAdd(list){

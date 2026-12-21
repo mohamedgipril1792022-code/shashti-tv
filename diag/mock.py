@@ -29,6 +29,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.startswith('/hls/seg'):
             b = bytes(188 * 600)
             self.send_response(200); self.send_header('Content-Type', 'video/mp2t'); self.end_headers(); self.wfile.write(b); return
+        if p == '/list.json':
+            import os
+            f = 'out/list.json' if os.path.exists('out/list.json') else 'diag/list.json'
+            b = open(f, 'rb').read()
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(b); return
         if p.startswith('/img/'):
             self.send_response(200); self.send_header('Content-Type', 'image/png'); self.end_headers(); self.wfile.write(PNG); return
         m = re.match(r'^/category/test/(?:page/(\d+)/)?$', p)
