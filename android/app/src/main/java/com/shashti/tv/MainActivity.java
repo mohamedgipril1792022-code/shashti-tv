@@ -3589,7 +3589,7 @@ public class MainActivity extends Activity {
         "function fsnow(){try{if(window.top!==window)return;var f=!!(document.fullscreenElement||document.webkitFullscreenElement||window.__shFs);" +
         "if(!f){var v=document.querySelector('video');if(v&&(!v.paused||v.currentTime>0.5)&&v.readyState>=2){var r=v.getBoundingClientRect(),w=window.innerWidth||1,h=window.innerHeight||1;if(r.width*r.height>=0.55*w*h)f=true}}" +
         "if(f!==window.__sajoFs){window.__sajoFs=f;if(window.Android&&Android.fsChanged)Android.fsChanged(f)}}catch(e){}}" +
-        "document.addEventListener('keydown',function(e){try{if(window.top!==window)return;if(!window.__sajoFs)return;var k=e.keyCode;" +
+        "document.addEventListener('keydown',function(e){try{if(window.top!==window)return;if(!window.__sajoFs)return;if(location.hostname==='appassets.androidplatform.net')return;var k=e.keyCode;" +   /* sajo-bar2: Sajo's own page reads its keys itself (the bar's chips) */
         "if(k===13||k===32||k===179){window.__sajoAct&&__sajoAct('toggle',0);e.preventDefault()}" +
         "else if(k===39){window.__sajoAct&&__sajoAct('rel',30);e.preventDefault()}" +
         "else if(k===37){window.__sajoAct&&__sajoAct('rel',-30);e.preventDefault()}}catch(x){}},true);" +
