@@ -38,6 +38,10 @@ public class AdBlock {
         {"https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt", "ubo_quick.txt", "1"},
         {"https://ublockorigin.github.io/uAssets/filters/unbreak.txt", "ubo_unbreak.txt", "1"},
         {"https://easylist-downloads.adblockplus.org/Liste_AR.txt", "liste_ar.txt", "1"},
+        // sajo-antiadblock: القوايم اللي بتشيل رسالة «اقفل مانع الإعلانات» وبتفك كشف الحجب
+        {"https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/AnnoyancesFilter/Popups/sections/antiadblock.txt", "adg_antiadblock.txt", "1"},
+        {"https://raw.githubusercontent.com/easylist/antiadblockfilters/refs/heads/master/antiadblockfilters/antiadblock_english.txt", "easylist_antiadblock.txt", "1"},
+        {"https://raw.githubusercontent.com/bogachenko/fuckfuckadblock/master/fuckfuckadblock.txt", "fuckfuckadblock.txt", "1"},
     };
 
     private final SharedPreferences prefs;

@@ -146,6 +146,14 @@ public class MainActivity extends Activity {
         "var s=document.createElement('style');s.textContent=c;function put(){(document.head||document.documentElement).appendChild(s)}" +
         "if(document.documentElement)put();document.addEventListener('DOMContentLoaded',put)}catch(e){}})()";
 
+    // sajo-antidetect: لو الموقع عرض رسالة «اقفل مانع الإعلانات» — بنقول للمستخدم منين يقفله للموقع ده بس
+    private static final String WALL_JS =
+        "(function(){try{if(!window.Android||!Android.wallSeen)return;var t=(document.body&&document.body.innerText||'').slice(0,20000);" +
+        "var m=/(عطّل|عطل|اوقف|أوقف|اقفل|إقفل)[^\\n]{0,20}مانع|مانع (الإعلانات|الاعلانات)|مففل|إيقاف سيرفرات المشاهدة|سيرفرات المشاهدة مؤقت|adblock|ad blocker|disable[^\\n]{0,15}ad/i.exec(t);" +
+        "if(m)Android.wallSeen(String(m[0]).slice(0,40))}catch(e){}})()";
+    /** الموقع اللي قال «اقفل المانع» — مرة واحدة للصفحة */
+    private volatile String wallHost = null;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -244,6 +252,9 @@ public class MainActivity extends Activity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(web, CSS_JS, Collections.singleton("*"));
             WebViewCompat.addDocumentStartJavaScript(web, SK_JS, Collections.singleton("*"));
+            // sajo-antidetect: أي فحص «فيه مانع إعلانات؟» يسمع «لأ» — على البوكس كمان، مش بس الموبايل
+            String adt = asset("antidetect.js");
+            if (adt != null) WebViewCompat.addDocumentStartJavaScript(web, adt, Collections.singleton("*"));
             String st = fullMode() ? asset("stealth.js") : null;   // box: only after the user says so (see fullMode)
             // continue watching (progress + resume): every page, box and phone
             String wt = asset("watch.js");
@@ -320,6 +331,7 @@ public class MainActivity extends Activity {
                     if (u != null && u.contains("youtube.com/tv")) yp.edit().putInt("pending", 1).putLong("pendingat", System.currentTimeMillis()).apply(); else yp.edit().putInt("pending", 0).apply();   /* sajo-yt1354 */
                 } catch (Exception ignored) { }
                 pageHost = (u == null || u.startsWith("https://appassets.androidplatform.net/")) ? null : Uri.parse(u).getHost();
+                wallHost = null;
                 pageUrl = pageHost == null ? null : u;
                 boxes = new float[0][];
                 adblock.clearLog();
@@ -345,8 +357,12 @@ public class MainActivity extends Activity {
                     for (int ft : new int[]{250, 800, 1600, 3000, 5500}) web.postDelayed(MainActivity.this::fitPage, ft);
                 } catch (Exception ignored) { }
                 if (isTv) v.postDelayed(() -> uiDiag("loaded"), 1500);
-                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null);  String wt = asset("watch.js"); if (wt != null) v.evaluateJavascript(wt, null); }
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && pageHost != null) { v.evaluateJavascript(CSS_JS, null); v.evaluateJavascript(SK_JS, null); ensureStealth(null);  String wt = asset("watch.js"); if (wt != null) v.evaluateJavascript(wt, null); String adt2 = asset("antidetect.js"); if (adt2 != null) v.evaluateJavascript(adt2, null); }
                 if (isTv) v.postDelayed(MainActivity.this::refreshBoxes, 600);
+                if (pageHost != null) {   /* sajo-antidetect */
+                    v.postDelayed(() -> { try { v.evaluateJavascript(WALL_JS, null); } catch (Exception ignored) { } }, 2500);
+                    v.postDelayed(() -> { try { v.evaluateJavascript(WALL_JS, null); } catch (Exception ignored) { } }, 6500);
+                }
                 if (!v.hasFocus() && customView == null) v.requestFocus();
                 if (ytTvPage() && cursor != null) cursor.setVisibility(View.GONE);   // no mouse arrow over the YouTube TV page
                 if (pageHost != null) noteRedirect(u);
@@ -2790,6 +2806,16 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- عدّاد الإعلانات و«إعلان عدّى»
 
+    /** sajo-antidetect: الموقع اعترض على الحجب — منيو الموقع فيه «اقفل المنع على الموقع ده بس» (آخر حل) */
+    private void showWallChip() {
+        if (adChip == null) return;
+        adChip.setText("\u26a0 الموقع بيعترض على الحجب — من منيو الموقع: «اقفل المنع على الموقع ده بس»");
+        adChip.setVisibility(View.VISIBLE);
+        adChip.bringToFront();
+        adChip.removeCallbacks(hideAdChip);
+        adChip.postDelayed(hideAdChip, 15000);
+    }
+
     private void buildAdChip() {
         float d = getResources().getDisplayMetrics().density;
         adChip = new android.widget.TextView(this);
@@ -4415,6 +4441,14 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (remoteSrv != null) { stopRemote(); startRemote(); } });
         }
         /** الموبايل: آخر تلفزيون محفوظ + فتح الريموت جوه التطبيق نفسه. */
+        @JavascriptInterface public void wallSeen(String what) {
+            if (pageHost == null) return;
+            String h = FilterEngine.base(pageHost);
+            if (h == null || h.isEmpty() || h.equals(wallHost)) return;
+            wallHost = h;
+            MainActivity.this.diag("WALL " + h + " " + what);
+            runOnUiThread(MainActivity.this::showWallChip);
+        }
         @JavascriptInterface public boolean isTv() { return isTv; }
         @JavascriptInterface public void ytKeep(int on) {
             ytEmbed = (on == 1);
