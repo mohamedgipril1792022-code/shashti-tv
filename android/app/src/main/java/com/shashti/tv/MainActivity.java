@@ -1059,6 +1059,15 @@ public class MainActivity extends Activity {
                     && (e.getRepeatCount() == 0 || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) ytJsKey(code);
             return true;
         }
+        /* sajo-bar2: Up put the remote on the bar's chips (quality / subtitles / speed): there left/right walk the
+           chips, OK changes the one in focus and Down leaves. Before, the video kept these keys (seek, pause). */
+        if (osdChipFocus >= 0 && atHome() && pagePlayer
+                && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) ytJsKey(code);
+            return true;
+        }
         // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
         boolean mediaPad = customView != null || playerMode();
         boolean noTouch = !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
@@ -4831,7 +4840,7 @@ public class MainActivity extends Activity {
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
         @JavascriptInterface
-        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) { pmenuOpen = false; runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); } }
+        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) { pmenuOpen = false; osdChipFocus = -1; runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); } }
 
         /** sajo-pmenu: while the panel is open the remote drives it, not the video */
         @JavascriptInterface
