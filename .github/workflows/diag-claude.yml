@@ -1,5 +1,5 @@
 name: claude diag
-# Walks an APK on the emulator (home, settings, sites, back, search, resume) and saves shots + log.
+# MySeed titles through Sajo's player, 3 titles per emulator (a machine that falls over loses only its 3), both builds side by side.
 on:
   push:
     branches: [claude/project-thread-a353vf]
@@ -14,6 +14,16 @@ concurrency:
 jobs:
   diag:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        build: [base, muse]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, keys]
+        exclude:
+          - build: base
+            chunk: keys
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -21,30 +31,26 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
-      - name: Get the APK from a build run (when diag/run names one)
+      - name: Which build run
         id: runid
-        run: echo "id=$(cat diag/run 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(cat diag/run-${{ matrix.build }})" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
-        if: steps.runid.outputs.id != ''
         with:
           name: shashti-tv-apk
           run-id: ${{ steps.runid.outputs.id }}
           github-token: ${{ github.token }}
           path: fromrun
       - name: Get the APK
-        run: |
-          if [ -f fromrun/shashti-tv.apk ]; then cp fromrun/shashti-tv.apk app.apk; ls -l app.apk; mkdir -p out; exit 0; fi
-          tag=$(cat diag/tag 2>/dev/null || echo latest); f=$(cat diag/file 2>/dev/null || echo shashti-tv.apk)
-          curl -sfL "https://github.com/${{ github.repository }}/releases/download/$tag/$f" -o app.apk
-          ls -l app.apk; mkdir -p out
+        run: cp fromrun/shashti-tv.apk app.apk; ls -l app.apk; mkdir -p out
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CHUNK: ${{ matrix.chunk }}
+          BUILD: ${{ matrix.build }}
         with:
           api-level: 33
           target: google_apis
           arch: x86_64
           ram-size: 4096M
-          cores: 4
           disk-size: 4096M
           script: bash diag/walk.sh
       - uses: softprops/action-gh-release@v2
@@ -54,4 +60,4 @@ jobs:
           name: claude diag shots
           prerelease: true
           make_latest: false
-          files: out/*
+          files: out/res-*

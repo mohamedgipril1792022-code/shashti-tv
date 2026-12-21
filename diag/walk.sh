@@ -4,18 +4,33 @@ A(){ timeout 40 "$ADB" "$@"; }
 step(){ echo "STEP $(date +%H:%M:%S) $1"; }
 O=out
 st(){ A shell am force-stop com.shashti.tv; sleep 1; timeout 60 "$ADB" shell am start -W -n com.shashti.tv/.MainActivity -e selftest 1 -e playtest "$1" >/dev/null; }
-[ -f diag/list.json ] && cp diag/list.json $O/list.json || python3 diag/crawl.py 6 | sed 's/^/CRAWL: /'
+R=$O/res-$BUILD-$CHUNK.txt; : > $R
+[ "$CHUNK" = keys ] || python3 -c "import json,sys; l=json.load(open('diag/list.json')); c=int(sys.argv[1]); json.dump(l[c*3:c*3+3], open('out/list.json','w'))" "$CHUNK"
 python3 diag/mock.py >/dev/null 2>&1 & MOCK=$!; sleep 2
 A install -r app.apk
 A shell wm size 1280x720; A shell wm density 213
 A logcat -G 16M; A logcat -c
+if [ "$CHUNK" = keys ]; then
+step keys
+ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=10 -t 600 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 20 -movflags +faststart $O/long.mp4 && ls -l $O/long.mp4
+A shell setprop debug.shashti.tv 1; A logcat -c
+st "http://10.0.2.2:8000/long.mp4"; sleep 30
+K(){ echo "KEY $*"; A shell input keyevent "$@"; sleep 3; }
+K 23; K 23; K 22; K 22; K 21
+echo "KEY hold 22"; A shell input keyevent --duration 3000 22 || A shell input keyevent --longpress 22; sleep 3
+K 19; K 21; K 23; K 20
+A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/keys.png >/dev/null
+A logcat -d -s SajoV2:I sajo-key:I | grep -E "PKEY|PACT|sajo-key" | cut -c1-260 | sed 's/^/KEYS: /' | tee -a $R
+rm -f $O/long.mp4; cp $O/keys.png $O/res-keys.png 2>/dev/null
+else
 step batch
 st "http://10.0.2.2:8000/list.json#sajobatch"
 bad=0
-for i in $(seq 1 260); do sleep 15
-  if timeout 60 "$ADB" logcat -d -s SajoV2:I sajo-play:I > $O/live.new 2>/dev/null && [ -s $O/live.new ]; then mv $O/live.new $O/live.txt; bad=0; else bad=$((bad+1)); echo "ADB SLOW at $i ($bad)"; [ $bad -ge 8 ] && { echo "ADB DEAD at $i"; break; }; continue; fi
+for i in $(seq 1 40); do sleep 15
+  if timeout 60 "$ADB" logcat -d -s SajoV2:I sajo-play:I > $O/live.new 2>/dev/null && [ -s $O/live.new ]; then mv $O/live.new $O/live.txt; bad=0; else bad=$((bad+1)); echo "ADB SLOW at $i ($bad)"; [ $bad -ge 4 ] && { echo "ADB DEAD at $i"; break; }; continue; fi
   echo "PROG $i $(grep -c 'BATCH ' $O/live.txt) $(grep 'BATCH ' $O/live.txt | tail -1 | cut -c1-200)"; grep -q "BATCH done" $O/live.txt && break
 done
-grep -E "BATCH" $O/live.txt | cut -c1-300 | sed 's/^/RES: /'
-grep -E "sajo-play" $O/live.txt | tail -80 > $O/play.txt
+grep -E "BATCH" $O/live.txt | cut -c1-300 | sed 's/^/RES: /' | tee -a $R; echo "LIST $(cat $O/list.json)" >> $R
+grep -E "sajo-play" $O/live.txt | cut -c1-260 | tail -60 | sed "s/^/PLAY: /" >> $R
+fi
 kill $MOCK 2>/dev/null; ls $O

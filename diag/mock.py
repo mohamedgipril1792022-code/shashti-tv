@@ -13,6 +13,18 @@ class H(http.server.BaseHTTPRequestHandler):
         if m2:
             body = ('<html><head><title>مسلسل تجربة الحلقة %s</title></head><body>' % m2.group(1)) + ('<video src="http://10.0.2.2:8000/v.mp4" autoplay muted playsinline></video>' if m2.group(2) else '<h1>مسلسل تجربة الحلقة %s</h1>' % m2.group(1)) + '</body></html>'
             self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(body.encode()); return
+        if p == '/long.mp4':   # a 10-minute film with Range, for the remote-key test
+            b = open('out/long.mp4', 'rb').read(); rg = self.headers.get('Range'); st, en = 0, len(b) - 1
+            if rg:
+                import re as _r; m = _r.match(r'bytes=(\d*)-(\d*)', rg)
+                if m and m.group(1): st = int(m.group(1))
+                if m and m.group(2): en = min(en, int(m.group(2)))
+                self.send_response(206); self.send_header('Content-Range', 'bytes %d-%d/%d' % (st, en, len(b)))
+            else: self.send_response(200)
+            self.send_header('Content-Type', 'video/mp4'); self.send_header('Accept-Ranges', 'bytes'); self.send_header('Content-Length', str(en - st + 1)); self.end_headers()
+            try: self.wfile.write(b[st:en + 1])
+            except Exception: pass
+            return
         if p == '/v.mp4':
             b = open('web/selftest.mp4', 'rb').read()
             self.send_response(200); self.send_header('Content-Type', 'video/mp4'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return
