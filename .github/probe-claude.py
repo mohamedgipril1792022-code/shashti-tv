@@ -1,31 +1,34 @@
-# test only: what MySeed's quality links (d.arabseed.top, frdl) lead to
-import urllib.request, re, json, html, base64, http.cookiejar
+# test only: how MySeed's watch page switches quality
+import urllib.request, re, json, http.cookiejar
 UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
-cj = http.cookiejar.CookieJar(); op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
-def get(u, ref=None, rng=None, data=None):
+op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+def get(u, ref=None, rng=None):
     h = {'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'}
     if ref: h['Referer'] = ref
     if rng: h['Range'] = rng
     try:
-        r = op.open(urllib.request.Request(u, headers=h, data=data), timeout=25)
-        return r.status, r.geturl(), dict(r.headers), r.read(400000 if not rng else 4096)
+        r = op.open(urllib.request.Request(u, headers=h), timeout=25)
+        return r.status, r.geturl(), dict(r.headers), r.read(600000 if not rng else 4096)
     except Exception as e:
         return str(e), u, {}, b''
 L = json.load(open('diag/list.json'))
 out = open('out/res-page.txt', 'w')
 for w in [L[0], L[23]]:
-    d = re.sub(r'/watch/?$', '/download/', w)
-    st, fu, hd, b = get(d, w); s = b.decode('utf8', 'ignore')
-    links = re.findall(r'/l/([A-Za-z0-9+/=_-]{12,})', s)
-    for bb in links[:2]:
-        dec = base64.urlsafe_b64decode(bb + '=' * (-len(bb) % 4)).decode()
-        for ref in [d, 'https://myseed.sbs/']:
-            st, fu, hd, body = get(dec, ref)
-            out.write('==== %s ref=%s -> %s %s %s\n%s\n' % (dec, ref, st, fu, {k: v for k, v in hd.items() if k.lower() in ('content-type', 'content-length', 'location', 'set-cookie', 'refresh')}, body.decode('utf8', 'ignore')[:3000]))
-        # the myseed /l/ redirect itself
-        st, fu, hd, body = get('https://myseed.sbs/l/' + bb, d)
-        out.write('==== MYSEED-L %s -> %s %s\n%s\n' % (bb[:20], st, fu, body.decode('utf8', 'ignore')[:1500]))
-        # any file-looking address inside the landing page, tried with a Range
-        for cand in set(re.findall(r'https?://[^"\'<>\s]+', body.decode('utf8', 'ignore')))[:0] if False else []:
-            pass
-out.close(); print(open('out/res-page.txt').read()[:4000])
+    st, fu, hd, b = get(w, w); s = b.decode('utf8', 'ignore')
+    out.write('#### WATCH %s %s len %d\n' % (w, st, len(s)))
+    seen = []
+    for m in re.finditer(r'data-quality|vids\.php|quality|gateway|\.mp4|data-src|data-url|data-link|data-server', s):
+        k = m.start()
+        if any(abs(k - x) < 500 for x in seen): continue
+        seen.append(k)
+        out.write('SN %s\n' % re.sub(r'\s+', ' ', s[max(0, k - 400):k + 500]))
+        if len(seen) > 14: break
+    # the third-party/js files the page loads, for the quality script
+    js = [x for x in re.findall(r'<script[^>]+src="([^"]+)"', s) if 'myseed' in x]
+    out.write('JS %s\n' % js)
+    for j in js:
+        if re.search(r'player|watch|quality|single|main|custom', j):
+            st2, fu2, h2, b2 = get(j, w); t = b2.decode('utf8', 'ignore')
+            for m in list(re.finditer(r'quality|vids\.php|data-quality', t))[:6]:
+                out.write('JSN %s: %s\n' % (j[-60:], re.sub(r'\s+', ' ', t[max(0, m.start() - 300):m.start() + 400])))
+out.close(); print(open('out/res-page.txt').read()[:2000])
