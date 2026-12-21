@@ -2204,7 +2204,9 @@
   }
 
   /* sajo-pchoose: he picks the player in Settings: Sajo's, the site's, or asked every time */
-  function playerPref(){ var v = ''; try { v = LS.getItem('v2player') || ''; } catch(e){} return (v === 'site' || v === 'ask') ? v : 'sajo'; }
+  /* sajo-ownplayer: لما مفتاح المشغل الخاص يتقفل، كل حاجة بتروح على مشغل الموقع */
+  function ownsPlayer(){ try { return !(window.Android && Android.ownPlayer && !Android.ownPlayer()); } catch(e){ return true; } }
+  function playerPref(){ var v = ''; try { v = LS.getItem('v2player') || ''; } catch(e){} if (!ownsPlayer()) return 'site'; return (v === 'site' || v === 'ask') ? v : 'sajo'; }
   function playSite(w){ log('play page ' + w); say('بيفتح مشغل الموقع…'); location.href = w; }
   function toSitePlayer(){
     var w = PL && PL.__w; if(!w) return;
@@ -2617,7 +2619,7 @@
     var ver = '';
     try { ver = (window.Android && Android.versionName) ? (Android.versionName() || '') : ''; } catch(e){}
     var tp = themePref();
-    var ytm = 0, stOk = false, ppref = playerPref();
+    var ytm = 0, stOk = false, OWNS = ownsPlayer(), ppref = playerPref();
     try { ytm = Android.ytMode ? Android.ytMode() : 0; } catch(e){}
     try { stOk = !!(Android.smartTubeInstalled && Android.smartTubeInstalled()); } catch(e){}
     sheet.innerHTML =
@@ -2642,10 +2644,13 @@
       '<div class="field"><span>افحص المواقع</span><button class="btn foc" id="hchk">افحص تاني</button></div>' +
 
       '<div class="sect">المشغل والتحميل</div>' +
+      /* sajo-ownplayer: المشغل الخاص ورا مفتاح — لما يقفل، مشغل الموقع بس هو المتاح */
       '<div class="field"><span>المشغل</span>' +   /* sajo-pchoose */
-        '<button class="btn foc ' + (ppref === 'sajo' ? 'on' : '') + '" id="plS">مشغل ساجو</button>' +
+        (OWNS ? '<button class="btn foc ' + (ppref === 'sajo' ? 'on' : '') + '" id="plS">مشغل ساجو</button>' : '') +
         '<button class="btn foc ' + (ppref === 'site' ? 'on' : '') + '" id="plW">مشغل الموقع</button>' +
-        '<button class="btn foc ' + (ppref === 'ask' ? 'on' : '') + '" id="plA">اسألني كل مرة</button></div>' +
+        (OWNS ? '<button class="btn foc ' + (ppref === 'ask' ? 'on' : '') + '" id="plA">اسألني كل مرة</button>' : '') + '</div>' +
+      '<div class="field"><span>مشغل ساجو (تجريبي)</span>' +
+        '<button class="btn foc ' + (OWNS ? 'on' : '') + '" id="plOwn">' + (OWNS ? 'شغّال' : 'مقفول') + '</button></div>' +
       '<div class="field"><span>الحلقة اللي بعدها</span><button class="btn foc ' + (an ? 'on' : '') + '" id="an">' + (an ? 'شغّالة' : 'مقفولة') + '</button></div>' +
       '<div class="field"><span>تخطي المقدمة</span><button class="btn foc ' + (intro ? 'on' : '') + '" id="intro">' + (intro ? 'شغّال' : 'مقفول') + '</button></div>' +
       /* sajo-ytchoice: YouTube's own app shows its ads; SmartTube is the same YouTube without them */
@@ -2696,6 +2701,18 @@
           Object.keys(bs).forEach(function(k2){ if(bs[k2]) bs[k2].classList.toggle('on', k2 === key); });
           say(said[key]); log('player pref ' + key);
         });
+      });
+    })();
+    (function(){   /* sajo-ownplayer: مفتاح المشغل الخاص */
+      var b = sheet.querySelector('#plOwn');
+      if (!b || !(window.Android && Android.setOwnPlayer)) return;
+      b.addEventListener('click', function(){
+        var on = !(Android.ownPlayer ? Android.ownPlayer() : true);
+        Android.setOwnPlayer(on);
+        OWNS = on;
+        say(on ? 'مشغل ساجو رجع شغّال' : 'المشغل بقى مشغل الموقع');
+        closeSheet();
+        settings();
       });
     })();
     (function(){   /* sajo-ytchoice */
