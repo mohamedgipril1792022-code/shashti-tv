@@ -111,12 +111,168 @@ public final class SajoPlay {
         }
     }
 
+    /* sajo-sniff2: newer titles (7 Dogs, الجواهرجي) stream from extensionless file-host
+       addresses (d.arabseed.top/<id>, frdl.io/<id>) — no .mp4 in the URL for the regex or
+       the sniffer to match, so both missed the film and the site player took over after
+       ~10 s. A candidate is now believed only when its first bytes really are video. */
+    static boolean probeMedia(String url, java.util.Map<String, String> sess, String referer) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(urlSafe(url)).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(true);
+            applyHeaders(c, url, sess, referer);
+            c.setRequestProperty("Range", "bytes=0-2047");
+            int code = c.getResponseCode();
+            if (code != 200 && code != 206) return false;
+            String ct = c.getContentType();
+            String low = ct == null ? "" : ct.toLowerCase();
+            if (low.startsWith("text/html")) return false;
+            InputStream in = c.getInputStream();
+            byte[] b = new byte[2048];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            in.close();
+            boolean ok = false;
+            if (n > 500) {
+                String head = new String(b, 0, Math.min(n, 64), "UTF-8");
+                if (head.startsWith("#EXTM3U")) ok = true;
+                else if (n > 12 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p') ok = true;   /* mp4 */
+                else if (n > 4 && (b[0] & 0xFF) == 0x1A && (b[1] & 0xFF) == 0x45 && (b[2] & 0xFF) == 0xDF && (b[3] & 0xFF) == 0xA3) ok = true;   /* webm/mkv */
+                else if (low.startsWith("video/") || low.contains("mpegurl")) ok = true;
+                else if (low.startsWith("application/octet-stream") && code == 206) ok = true;
+            }
+            Log.i("sajo-play", "probeMedia " + ok + " code=" + code + " ct=" + ct + " " + url);
+            return ok;
+        } catch (Throwable t) {
+            Log.i("sajo-play", "probeMedia ERR " + t + " " + url);
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /* sajo-play4: the site now puts the video inside the film page itself, and some file names carry
        spaces (El Kalam Ala Eh Awwel Layla.2026.1080p.mp4). A raw space makes the request fail with 404,
        so every candidate is encoded first, and the iframes are walked one inside the other. */
     private static final String MP4_RX = "(https?://[^\"'<>]+\\.mp4[^\"'<>]*)";
     private static final String GW_RX = "(https?://[^\"'<>\\s]*player-gateway[^\"'<>\\s]*)";
     private static final String IFRAME_RX = "<iframe[^>]+src=\"([^\"]+)\"";
+    /* sajo-pmenu: sidecar subtitles and the other quality files a page offers, kept for the
+       player's quality/subtitle menu (the page asks for them through playSubs/playQualities) */
+    private static final String SUB_RX = "(https?://[^\"'<>\\s]+\\.(?:vtt|srt)(?:\\?[^\"'<>\\s]*)?)";
+    private static final java.util.List<String[]> lastSubs =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String[]>());   /* {url, referer, sessionId} */
+    private static final java.util.List<String[]> lastQuals =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String[]>());  /* {url, referer} */
+
+    private static void collectMenu(String html, String referer, String host) {
+        if (html == null || html.isEmpty()) return;
+        for (String raw : pickAll(html, SUB_RX)) {
+            String u = urlSafe(absUrl(raw, host));
+            synchronized (lastSubs) {
+                boolean seen = false;
+                for (String[] s : lastSubs) if (s[0].equals(u)) { seen = true; break; }
+                if (!seen && lastSubs.size() < 6) { lastSubs.add(new String[]{u, referer, ""}); Log.i("sajo-play", "sub found " + u); }
+            }
+        }
+        for (String raw : pickAll(html, MP4_RX)) {
+            String u = urlSafe(raw);
+            synchronized (lastQuals) {
+                boolean seen = false;
+                for (String[] s : lastQuals) if (s[0].equals(u)) { seen = true; break; }
+                if (!seen && lastQuals.size() < 8) lastQuals.add(new String[]{u, referer, String.valueOf(qualityOf(u))});
+            }
+        }
+    }
+
+    private static String subLang(String u) {
+        String low = u.toLowerCase();
+        if (low.contains("arab") || low.contains("/ar.") || low.contains("_ar") || low.contains("-ar") || low.contains("ara")) return "ar";
+        if (low.contains("english") || low.contains("/en.") || low.contains("_en") || low.contains("-en") || low.contains("eng")) return "en";
+        return "";
+    }
+
+    /** [{u,label,lang}] — subtitle files for the film that is playing, served from the app's own address */
+    public static String playSubsJson() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            synchronized (lastSubs) {
+                int n = 0;
+                for (String[] s : lastSubs) {
+                    String sid = s.length > 2 ? s[2] : "";
+                    if (sid == null || sid.isEmpty()) {
+                        java.util.Map<String, String> sess = new java.util.HashMap<>();
+                        if (s[1] != null && !s[1].isEmpty()) sess.put("Referer", s[1]);
+                        synchronized (SESS) { sid = "s" + (++sessSeq); SESS.put(sid, sess); }
+                        if (s.length > 2) s[2] = sid;
+                    }
+                    String lang = subLang(s[0]);
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("u", pageUrl(s[0], sid, false));
+                    o.put("lang", lang);
+                    o.put("label", "ar".equals(lang) ? "عربي" : "en".equals(lang) ? "English" : "ترجمة " + (++n));
+                    a.put(o);
+                }
+            }
+        } catch (Throwable t) { Log.i("sajo-play", "subs json ERR " + t); }
+        return a.toString();
+    }
+
+    /** [{u,label,h}] — the quality files the page offered, best first, through the local proxy */
+    public static String playQualsJson() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            int port = startProxy();
+            java.util.List<String[]> copy;
+            synchronized (lastQuals) { copy = new java.util.ArrayList<>(lastQuals); }
+            copy.sort((x, y) -> Integer.compare(heightOf(y), heightOf(x)));
+            java.util.Set<Integer> seenH = new java.util.HashSet<>();
+            for (String[] s : copy) {
+                int h = heightOf(s);
+                if (h > 0 && !seenH.add(h)) continue;   /* one file per quality */
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("u", "http://127.0.0.1:" + port + "/v?u=" + URLEncoder.encode(s[0], "UTF-8")
+                        + "&r=" + URLEncoder.encode(s[1] == null ? "" : s[1], "UTF-8"));
+                o.put("h", h);
+                o.put("label", h > 0 ? h + "p" : "جودة تانية");
+                a.put(o);
+                if (a.length() >= 6) break;
+            }
+        } catch (Throwable t) { Log.i("sajo-play", "quals json ERR " + t); }
+        return a.toString();
+    }
+
+    private static int heightOf(String[] e) {
+        try { if (e.length > 2) { int h = Integer.parseInt(e[2]); if (h > 0) return h; } } catch (Throwable ignored) { }
+        return qualityOf(e[0]);
+    }
+
+    private static int qualityOf(String u) {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(2160|1440|1080|720|576|480|360|240)p?[^0-9]").matcher(u.toLowerCase() + " ");
+            if (m.find()) return Integer.parseInt(m.group(1));
+        } catch (Throwable ignored) { }
+        return 0;
+    }
+
+    static boolean isSub(String url) {
+        if (url == null) return false;
+        String p = url.toLowerCase();
+        int q = p.indexOf('?');
+        if (q > 0) p = p.substring(0, q);
+        return p.endsWith(".vtt") || p.endsWith(".srt");
+    }
+
+    /** an .srt file as WebVTT (the only subtitle format a <track> reads) */
+    static String toVtt(String body, String url) {
+        if (body == null) return "WEBVTT\n\n";
+        String b = body.replace("\uFEFF", "").trim();
+        if (b.startsWith("WEBVTT")) return b + "\n";
+        b = b.replaceAll("(\\d{2}:\\d{2}:\\d{2}),(\\d{3})", "$1.$2");
+        return "WEBVTT\n\n" + b + "\n";
+    }
 
     private static String urlSafe(String u) {
         if (u == null) return "";
@@ -146,17 +302,58 @@ public final class SajoPlay {
         return null;
     }
 
+    /* sajo-sniff2: extensionless file-host links in the page, and the site's /l/<base64>
+       wrapped links (the download page wraps d.arabseed.top/<id> that way). Each candidate
+       must prove its first bytes are video before it is believed. */
+    private static String[] tryCandidates(String html, String referer, String host) {
+        java.util.List<String> cands = new java.util.ArrayList<>();
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("/l/([A-Za-z0-9+/=_-]{12,})").matcher(html);
+            while (m.find() && cands.size() < 8) {
+                try {
+                    String dec = new String(android.util.Base64.decode(m.group(1),
+                            android.util.Base64.URL_SAFE | android.util.Base64.DEFAULT), "UTF-8").trim();
+                    if (dec.startsWith("http") && !cands.contains(dec)) cands.add(dec);
+                } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) { }
+        for (String u : pickAll(html, "(https?://(?:[a-z0-9-]+\\.)?(?:arabseed\\.[a-z]+|frdl\\.io)/[^\"'<>\\s]+)")) {
+            String v = urlSafe(u);
+            if (!cands.contains(v) && cands.size() < 8) cands.add(v);
+        }
+        for (String u : cands) {
+            if (probeMedia(u, null, referer)) {
+                Log.i("sajo-play", "resolved candidate " + u);
+                return new String[]{u, referer};
+            }
+            /* a file-host landing page: the direct link may be inside it */
+            String h = get(u, referer, 10000, 12000);
+            if (!h.isEmpty()) {
+                String[] got = tryFiles(pickAll(h, MP4_RX), u, "filehost");
+                if (got != null) return got;
+            }
+        }
+        return null;
+    }
+
     private static String[] tryPage(String html, String referer, String host, int depth) {
         if (html == null || html.isEmpty()) return null;
+        collectMenu(html, referer, host);   /* sajo-pmenu */
         String[] got = tryFiles(pickAll(html, MP4_RX), referer, depth == 0 ? "page" : ("iframe" + depth));
         if (got != null) return got;
         for (String gw : pickAll(html, GW_RX)) {
             String gwHtml = get(absUrl(gw, host), referer, 15000, 20000);
             if (gwHtml.isEmpty()) { lastErr = "السيرفر مش بترد"; continue; }
+            collectMenu(gwHtml, referer, host);   /* sajo-pmenu */
             got = tryFiles(pickAll(gwHtml, MP4_RX), referer, "gateway");
+            if (got != null) return got;
+            got = tryCandidates(gwHtml, referer, host);   /* sajo-sniff2 */
             if (got != null) return got;
             if (lastErr.isEmpty()) lastErr = "مفيش ملف في السيرفر";
         }
+        got = tryCandidates(html, referer, host);   /* sajo-sniff2 */
+        if (got != null) return got;
         if (depth < 2) {
             for (String f : pickAll(html, IFRAME_RX)) {
                 String u = absUrl(f, host);
@@ -171,18 +368,86 @@ public final class SajoPlay {
         return null;
     }
 
+    /* sajo-quals: the watch page only carries the default quality (usually 480p) — the
+       other qualities are a JS swap inside the page, no links. The download page lists
+       every quality as a section («تحميل 1080p» …) with /l/<base64> server links, so the
+       qualities for the player's bar are read from there. */
+    static void fetchQualities(String watchUrl) {
+        try {
+            if (watchUrl == null) return;
+            String low = watchUrl.toLowerCase();
+            if (!low.contains("myseed.") && !low.contains("arabseed.")) return;
+            String dl = watchUrl.replaceAll("/watch/?$", "/download/");
+            if (dl.equals(watchUrl)) return;
+            String html = get(dl, watchUrl, 12000, 15000);
+            if (html.isEmpty()) return;
+            java.util.Map<Integer, String> best = new java.util.TreeMap<>();
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?:تحميل\\s+(2160|1440|1080|720|576|480|360|240)p)|/l/([A-Za-z0-9+/=_-]{12,})")
+                    .matcher(html);
+            int cur = 0;
+            while (m.find()) {
+                if (m.group(1) != null) { cur = Integer.parseInt(m.group(1)); continue; }
+                if (cur <= 0) continue;
+                try {
+                    String dec = new String(android.util.Base64.decode(m.group(2),
+                            android.util.Base64.URL_SAFE | android.util.Base64.DEFAULT), "UTF-8").trim();
+                    if (!dec.startsWith("http")) continue;
+                    String have = best.get(cur);
+                    /* the direct server first; a file-host landing page only if nothing else */
+                    if (have == null || (dec.contains("arabseed.") && !have.contains("arabseed.")))
+                        best.put(cur, dec);
+                } catch (Throwable ignored) { }
+            }
+            for (java.util.Map.Entry<Integer, String> e : best.entrySet()) {
+                if (!probeMedia(e.getValue(), null, dl)) continue;
+                synchronized (lastQuals) {
+                    boolean seen = false;
+                    for (String[] q : lastQuals) if (q[0].equals(e.getValue())) seen = true;
+                    if (!seen && lastQuals.size() < 8)
+                        lastQuals.add(new String[]{e.getValue(), dl, String.valueOf(e.getKey())});
+                }
+                Log.i("sajo-play", "quality " + e.getKey() + "p " + e.getValue());
+            }
+        } catch (Throwable t) {
+            Log.i("sajo-play", "fetchQualities ERR " + t);
+        }
+    }
+
     /** returns {mp4, referer} or null, and leaves the reason in lastErr */
     public static String[] resolve(String watchUrl) {
         lastErr = "";
+        synchronized (lastSubs) { lastSubs.clear(); }   /* sajo-pmenu: this film's menu only */
+        synchronized (lastQuals) { lastQuals.clear(); }
         if (watchUrl == null || watchUrl.isEmpty()) { lastErr = "الرابط فاضي"; return null; }
         if (watchUrl.toLowerCase().endsWith(".mp4")) return new String[]{urlSafe(watchUrl), watchUrl};   /* sajo-selftest: a direct video file */
-        String host = "https://myseed.tv";
+        String host = "https://myseed.sbs";   /* sajo-sniff2: the site moved tv -> sbs */
         try { URL u = new URL(watchUrl); host = u.getProtocol() + "://" + u.getHost(); } catch (Throwable ignored) { }
         String page = get(watchUrl, watchUrl, 15000, 20000);
         if (page.isEmpty()) { lastErr = "صفحة الفيلم مش بترد"; Log.i("sajo-play", "FAIL watch " + watchUrl); return null; }
         Log.i("sajo-play", "page mp4=" + pickAll(page, MP4_RX).size() + " iframes=" + pickAll(page, IFRAME_RX).size());
         String[] got = tryPage(page, watchUrl, host, 0);
-        if (got != null) return got;
+        if (got != null) {
+            /* sajo-quals: fill the bar's quality list in the background, play starts now */
+            final String w = watchUrl;
+            new Thread(() -> fetchQualities(w)).start();
+            return got;
+        }
+        /* sajo-quals: no playable link on the watch page — the download page's direct
+           quality files play just as well; start with the lightest one that is 480p+ */
+        fetchQualities(watchUrl);
+        synchronized (lastQuals) {
+            String[] pick = null;
+            for (String[] q : lastQuals) {
+                int h = heightOf(q);
+                if (h >= 480 && (pick == null || h < heightOf(pick))) pick = q;
+            }
+            if (pick == null && !lastQuals.isEmpty()) pick = lastQuals.get(0);
+            if (pick != null) {
+                Log.i("sajo-play", "resolved from download page " + heightOf(pick) + "p");
+                return new String[]{pick[0], pick[1]};
+            }
+        }
         if (lastErr.isEmpty()) lastErr = "مفيش سيرفر شغال";
         Log.i("sajo-play", "FAIL all " + lastErr + " " + watchUrl);
         return null;
@@ -270,10 +535,25 @@ public final class SajoPlay {
 
     /** a local url for a stream caught from the page: /m.m3u8?.. for a list (hls), /v?.. for a file */
     public static String playCaptured(String media, java.util.Map<String, String> sess) {
+        return playCaptured(media, sess, null);
+    }
+
+    /** sajo-pmenu: the same, with the subtitle files the hidden page asked for */
+    public static String playCaptured(String media, java.util.Map<String, String> sess, java.util.List<String> subs) {
         int port = startProxy();
         if (port <= 0) return "";
         String id;
         synchronized (SESS) { id = "s" + (++sessSeq); SESS.put(id, sess == null ? new java.util.HashMap<String, String>() : sess); }
+        if (subs != null && !subs.isEmpty()) {
+            synchronized (lastSubs) {
+                for (String u : subs) {
+                    boolean seen = false;
+                    for (String[] s : lastSubs) if (s[0].equals(u)) { seen = true; break; }
+                    if (!seen && lastSubs.size() < 6) lastSubs.add(new String[]{u, "", id});
+                }
+            }
+            Log.i("sajo-play", "subs caught=" + subs.size());
+        }
         boolean list = isList(media, null);
         return list ? pageUrl(media, id, true) : localUrl(port, media, id, false);
     }
@@ -321,6 +601,19 @@ public final class SajoPlay {
                 Log.i("sajo-play", "hls code=" + code + " " + u);
                 c.disconnect();
                 return new android.webkit.WebResourceResponse("text/plain", "utf-8", code, "Error", rh, new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            if (isSub(u)) {   /* sajo-pmenu: a subtitle file, .srt turned into WebVTT for the <track> */
+                InputStream lb = c.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] bb = new byte[16384];
+                int k;
+                while (bo.size() < 4000000 && (k = lb.read(bb)) > 0) bo.write(bb, 0, k);
+                lb.close();
+                c.disconnect();
+                String out = toVtt(bo.toString("UTF-8"), u);
+                Log.i("sajo-play", "sub code=" + code + " len=" + out.length() + " " + u);
+                return new android.webkit.WebResourceResponse("text/vtt", "utf-8", 200, "OK", rh,
+                        new java.io.ByteArrayInputStream(out.getBytes("UTF-8")));
             }
             if (path.endsWith("/m.m3u8") || isList(u, ct)) {
                 InputStream lb = c.getInputStream();
@@ -467,6 +760,19 @@ public final class SajoPlay {
             applyHeaders(c, u, sess, r);
             if (!range.isEmpty()) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
+            if (isSub(u) && code < 400) {   /* sajo-pmenu */
+                InputStream lb = c.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] bb = new byte[16384];
+                int k;
+                while (bo.size() < 4000000 && (k = lb.read(bb)) > 0) bo.write(bb, 0, k);
+                lb.close();
+                c.disconnect();
+                byte[] outb = toVtt(bo.toString("UTF-8"), u).getBytes("UTF-8");
+                write(s.getOutputStream(), "HTTP/1.1 200 OK\r\nContent-Type: text/vtt; charset=utf-8\r\n"
+                        + "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nContent-Length: " + outb.length + "\r\nConnection: close\r\n\r\n", outb);
+                return;
+            }
             if (path.startsWith("/m.m3u8") || isList(u, c.getContentType())) {
                 /* sajo-sniff: a playlist — its addresses are rewritten so every piece comes back through here */
                 InputStream lb = code >= 400 ? null : c.getInputStream();
