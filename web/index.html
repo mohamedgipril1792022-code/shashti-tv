@@ -2205,7 +2205,9 @@
 
   /* sajo-pchoose: he picks the player in Settings: Sajo's, the site's, or asked every time */
   /* sajo-ownplayer: لما مفتاح المشغل الخاص يتقفل، كل حاجة بتروح على مشغل الموقع */
-  function ownsPlayer(){ try { return !(window.Android && Android.ownPlayer && !Android.ownPlayer()); } catch(e){ return true; } }
+  function ownsPlayer(){ var v = ''; try { v = LS.getItem('v2own') || ''; } catch(e){}
+    if (v === 'off') return false; if (v === 'on') return true;
+    try { return !(window.Android && Android.ownPlayer && !Android.ownPlayer()); } catch(e){ return true; } }
   function playerPref(){ var v = ''; try { v = LS.getItem('v2player') || ''; } catch(e){} if (!ownsPlayer()) return 'site'; return (v === 'site' || v === 'ask') ? v : 'sajo'; }
   function playSite(w){ log('play page ' + w); say('بيفتح مشغل الموقع…'); location.href = w; }
   function toSitePlayer(){
@@ -2705,10 +2707,11 @@
     })();
     (function(){   /* sajo-ownplayer: مفتاح المشغل الخاص */
       var b = sheet.querySelector('#plOwn');
-      if (!b || !(window.Android && Android.setOwnPlayer)) return;
+      if (!b) return;   /* المفتاح محفوظ في الصفحة، ومش محتاج ميثود في التطبيق */
       b.addEventListener('click', function(){
-        var on = !(Android.ownPlayer ? Android.ownPlayer() : true);
-        Android.setOwnPlayer(on);
+        var on = !ownsPlayer();
+        try { LS.setItem('v2own', on ? 'on' : 'off'); } catch(e){}
+        try { if (Android.setOwnPlayer) Android.setOwnPlayer(on); } catch(e){}
         OWNS = on;
         say(on ? 'مشغل ساجو رجع شغّال' : 'المشغل بقى مشغل الموقع');
         closeSheet();
