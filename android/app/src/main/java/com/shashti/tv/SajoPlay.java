@@ -1086,14 +1086,14 @@ public final class SajoPlay {
     /** the walk only: does this stream (as our player gets it) really give video bytes? A list is followed to its first piece. */
     public static String probeStream(String stream) {
         try {
-            String media = stream, sid = null;
+            String media = stream, sid = null, ref = null;
             android.net.Uri x = android.net.Uri.parse(stream);
             String qu = x.getQueryParameter("u");
-            if (qu != null && !qu.isEmpty()) { media = qu; sid = x.getQueryParameter("s"); }
+            if (qu != null && !qu.isEmpty()) { media = qu; sid = x.getQueryParameter("s"); ref = x.getQueryParameter("r"); }
             java.util.Map<String, String> sess = sid == null ? null : SESS.get(sid);
-            if (!isList(media, null)) return batchBytes(media, sess);
+            if (!isList(media, null)) return batchBytes(media, sess, ref);
             for (int depth = 0; depth < 3; depth++) {
-                String got = readText(media, sess, null);
+                String got = readText(media, sess, ref);
                 if (got.isEmpty()) return "list-bad";
                 String base = got.substring(0, got.indexOf('\n')), body = got.substring(got.indexOf('\n') + 1);
                 if (!body.startsWith("#EXTM3U")) return "list-notm3u";
@@ -1101,19 +1101,19 @@ public final class SajoPlay {
                 for (String l : body.split("\r?\n")) { String t = l.trim(); if (!t.isEmpty() && !t.startsWith("#")) { first = resolveUrl(base, t); break; } }
                 if (first == null) return "list-empty";
                 if (body.contains("#EXT-X-STREAM-INF")) { media = first; continue; }
-                { String r = batchBytes(first, sess); return r.endsWith("-ok") ? "hls-ok" : "hls-piece:" + r; }
+                { String r = batchBytes(first, sess, ref); return r.endsWith("-ok") ? "hls-ok" : "hls-piece:" + r; }
             }
             return "list-deep";
         } catch (Throwable t) { return "ERR " + t.getClass().getSimpleName(); }
     }
 
     /** the walk only: the first 2 KB of a video address, as the player would ask for them */
-    private static String batchBytes(String url, java.util.Map<String, String> sess) {
+    private static String batchBytes(String url, java.util.Map<String, String> sess, String ref) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(urlSafe(url)).openConnection();
             c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setInstanceFollowRedirects(true);
-            applyHeaders(c, url, sess, null);
+            applyHeaders(c, url, sess, ref);
             c.setRequestProperty("Range", "bytes=0-2047");
             int code = c.getResponseCode();
             if (code != 200 && code != 206) return "code" + code;
