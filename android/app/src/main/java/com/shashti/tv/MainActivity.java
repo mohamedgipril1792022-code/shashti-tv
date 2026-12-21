@@ -12,7 +12,6 @@ import android.os.Environment;
 import android.os.Message;
 import android.os.SystemClock;
 import android.provider.MediaStore;
-import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -1047,16 +1046,9 @@ public class MainActivity extends Activity {
         }
         if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_GUIDE) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                if (atHome() && pagePlayer) web.evaluateJavascript("window.__sajoPmenu&&__sajoPmenu()", null);   /* sajo-pmenu */
-                else if (atHome()) web.evaluateJavascript("window.tileMenuFocused&&tileMenuFocused()", null);
+                if (atHome()) web.evaluateJavascript("window.tileMenuFocused&&tileMenuFocused()", null);
                 else showSiteMenu();
             }
-            return true;
-        }
-        /* sajo-pmenu: the quality/subtitle/speed panel takes OK and the arrows while it is open */
-        if (pmenuOpen && atHome()) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN
-                    && (e.getRepeatCount() == 0 || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) ytJsKey(code);
             return true;
         }
         // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
@@ -1590,7 +1582,6 @@ public class MainActivity extends Activity {
     private boolean fsPage = false;
     /** إحنا في وضع المشاهدة: إما اللاعب مكبّر بتاعنا أو الصفحة نفسها في فول سكرين */
     private volatile boolean pagePlayer = false;   /* sajo-media: a player is open in the page */
-    private volatile boolean pmenuOpen = false;    /* sajo-pmenu: quality/subtitle/speed panel is open */
     /** sajo-selftest: true only when the emulator gate started the app with -e selftest 1. */
     private boolean isSelftest() {
         Intent in = getIntent();
@@ -1656,9 +1647,6 @@ public class MainActivity extends Activity {
        by itself after 4 s while the film plays and stays while it is paused. */
     private FrameLayout osdView;
     private android.widget.TextView osdTitle, osdMsg, osdCur, osdDur;
-    /* sajo-bar: quality / subtitles / speed chips inside the player's own bar */
-    private final android.widget.TextView[] osdChips = new android.widget.TextView[3];
-    private int osdChipFocus = -1;
     private OsdBar osdBar;
     private View osdPause;
     private final Runnable osdHide = () -> { if (osdView != null) { osdView.setVisibility(View.GONE); if (osdMsg != null) osdMsg.setText(""); } };
@@ -1719,23 +1707,6 @@ public class MainActivity extends Activity {
         bot.setOrientation(android.widget.LinearLayout.VERTICAL);
         bot.setPadding((int) (36 * d), (int) (48 * d), (int) (36 * d), (int) (20 * d));
         bot.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xD9000000}));
-        /* sajo-bar: the chips row, right-to-left like the rest of the bar; a tap steps the value */
-        android.widget.LinearLayout chips = new android.widget.LinearLayout(this);
-        chips.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        chips.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        chips.setGravity(android.view.Gravity.CENTER);
-        for (int i = 0; i < 3; i++) {
-            final int idx = i;
-            android.widget.TextView c = osdText(16, true);
-            c.setSingleLine(true);
-            c.setPadding((int) (18 * d), (int) (7 * d), (int) (18 * d), (int) (7 * d));
-            c.setOnClickListener(v -> web.evaluateJavascript("window.__sajoChip&&__sajoChip(" + idx + ")", null));
-            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(-2, -2);
-            clp.leftMargin = (int) (6 * d); clp.rightMargin = (int) (6 * d); clp.bottomMargin = (int) (10 * d);
-            chips.addView(c, clp);
-            osdChips[i] = c;
-        }
-        bot.addView(chips, new android.widget.LinearLayout.LayoutParams(-1, -2));
         osdMsg = osdText(18, true);
         osdMsg.setTextDirection(View.TEXT_DIRECTION_RTL);
         osdMsg.setGravity(android.view.Gravity.CENTER);
@@ -1776,8 +1747,8 @@ public class MainActivity extends Activity {
             osdView.setVisibility(View.VISIBLE);
             osdView.bringToFront();
             root.removeCallbacks(osdHide);
-            if (!paused && osdChipFocus < 0) root.postDelayed(osdHide, 4000);   /* sajo-bar: the bar stays while its chips have the remote */
-        } else if (paused || osdChipFocus >= 0) root.removeCallbacks(osdHide);
+            if (!paused) root.postDelayed(osdHide, 4000);
+        } else if (paused) root.removeCallbacks(osdHide);
     }
     private void showMediaBar(String text, boolean fresh) {
         if (fresh) { mediaLabel = text; mediaLabelAt = SystemClock.uptimeMillis(); }
@@ -3719,37 +3690,11 @@ public class MainActivity extends Activity {
         holdCpu(false);
     }
 
-    /* sajo-pip: on the phone, Home while our player is playing shrinks it to a floating
-       window (picture-in-picture) instead of stopping the film. The box never does this. */
-    private volatile boolean inPip = false;
-
-    @Override protected void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        if (isTv || !pagePlayer || Build.VERSION.SDK_INT < 26) return;
-        try {
-            android.app.PictureInPictureParams.Builder b = new android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(new android.util.Rational(16, 9));
-            if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(true);
-            if (enterPictureInPictureMode(b.build())) {
-                inPip = true;
-                Log.i("sajo-pip", "entered");
-            }
-        } catch (Throwable t) { Log.i("sajo-pip", "ERR " + t); }
-    }
-
-    @Override public void onPictureInPictureModeChanged(boolean isInPip, android.content.res.Configuration cfg) {
-        super.onPictureInPictureModeChanged(isInPip, cfg);
-        inPip = isInPip;
-        Log.i("sajo-pip", isInPip ? "on" : "off");
-        if (!isInPip && activityPaused) web.onPause();   /* the floating window was closed */
-    }
-
     @Override protected void onPause() {
         super.onPause();
         activityPaused = true;
         if (castCtx != null) castCtx.getSessionManager().removeSessionManagerListener(castListener, CastSession.class);
-        if (inPip) { /* the film keeps playing in the floating window */ }
-        else if (ytBackground()) keepPlaying();
+        if (ytBackground()) keepPlaying();
         else web.onPause();
     }
     private volatile boolean bgPlay = false;
@@ -4831,37 +4776,12 @@ public class MainActivity extends Activity {
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
         @JavascriptInterface
-        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) { pmenuOpen = false; runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); } }
-
-        /** sajo-pmenu: while the panel is open the remote drives it, not the video */
-        @JavascriptInterface
-        public void pmenuState(int on) { pmenuOpen = (on == 1); }
+        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); }
 
         /** sajo-osd: the page tells the app what our player's control bar shows (see osdSet). */
         @JavascriptInterface
         public void osd(String title, double t, double d, double buf, boolean paused, String msg, int mode) {
             runOnUiThread(() -> osdSet(title, t, d, buf, paused, msg, mode));
-        }
-
-        /** sajo-bar: the bar's quality / subtitles / speed chips and which one has the remote (-1 = none). */
-        @JavascriptInterface
-        public void osdChips(String q, String sub, String spd, int focus) {
-            runOnUiThread(() -> {
-                osdBuild();
-                osdChipFocus = focus;
-                String[] lb = {q, sub, spd};
-                float dd = getResources().getDisplayMetrics().density;
-                for (int i = 0; i < 3; i++) {
-                    if (osdChips[i] == null) continue;
-                    osdChips[i].setText(lb[i] == null ? "" : lb[i]);
-                    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-                    bg.setCornerRadius(999 * dd);
-                    if (i == focus) { bg.setColor(0x59E00613); bg.setStroke((int) (2 * dd), 0xFFE00613); }
-                    else { bg.setColor(0x8C000000); bg.setStroke((int) (2 * dd), 0x59FFFFFF); }
-                    osdChips[i].setBackground(bg);
-                }
-                if (focus >= 0) root.removeCallbacks(osdHide);
-            });
         }
 
         /** sajo-play2: the in-app player. The page asks for a local url (proxy adds Referer, passes Range). */
@@ -4897,14 +4817,14 @@ public class MainActivity extends Activity {
             if (watchUrl == null || !watchUrl.startsWith("http") || watchUrl.toLowerCase().endsWith(".mp4")) { answer.a("", "مفيش صفحة"); return; }
             runOnUiThread(() -> {
                 if (playReq != id) return;
-                SajoSniff.start(MainActivity.this, root, adblock, watchUrl, web.getSettings().getUserAgentString(), 13000, (media, hd, why, subs) -> {
+                SajoSniff.start(MainActivity.this, root, adblock, watchUrl, web.getSettings().getUserAgentString(), 13000, (media, hd, why) -> {
                     if (media == null) { answer.a("", why); return; }
                     if ("mpd".equals(why)) { answer.a("", "صيغة الفيديو مش مدعومة"); return; }
                     new Thread(() -> {
                         java.util.Map<String, String> sess = hd == null ? new java.util.HashMap<>() : hd;
                         String bad = SajoPlay.check(media, sess);
                         if (!bad.isEmpty()) { answer.a("", bad); return; }
-                        answer.a(SajoPlay.playCaptured(media, sess, subs), "sniff-" + why);
+                        answer.a(SajoPlay.playCaptured(media, sess), "sniff-" + why);
                     }).start();
                 });
             });
@@ -4928,13 +4848,6 @@ public class MainActivity extends Activity {
         /** sajo-play3: why the last play attempt failed, for the message on screen. */
         @JavascriptInterface
         public String playError() { return SajoPlay.lastErr == null ? "" : SajoPlay.lastErr; }
-
-        /** sajo-pmenu: subtitle files and quality files for the film that is playing (JSON) */
-        @JavascriptInterface
-        public String playSubs() { try { return SajoPlay.playSubsJson(); } catch (Throwable t) { return "[]"; } }
-
-        @JavascriptInterface
-        public String playQualities() { try { return SajoPlay.playQualsJson(); } catch (Throwable t) { return "[]"; } }
 
         /** sajo-dl: download what our player plays (or what the sniff found for a watch page) into the app */
         @JavascriptInterface
