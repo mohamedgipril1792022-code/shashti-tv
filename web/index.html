@@ -2098,12 +2098,16 @@
         if(i >= list.length){ Android.v2log('BATCH done ' + ok + '/' + list.length); return; }
         var w = list[i++], t0 = Date.now(), fin = false;
         function done(res, why){ if(fin) return; fin = true; if(res === 'play') ok++; Android.v2log('BATCH ' + i + ' ' + res + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (why || '') + ' ' + w); setTimeout(next, 800); }
-        var guard = setTimeout(function(){ PLAYWAIT = null; try { Android.playCancel(); } catch(e){} done('timeout'); }, 60000);
+        var guard = setTimeout(function(){ PLAYWAIT = null; try { Android.playCancel(); } catch(e){} done('timeout'); }, 75000);
         PLAYWAIT = { id: ++PLAYSEQ, w: w, t: 'batch', batch: function(u, why){
           clearTimeout(guard);
           if(!u){ done('nolink', why); return; }
           /* no picture is drawn here (the test machine falls over decoding many films): the stream's first bytes are checked */
-          setTimeout(function(){ var r = ''; try { r = Android.probeStream(u); } catch(e){ r = 'ERR ' + e; } done(/-ok$/.test(r) ? 'play' : 'nostart', (why || '') + ' ' + r); }, 300);
+          setTimeout(function(){ var r = ''; try { r = Android.probeStream(u); } catch(e){ r = 'ERR ' + e; }
+            /* the qualities the player's bar would offer for this title, each checked the same way */
+            setTimeout(function(){ var q = '-'; try { if(Android.playQualities){ var ql = JSON.parse(Android.playQualities() || '[]'); q = ql.map(function(x){ return x.label + (/-ok$/.test(Android.probeStream(x.u)) ? '+' : 'x'); }).join(',') || '0'; } } catch(e){ q = 'ERR'; }
+              done(/-ok$/.test(r) ? 'play' : 'nostart', (why || '') + ' ' + r + ' Q=' + q); }, 12000);
+          }, 300);
         } };
         try { Android.playUrlAsync(w, PLAYWAIT.id); } catch(e){ done('err', String(e)); }
       })();
