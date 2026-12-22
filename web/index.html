@@ -1580,7 +1580,15 @@
     HERO = null;
     siteOk();
 
-    /* sajo-home: مواقعي أول صف، ويوتيوب أول خانة فيه */
+    /* sajo-order: اللي يخصه الأول: كمّل، مواقعي، بتتابع، المباريات، التحميلات */
+    var cw = continueItems();
+    if(cw.length){   /* nothing started yet: no empty row at the top */
+      var r1 = addRow('كمّل اللي بدأته');
+      r1.loaded = true;
+      fillRow(r1, cw.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }]));   /* sajo-cwall */
+    }
+
+    /* sajo-home: مواقعي، ويوتيوب أول خانة فيه */
     try { adoptMoves(); } catch(e){ log('moves ERR ' + e); }
     var ms = mySites();
     if(ms.length){
@@ -1601,34 +1609,27 @@
       fillRow(rf, followCards());
     }
 
-    var cw = continueItems();
-    var r1 = addRow('كمّل اللي بدأته');
-    r1.loaded = true;
-    if(cw.length) cw = cw.concat([{ u:'#cwall', t:'امسح الكل', cwAll:true, sub:'تشيل كل الكروت دي' }]);   /* sajo-cwall */
-    fillRow(r1, cw, { empty:'لسه مفيش حاجة بدأتها — أول حاجة تشوفها هتظهر هنا' });
-    var dls = dlItems();   /* sajo-dl */
-    var dn = dlNowInfo();   /* sajo-dlstop: the running download first, a press stops it */
-    if(dn) dls.unshift({ u:'#dlnow', t:dn.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn.pct || 0) + '%' + (DLQ.length ? ' · ' + DLQ.length + ' مستنية' : '') + ' · دوس عشان توقفه', dlNow:true });
-    if(dls.length){ var rd = addRow('تحميلاتي'); rd.loaded = true; fillRow(rd, dls); }
-
-
-
     MROW = addRow('مباريات اليوم');
     MROW.loaded = true;
     MROW.strip.classList.add('hstrip');
     MROW.el.hidden = true;
     try { renderMatches(); } catch(e){}
     try { matchRefresh(false); } catch(e){}
+    var dls = dlItems();   /* sajo-dl */
+    var dn = dlNowInfo();   /* sajo-dlstop: the running download first, a press stops it */
+    if(dn) dls.unshift({ u:'#dlnow', t:dn.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn.pct || 0) + '%' + (DLQ.length ? ' · ' + DLQ.length + ' مستنية' : '') + ' · دوس عشان توقفه', dlNow:true });
+    if(dls.length){ var rd = addRow('تحميلاتي'); rd.loaded = true; fillRow(rd, dls); }
     try { defaultHero(); } catch(e){ log('heroDefault ERR ' + e); }
 
     /* sajo-nosim: the «زي اللي شوفته» row is off, at his ask */
 
-    /* ترتيب الرئيسية المتفق عليه: العربي الأول، وبعدين نتفليكس وتركي وأجنبي، وبعدين الباقي */
+    /* sajo-order: الترتيب اللي وافق عليه ٢٢-١٢-٢٠٢٦: العربي، العالمي، التركي والآسيوي والمدبلج، الأطفال والمتنوع، أرشيف رمضان */
     var ORDER = [
-      'أفلام عربية', 'مسلسلات عربية', 'مسلسلات مصرية',
-      'رمضان 2026', 'رمضان 2025', 'رمضان 2024', 'رمضان 2023',
-      'أفلام نتفليكس', 'مسلسلات نتفليكس', 'مسلسلات تركية',
-      'أفلام أجنبية', 'مسلسلات أجنبية'
+      'مسلسلات مصرية', 'مسلسلات عربية', 'أفلام عربية', 'رمضان 2026', 'مسرحيات عربية', 'برامج تلفزيونية',
+      'أفلام نتفليكس', 'مسلسلات نتفليكس', 'أفلام أجنبية', 'مسلسلات أجنبية',
+      'مسلسلات تركية', 'أفلام تركية', 'مسلسلات كورية', 'مسلسلات هندية', 'أفلام هندية', 'مسلسلات مدبلجة', 'أفلام مدبلجة',
+      'أفلام أنيميشن', 'مسلسلات كرتون', 'مصارعة', 'أفلام كلاسيكية',
+      'رمضان 2025', 'رمضان 2024', 'رمضان 2023'
     ];
     var allSecs = [];
     SECTIONS.forEach(function(group){ group.items.forEach(function(pair){ allSecs.push(pair); }); });
