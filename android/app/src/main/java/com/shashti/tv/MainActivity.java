@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST))
             WebSettingsCompat.setRequestedWithHeaderOriginAllowList(s, Collections.<String>emptySet());
 
-        web.addJavascriptInterface(new Bridge(), "Android");
+        web.addJavascriptInterface(new SiteBridge(), "Android");
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(web, CSS_JS, Collections.singleton("*"));
             WebViewCompat.addDocumentStartJavaScript(web, SK_JS, Collections.singleton("*"));
@@ -279,6 +279,14 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                if (r.isForMainFrame() && "appassets.androidplatform.net".equals(r.getUrl().getHost()) && "/assets/index.html".equals(r.getUrl().getPath())) {
+                    String home = asset("index.html");   // sajo-key: the launcher gets its key here
+                    if (home != null) {
+                        WebResourceResponse hr = new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream(home.replace("@@SAJO_KEY@@", homeKey).getBytes(StandardCharsets.UTF_8)));
+                        hr.setResponseHeaders(java.util.Collections.singletonMap("Cache-Control", "no-store"));
+                        return hr;
+                    }
+                }
                 WebResourceResponse a = assets.shouldInterceptRequest(r.getUrl());
                 if (a != null) return a;
                 if (r.getUrl().toString().startsWith(SajoPlay.HLS_BASE)) return SajoPlay.intercept(r.getUrl());   /* sajo-sniff */
@@ -1592,6 +1600,7 @@ public class MainActivity extends Activity {
                 String title = n.optString("title"), next = n.optString("next");
                 if (!title.isEmpty()) o.put("title", title);
                 if (!next.isEmpty()) o.put("next", next);
+                for (String k : new String[]{"img", "from", "contentType"}) if (!n.optString(k).isEmpty()) o.put(k, n.optString(k));   // sajo-backup
                 all.put(url, o);
                 changed = true;
             }
@@ -4288,6 +4297,86 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    /** sajo-key: written into the launcher page when it is served, new on every run. Other sites cannot read that page. */
+    private final String homeKey = newHomeKey();
+    private static String newHomeKey() {
+        byte[] b = new byte[24];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder o = new StringBuilder();
+        for (byte x : b) o.append(String.format("%02x", x & 0xff));
+        return o.toString();
+    }
+
+    /**
+     * sajo-key: what every page (and every ad frame in it) can reach as window.Android: only what the scripts we put in
+     * the sites call. Everything else in Bridge goes through homeCall, which needs the launcher's key.
+     * A new command for the launcher goes in Bridge alone; one that a site script calls is added here too.
+     */
+    private class SiteBridge {
+        private final Bridge all = new Bridge();
+        private final java.util.Map<String, java.lang.reflect.Method> cmds = new java.util.HashMap<>();
+        SiteBridge() {
+            for (java.lang.reflect.Method m : Bridge.class.getDeclaredMethods())
+                if (m.isAnnotationPresent(JavascriptInterface.class)) { m.setAccessible(true); cmds.put(m.getName(), m); }
+        }
+        @JavascriptInterface public String homeNames(String key) {
+            return homeKey.equals(key) ? new org.json.JSONArray(cmds.keySet()).toString() : "[]";
+        }
+        @JavascriptInterface public String homeCall(String key, String name, String argsJson) {
+            org.json.JSONObject out = new org.json.JSONObject();
+            try {
+                java.lang.reflect.Method m = homeKey.equals(key) ? cmds.get(name) : null;
+                if (m == null) return "{\"e\":\"no\"}";
+                org.json.JSONArray in = new org.json.JSONArray(argsJson);
+                Class<?>[] t = m.getParameterTypes();
+                Object[] a = new Object[t.length];
+                for (int i = 0; i < t.length; i++) {
+                    if (t[i] == String.class) a[i] = in.isNull(i) ? null : in.optString(i);
+                    else if (t[i] == boolean.class) a[i] = in.optBoolean(i, in.optDouble(i, 0) != 0);
+                    else if (t[i] == int.class) a[i] = (int) in.optDouble(i, 0);
+                    else if (t[i] == double.class) a[i] = in.optDouble(i, Double.NaN);
+                    else throw new IllegalStateException("type " + t[i]);
+                }
+                Object r = m.invoke(all, a);
+                if (r instanceof Double && !Double.isFinite((Double) r)) r = 0;
+                if (r != null) out.put("v", r);
+                return out.toString();
+            } catch (Throwable e) {
+                Throwable c = e.getCause() == null ? e : e.getCause();
+                android.util.Log.w("sajo-key", name + " " + c);
+                return "{\"e\":" + org.json.JSONObject.quote(String.valueOf(c)) + "}";
+            }
+        }
+        @JavascriptInterface public void wallSeen(String what) { all.wallSeen(what); }
+        @JavascriptInterface public void fsChanged(boolean on) { all.fsChanged(on); }
+        @JavascriptInterface public boolean introAuto() { return all.introAuto(); }
+        @JavascriptInterface public double introEnd(String host) { return all.introEnd(host); }
+        @JavascriptInterface public void introLearn(String host, int sec) { all.introLearn(host, sec); }
+        @JavascriptInterface public void introSkipped(int sec) { all.introSkipped(sec); }
+        @JavascriptInterface public void dl(String u) { all.dl(u); }
+        @JavascriptInterface public void adClosed() { all.adClosed(); }
+        @JavascriptInterface public void progress(double t, double d) { all.progress(t, d); }
+        @JavascriptInterface public void catalogProgress(double t, double d, String kind) { all.catalogProgress(t, d, kind); }
+        @JavascriptInterface public void scrollSave(int y) { all.scrollSave(y); }
+        @JavascriptInterface public int scrollAt() { return all.scrollAt(); }
+        @JavascriptInterface public void scrollDone(int y) { all.scrollDone(y); }
+        @JavascriptInterface public double resumeAt() { return all.resumeAt(); }
+        @JavascriptInterface public double resumeKey(String raw) { return all.resumeKey(raw); }
+        @JavascriptInterface public void progressKey(String key, double t, double d, String kind, String title, String poster) { all.progressKey(key, t, d, kind, title, poster); }
+        @JavascriptInterface public void videoStarted() { all.videoStarted(); }
+        @JavascriptInterface public void note(String l) { all.note(l); }
+        @JavascriptInterface public void seekPos(double t, double d) { all.seekPos(t, d); }
+        @JavascriptInterface public void fsPressed() { all.fsPressed(); }
+        @JavascriptInterface public void boxes(String json) { all.boxes(json); }
+        @JavascriptInterface public void probe(String line) { all.probe(line); }
+        @JavascriptInterface public void fsOn() { all.fsOn(); }
+        @JavascriptInterface public void fsOff() { all.fsOff(); }
+        @JavascriptInterface public void mediaInfo(String cmd, double cur, double dur, boolean paused) { all.mediaInfo(cmd, cur, dur, paused); }
+        @JavascriptInterface public void zapped(String r) { all.zapped(r); }
+        @JavascriptInterface public String sl(String host) { return all.sl(host); }
+        @JavascriptInterface public String css(String host) { return all.css(host); }
     }
 
     private class Bridge {
