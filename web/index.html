@@ -478,7 +478,7 @@
       <div class="upd" id="updBtn" title="دوّر على تحديث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></div>
       <div class="gear" id="gear" title="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></div>
     </div>
-    <div class="search" id="searchBox"><input id="q" placeholder="ابحث في المحفوظ أو الموقع…" autocomplete="off"></div>
+    <div class="search" id="searchBox"><input id="q" placeholder="ابحث في كل مواقعك…" autocomplete="off"></div>
   </header>
   <div id="banner"><span id="bannerText"></span><button class="btn foc" id="bannerBtn">بدّل الموقع الأساسي</button></div>
   <main id="rows"></main>
@@ -824,10 +824,10 @@
     ['يلا شوت', 'https://www.ysscores.com/ar/home'],
     ['عرب سيد', 'https://myseed.sbs/'],
     ['ايجي ديد', 'https://egydeead.net/'],
-    ['توب سينما', 'https://topcineema.com/'],
-    ['تكتك سينما', 'https://www.tuktukcinemas.com/'],
+    ['توب سينما', 'https://web.topcineema.com/'],
+    ['تكتك سينما', 'https://tuktukcinema.top/'],
     ['أكوام', 'https://akwam.ss/'],
-    ['برستيج', 'https://prstej.hair/home03'],
+    ['برستيج', 'https://brstejj.hair/home04'],
     ['شاهد فور يو', 'https://shiid4u.here/'],
     ['يوتيوب', 'https://www.youtube.com/tv']
   ];
@@ -1463,6 +1463,8 @@
       if(it.dlNow) c.__dlnow = 1;
       if(it.keys) c.__cw = it;   /* sajo-cwdel: a long OK on this card offers to take it off the list */
       c.addEventListener('click', function(){
+        if(it.go){ it.go(); return; }   /* sajo-find */
+        if(it.ext && SQ.q) keepSearch();
         if(it.cwAll){ cwAsk(it, c); return; }   /* sajo-cwall */
         if(it.addSite){ addSiteSheet(); return; }   /* sajo-addsite */
         if(it.dlNow){ dlStopAsk(c); return; }   /* sajo-dlstop */
@@ -2802,6 +2804,7 @@
     sheet.style.paddingBottom = '';
     var bar = document.getElementById('playBar');
     if(bar) bar.parentNode.removeChild(bar);
+    if(SQ.q){ var sq = SQ.q; SQ.q = ''; searchHome(sq); return; }   /* sajo-find: back to the results, not to the home */
     buildHome();
     if(tab) rows.some(function(r, i){   /* from the tab back to its row on the home */
       if(r.title !== tab.title || !r.btn) return false;
@@ -2945,7 +2948,7 @@
   function searchHome(q){
     q = (q || '').trim();
     if(q === SQ.q) return;
-    SQ.q = q; SQ.seq++;
+    SQ.q = q; SQ.seq++; FINDNOW = null;
     var seq = SQ.seq;
     if(!q){ buildHome(); return; }
     rows = [];
@@ -2960,18 +2963,158 @@
     log('search q=' + q + ' cached=' + hits.length);
     if(q.length < 2) return;
     /* sajo-search2: the site is asked every time, saved results or not, once he stops typing */
-    var r2 = addRow('من الموقع');
+    var r2 = addRow('من ' + siteNameOf(base()));
     r2.loaded = true;
     fillRow(r2, [], { empty:'بيدوّر في الموقع…' });
     setTimeout(function(){
       if(seq !== SQ.seq) return;
       siteSearch(q, hits, function(items, answered){
         if(seq !== SQ.seq || !r2.el.isConnected) return;
-        r2.el.querySelector('h2').textContent = 'من الموقع (' + items.length + ')';
+        r2.el.querySelector('h2').textContent = 'من ' + siteNameOf(base()) + ' (' + items.length + ')';
         fillRow(r2, items.slice(0, 80), { empty: !answered ? 'الموقع مردّش — جرّب تاني بعد شوية' : hits.length ? 'مفيش في الموقع حاجة زيادة' : 'مفيش نتايج في الموقع برضه' });
         log('search site q=' + q + ' n=' + items.length);
       });
     }, 600);
+    findRows(q, seq);
+  }
+
+  /* ================= sajo-find: البحث في بقية المواقع =================
+     1) بطاقة لكل موقع بتفتح نتايج بحثه هو.
+     2) نتايج جوه ساجو من تكتك سينما وشاهد فور يو، ولو شاهد ما جابش حاجة فتوب سينما مكانه.
+     A site that refuses to be read (a check page, an error) is left alone: its card is still there. */
+  var FIND = {   /* where each site's own search lives */
+    'ايجي ديد':'/?s=', 'توب سينما':'/?s=', 'تكتك سينما':'/?s=', 'أكوام':'/search?q=', 'برستيج':'/search.php?keywords='
+  };
+  var FCACHE = {}, FINDNOW = null;
+  function siteByName(n){ return mySites().filter(function(x){ return x.t === n; })[0] || null; }
+  /* a site whose search address we do not know: read it once from the search form on its first page */
+  function findForm(html, u){
+    var d = new DOMParser().parseFromString(html || '', 'text/html'), fs = d.querySelectorAll('form');
+    for(var i = 0; i < fs.length; i++){
+      if(/post/i.test(fs[i].getAttribute('method') || '')) continue;
+      var a = fs[i].getAttribute('action') || '/', ins = fs[i].querySelectorAll('input[name]');
+      for(var j = 0; j < ins.length; j++){
+        if(!/^(|text|search)$/i.test(ins[j].getAttribute('type') || '')) continue;
+        if(!/^(s|q|query|search|word|keywords?|k|term)$/i.test(ins[j].getAttribute('name'))) continue;
+        try {
+          var x = new URL(a, u);
+          if(!/^https?:$/.test(x.protocol) || !sameBrand2(x.hostname, hostOf2(u))) continue;
+          return x.origin + x.pathname + '?' + encodeURIComponent(ins[j].getAttribute('name')) + '=';
+        } catch(e){}
+      }
+    }
+    return '';
+  }
+  function sameBrand2(a, b){ a = a.replace(/^www\./, ''); return a === b || sameBrand(a, b); }
+  function findUrl(site, q){
+    var k = encodeURIComponent(q), o = originOf(site.u), known = !site.own && FIND[site.t], sv = jget('v2find', {});
+    if(known) return Promise.resolve(o + known + k);
+    if(sv[o]) return Promise.resolve(sv[o] + k);
+    return raw(site.u).then(function(html){
+      var f = findForm(html, site.u);
+      if(f){ sv = jget('v2find', {}); sv[o] = f; jset('v2find', sv); }
+      log('find form ' + o + ' -> ' + (f || 'none'));
+      return (f || o + '/?s=') + k;
+    });
+  }
+  /* any site's results: a link with a picture and a name. The menus have no pictures, so they drop out. */
+  function parseAny(html, u, q){
+    if(!html) return [];
+    var d = new DOMParser().parseFromString(html, 'text/html'), by = {}, out = [];
+    function abs(x){ try { var z = new URL(x, u); return /^https?:$/.test(z.protocol) ? z : null; } catch(e){ return null; } }
+    function clean(t){ return String(t || '').replace(/\s+/g, ' ').trim(); }
+    function pic(el){
+      var im = el.querySelector('img'), v = '';
+      if(im) ['data-src', 'data-lazy-src', 'data-original', 'data-image', 'src'].some(function(a){ var x = im.getAttribute(a) || ''; if(x && !/^data:/.test(x)){ v = x; return true; } return false; });
+      if(!v){
+        [el].concat([].slice.call(el.querySelectorAll('[style*="url("],[data-bg],[data-src]'))).some(function(e){
+          var m = (e.getAttribute('style') || '').match(/url\(\s*['"]?([^'")]+)/); v = (m && m[1]) || e.getAttribute('data-bg') || (e !== el && e.getAttribute('data-src')) || ''; return !!v;
+        });
+      }
+      var z = v && !/^data:/.test(v) ? abs(v) : null;
+      return z ? z.href : '';
+    }
+    [].slice.call(d.querySelectorAll('a[href]')).forEach(function(a){
+      var z = abs(a.getAttribute('href'));
+      if(!z || z.pathname.length < 2 || !sameBrand2(z.hostname, hostOf2(u))) return;
+      if(/^\/(category|cat\d*|tag|genre|sercat|channel|release-year|quality|nation|actor|page|search|login|register|contactus|dmca|recent|home\d*|one|app)([\/.?]|$)/i.test(z.pathname)) return;
+      z.hash = '';
+      var h = a.querySelector('h1,h2,h3,h4,.title'), im = a.querySelector('img');
+      var t = clean(a.getAttribute('title')) || clean(h && h.textContent) || clean(im && im.getAttribute('alt')) || clean(a.getAttribute('aria-label')) || (im ? '' : clean(a.textContent));
+      if(/^(مشاهدة|شاهد الآن|شاهد|تحميل|المزيد|عرض الكل)$/.test(t)) t = '';
+      var it = by[z.href];
+      if(!it){ it = by[z.href] = { u:z.href, t:'', p:'' }; out.push(it); }
+      if(!it.t && t.length < 200) it.t = t;
+      if(!it.p) it.p = pic(a);
+    });
+    out = out.filter(function(it){ return it.t && it.p; }).map(function(it){
+      /* subtitled and dubbed episodes are two series, not one */
+      var t = cleanTitle(it.t) || it.t, m = it.t.match(/^(.*?)\s*((?:الحلقة|حلقة)\s*[0-9٠-٩]+)(.*)$/);
+      if(m) t = m[1] + (/مدبلج/.test(m[3]) && !/مدبلج/.test(m[1]) ? ' مدبلج ' : ' ') + m[2];
+      return { u:it.u, t:t, p:it.p };
+    });
+    var hit = out.filter(function(it){ return searchHit(it, q); });
+    if(!hit.length && /لا (?:توجد|يوجد) (?:أي |اي )?نتائج|لم يتم العثور|no results|nothing found/i.test(html)) return [];
+    /* names that match come first; the rest (a film known by its other name) after them */
+    out = hit.concat(out.filter(function(it){ return hit.indexOf(it) < 0; }));
+    return groupSeries(out).map(function(g){
+      return { u:g.u, t:g.t, p:g.p, ext:true, sub:g.eps ? 'لحد الحلقة ' + arNum(g.newest) : '' };
+    });
+  }
+  /* done(items) - null when the site did not answer */
+  function findIn(name, q, done){
+    var ck = name + '|' + nrm(q), site = siteByName(name);
+    if(!site){ done(null); return; }
+    if(FCACHE[ck]){ done(FCACHE[ck]); return; }
+    findUrl(site, q).then(function(u){
+      return raw(u).then(function(html){
+        var items = html ? parseAny(html, u, q) : null;
+        if(items && items.length) FCACHE[ck] = items;
+        log('find ' + name + ' q=' + q + ' ' + (html ? 'n=' + items.length : 'no answer'));
+        done(items);
+      });
+    }).catch(function(e){ log('find ERR ' + name + ' ' + e); done(null); });
+  }
+  function findRows(q, seq){
+    function put(row, name, items){
+      if(seq !== SQ.seq || !row.el.isConnected) return;
+      row.el.querySelector('h2').textContent = 'من ' + name + (items && items.length ? ' (' + arNum(items.length) + ')' : '');
+      fillRow(row, (items || []).slice(0, 60), { empty: items ? 'مفيش نتايج في ' + name : name + ' ما بيسمحش بقراءة نتايجه دلوقتي — افتح بحثه من البطاقات اللي تحت' });
+    }
+    var a = addRow('من تكتك سينما'), b = addRow('من شاهد فور يو');
+    [a, b].forEach(function(r){ r.loaded = true; fillRow(r, [], { empty:'بيستنى لحد ما تخلّص كتابة…' }); });
+    var c = addRow('ابحث في الموقع نفسه');
+    c.loaded = true; c.el.classList.add('sites');
+    fillRow(c, mySites().filter(function(x){ return !/ysscores/i.test(x.u) && hostOf2(x.u) !== hostOf2(base()); }).map(function(x){
+      return { u:x.u, t:x.t, p:'', go:function(){
+        if(/(^|\.)youtube\.com$/.test(hostOf2(x.u))){ ytScreen(q); return; }
+        say('بيفتح بحث ' + x.t + '…');
+        findUrl(x, q).then(function(u){ if(seq !== SQ.seq) return; keepSearch(); log('find open ' + u); location.href = u; });
+      } };
+    }));
+    var ran = false, tm = setTimeout(run, 1500);
+    function run(){
+      clearTimeout(tm);
+      if(ran || seq !== SQ.seq) return;
+      ran = true; FINDNOW = null;
+      [a, b].forEach(function(r){ var k = r.el.querySelector('.skel'); if(k) k.textContent = 'بيدوّر…'; });
+      findIn('تكتك سينما', q, function(items){ put(a, 'تكتك سينما', items); });
+      findIn('شاهد فور يو', q, function(items){
+        if(items && items.length){ put(b, 'شاهد فور يو', items); return; }
+        if(seq !== SQ.seq) return;
+        findIn('توب سينما', q, function(i2){ put(b, 'توب سينما', i2); });   /* his second choice */
+      });
+    }
+    FINDNOW = run;   /* OK on the keyboard starts it at once */
+  }
+  /* he opened a site from the results: Back brings the same search, without typing it again */
+  function keepSearch(){ try { sessionStorage.setItem('v2q', JSON.stringify({ q:SQ.q, at:Date.now() })); } catch(e){} }
+  function bringSearch(){
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem('v2q') || 'null'); sessionStorage.removeItem('v2q'); } catch(e){}
+    if(!o || !o.q || SELFTEST || Date.now() - o.at > 3 * 3600e3) return;
+    document.getElementById('q').value = o.q;
+    searchHome(o.q);
   }
   /* what the site found that the saved results do not already show */
   function siteSearch(q, hits, done){
@@ -3546,6 +3689,7 @@
       var q = document.getElementById('q'); q.value = t;
       if(mode === 'sheet') closeSheet();
       searchHome(t);
+      if(FINDNOW) FINDNOW();
       log('voice ' + t);
     } catch(e){}
   };
@@ -3603,7 +3747,7 @@
     qTimer = setTimeout(function(){ searchHome(v); }, 130);
   });
   document.getElementById('q').addEventListener('keydown', function(e){
-    if(e.key === 'Enter' || e.keyCode === 13){ e.preventDefault(); searchHome(this.value); }
+    if(e.key === 'Enter' || e.keyCode === 13){ e.preventDefault(); clearTimeout(qTimer); searchHome(this.value); if(FINDNOW) FINDNOW(); }
   });
   document.getElementById('searchBox').addEventListener('click', function(){ document.getElementById('q').focus(); });
   /* sajo-typebar: on the box the keyboard covers the search box, so the words show in a bar at the top while he types */
@@ -3643,6 +3787,7 @@
   setFont(fontScale());
   window.addEventListener('resize', invalidateRects);   /* sajo-navperf */
   buildHome();
+  try { bringSearch(); } catch(e){ log('bring ERR ' + e); }
   setTimeout(function(){ try { checkFollows(); } catch(e){ log('follows ERR ' + e); } }, 8000);
 /* ================= sajo-sync ================= */
 var SYNC = (function(){
