@@ -453,6 +453,16 @@
   #player .osd .ochip.focus,#pmenu button.focus{border-color:#fff; background:rgba(255,61,119,.55)}
   #pmenu{background:rgba(26,18,54,.98)} #pmenu h2{color:#ffb1d0} body.light #pmenu button{color:#fff}
 
+  /* sajo-tabs */
+  .row h2{display:flex; align-items:center; gap:14px}
+  .allbtn{font-family:inherit; font-size:14px; font-weight:700; line-height:1; color:var(--ink); background:rgba(255,255,255,.1); border:2px solid transparent; border-radius:999px;
+    padding:7px 14px; cursor:pointer; scroll-margin:110px 0 40px}
+  body.light .allbtn{background:#e9e0ff}
+  .allbtn.focus,body.light .allbtn.focus{background:var(--hot); color:#fff; border-color:var(--ring); box-shadow:0 0 0 4px var(--glow); outline:none}
+  body.phone .row h2{justify-content:space-between}
+  body.phone .sheet{z-index:70}   /* over the fixed top bar, which covered the back button and the title */
+  body.phone .sheet .grid .card{width:100%; min-width:0; max-width:none}
+  body.phone .allbtn{font-size:13px; padding:9px 14px}
   body.phone .row h2{font-size:18px; padding-inline-start:29px}
   body.phone .row h2:before{inset-inline-start:14px; width:5px; height:19px}
   body.phone .card.focus,body.light.phone .card.focus{transform:none; box-shadow:none}
@@ -1120,6 +1130,7 @@
     return out;
   }
   function sheetNav(dir){
+    if(document.querySelector('#sheet .grid .card')) return gridNav(dir);   /* sajo-tabs */
     var rows0 = sheetNavRows();
     if(rows0.length < 2){   /* sajo-settings: الإعدادات مالهاش صفوف، فالتنقل قايمة واحدة فوق/تحت */
       /* sajo-rtlnav: the screen is right-to-left, so left/right follow what is on screen (the nearest thing that
@@ -1317,23 +1328,91 @@
     var skel = document.createElement('div'); skel.className = 'skel'; skel.textContent = 'بيحمّل…';
     strip.appendChild(skel);
     wrap.appendChild(h); wrap.appendChild(strip); ROWS_EL.appendChild(wrap);
-    var row = { el:wrap, strip:strip, items:[], loaded:false, url:'' };
+    var row = { el:wrap, strip:strip, items:[], loaded:false, url:'', title:title };
     rows.push(row);
-    /* sajo-all: دوس على اسم التبويب يفتح كل اللي جواه في شاشة واحدة */
-    h.style.cursor = 'pointer';
-    h.addEventListener('click', function(){
-      try{
-        var list = row.items.map(function(x){ return x.data; });
-        if(!list.length){ say('لسه بيحمّل ' + title); return; }
-        resultsSheet(title, list, row.pg && !row.pg.done ? 'بيكمّل يحمّل وانت نازل لآخر الشاشة' : (list.length + ' في التبويب'), row);
-      }catch(e){ log('tabopen ERR ' + e); }
-    });
+    h.addEventListener('click', function(){ if(row.btn) openTab(row); });   /* sajo-all */
     return row;
+  }
+
+  /* sajo-tabs: «عرض الكل» next to a section's name. On the box: Right from the row's first card, then OK. */
+  function tabButton(row){
+    var b = document.createElement('button');
+    b.className = 'allbtn'; b.textContent = 'عرض الكل';
+    row.btn = b;
+    var h = row.el.querySelector('h2'); h.appendChild(b); h.style.cursor = 'pointer';
+  }
+  function tabNote(row){ return row.pg && !row.pg.done ? 'انزل لتحت والباقي بيحمّل لوحده' : 'كل اللي في التبويب: ' + row.items.length; }
+  function openTab(row, back){
+    if(!row.loaded && row.pending) loadRow(row, row.pending);
+    if(!row.items.length){
+      say('بيحمّل ' + row.title + '…');
+      var n = 0, t = setInterval(function(){
+        if(++n > 60 || mode !== 'rows' || rows.indexOf(row) < 0){ clearInterval(t); return; }
+        if(row.items.length){ clearInterval(t); openTab(row); }
+      }, 250);
+      return;
+    }
+    resultsSheet(row.title, back ? back.items : row.items.map(function(x){ return x.data; }), tabNote(row), row, back);
+    if(back){
+      var sh = document.getElementById('sheet');
+      sh.scrollTop = back.top;
+      var c = [].slice.call(sh.querySelectorAll('.grid .card')).filter(function(x){ return x.__it && rowKey(x.__it) === back.key; })[0];
+      if(c){
+        setFocus(c);
+        var cr = c.getBoundingClientRect();
+        if(cr.top < 0 || cr.bottom > window.innerHeight) c.scrollIntoView({ block:'center' });
+      }
+      tabSync(row);
+    }
+    tabMore();
+  }
+  /* the open tab's screen shows whatever its row has by now */
+  function tabSync(row){
+    var sh = document.getElementById('sheet');
+    if(mode !== 'sheet' || !row || sh.__row !== row || !sh.querySelector('.grid')) return;
+    var have = {};
+    [].slice.call(sh.querySelectorAll('.grid .card')).forEach(function(c){ if(c.__it) have[rowKey(c.__it)] = 1; });
+    gridAdd(sh, row.items.map(function(x){ return x.data; }).filter(function(it){ return !have[rowKey(it)]; }));
+    sh.querySelector('.meta').textContent = tabNote(row);
+    tabMore();
+  }
+  /* close to the bottom, by finger or by remote: bring the next page */
+  function tabMore(){
+    var sh = document.getElementById('sheet');
+    if(mode !== 'sheet' || !sh.__row) return;
+    if(sh.scrollHeight - sh.scrollTop - sh.clientHeight < sh.clientHeight * 1.5) loadMoreRow(sh.__row);
+  }
+  (function(){
+    var due = 0;
+    document.getElementById('sheet').addEventListener('scroll', function(){
+      if(due) return;
+      due = setTimeout(function(){ due = 0; tabMore(); }, 150);
+    }, { passive:true });
+  })();
+  /* arrows inside a grid go by its lines: Down is the card under this one, not the next card */
+  function gridNav(dir){
+    var sh = document.getElementById('sheet'), cs = [].slice.call(sh.querySelectorAll('.grid .card'));
+    var f = document.querySelector('.focus'), i = cs.indexOf(f), to = null, cols = 1;
+    if(!cs.length) return false;
+    if(i < 0){ if(dir !== 'down') return false; to = cs[0]; }
+    else {
+      while(cols < cs.length && cs[cols].offsetTop === cs[0].offsetTop) cols++;
+      var col = i % cols, last = cs.length - 1;
+      if(dir === 'right') to = col > 0 ? cs[i - 1] : null;
+      else if(dir === 'left') to = (col < cols - 1 && i < last) ? cs[i + 1] : null;
+      else if(dir === 'up') to = i >= cols ? cs[i - cols] : sh.querySelector('.back');
+      else to = i + cols <= last ? cs[i + cols] : (Math.floor(i / cols) < Math.floor(last / cols) ? cs[last] : null);
+      if(!to && dir === 'down') tabMore();
+    }
+    if(!to) return false;
+    setFocus(to);
+    return true;
   }
 
   function fillRow(row, items, opts){
     invalidateRects();   /* sajo-navperf */
     opts = opts || {};
+    setTimeout(function(){ tabSync(row); }, 0);   /* sajo-tabs */
     row.items = [];
     row.strip.innerHTML = '';
     if(!items.length){
@@ -1483,7 +1562,7 @@
     get(pg.url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
       pg.busy = false;
       var raw = parseRaw(h || '');
-      if(!raw.length){ pg.done = true; log('lazy ' + pg.url + ' page=' + n + ' end'); return; }
+      if(!raw.length){ pg.done = !!h; tabSync(pg.done ? row : null); log('lazy ' + pg.url + ' page=' + n + ' end'); return; }
       pg.n = n + 1;
       var have = {};
       row.items.forEach(function(x){ have[rowKey(x.data)] = 1; });
@@ -1496,9 +1575,9 @@
         addCard(row, it, at);
       });
       invalidateRects();
-      try { var sh = document.getElementById('sheet'); if(mode === 'sheet' && sh.__row === row) gridAdd(sh, add); } catch(e){}
       log('lazy ' + pg.url + ' page=' + n + ' new=' + add.length + ' row=' + row.items.length + ' in ' + (Date.now() - t0) + 'ms');
       if(SELFTEST) try { Android.v2log('years ahead ' + row.items.slice(fi + 1, fi + 1 + 40).map(function(x){ return yearOf(x.data); }).join(',')); } catch(e){}
+      try { if(add.length) tabSync(row); } catch(e){ log('tab ERR ' + e); }
       if(!add.length && (tries || 0) < 3) loadMoreRow(row, (tries || 0) + 1);   /* a page of episodes of series already shown */
     });
   }
@@ -1529,9 +1608,21 @@
       var sh = document.getElementById('sheet');
       if(mode === 'sheet' && sh.__row && sh.contains(el) && el.classList.contains('card')){
         var cs = sh.querySelectorAll('.grid .card');
-        if(cs.length && cs[cs.length - 1] && [].indexOf.call(cs, el) >= cs.length - 12) loadMoreRow(sh.__row);
+        if(cs.length && cs[cs.length - 1] && [].indexOf.call(cs, el) >= cs.length - 24) loadMoreRow(sh.__row);
+        gridImages(cs, [].indexOf.call(cs, el));
       }
     } catch(e){ log('lazy ERR ' + e); }
+  }
+
+  /* a long tab on the box: pictures far from the focus are let go, as in the rows */
+  function gridImages(cs, idx){
+    if(PHONE || cs.length <= 160) return;
+    for(var j = 0; j < cs.length; j++){
+      var im = cs[j].querySelector('img'); if(!im) continue;
+      var far = Math.abs(j - idx) > 70;
+      if(far && im.getAttribute('src')){ im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); }
+      else if(!far && !im.getAttribute('src') && im.dataset.src) im.src = im.dataset.src;
+    }
   }
 
   function siteDown(){
@@ -1639,13 +1730,13 @@
       if(!pair || used[name]) return;
       used[name] = 1;
       var row = addRow(pair[0]);
-      row.pending = base() + pair[1];
+      row.pending = base() + pair[1]; tabButton(row);
     });
     allSecs.forEach(function(pair){
       if(used[pair[0]]) return;
       used[pair[0]] = 1;
       var row = addRow(pair[0]);
-      row.pending = base() + pair[1];
+      row.pending = base() + pair[1]; tabButton(row);
     });
 
 
@@ -2517,10 +2608,13 @@
     mode = 'sheet'; sheet.classList.add('on');
     if(PHONE){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
     sheet.innerHTML = '<button class="back foc">↩ رجوع</button><div class="meta">بيحمّل…</div>';
+    sheet.scrollTop = 0; sheet.__item = it;
     sheet.querySelector('.back').addEventListener('click', closeSheet);
+    setFocus(sheet.querySelector('.back'));
     var wd = watchData()[normKey(it.u)] || null;
     var pget = /\.mp4(\?|$)/i.test(it.u) ? Promise.resolve('') : get(it.u);   /* sajo-selftest */
     pget.then(function(html){
+      if(sheet.__item !== it) return;   /* he went back before the page arrived */
       var d = parseTitle(html);
       if(d && genericTitle(d.t)){ log('sheet generic title ' + d.t); d = null; }   /* sajo-cwtitle: a maintenance page says nothing about the film */
       var t = (d && d.t) || it.t;
@@ -2696,13 +2790,26 @@
   function closeSheet(){
     if(PL){ closePlayer(); return; }
     mode = 'rows';
-    var sheet = document.getElementById('sheet');
-    sheet.__row = null;
+    var sheet = document.getElementById('sheet'), tb = TABBACK, tab = sheet.__row;
+    TABBACK = null; sheet.__item = null; sheet.__row = null;
+    if(tb && rows.indexOf(tb.row) >= 0){   /* sajo-tabs: from a film back to its place in the tab */
+      var pb = document.getElementById('playBar'); if(pb) pb.parentNode.removeChild(pb);
+      sheet.style.paddingBottom = '';
+      openTab(tb.row, tb);
+      return;
+    }
     sheet.classList.remove('on'); sheet.innerHTML = '';
     sheet.style.paddingBottom = '';
     var bar = document.getElementById('playBar');
     if(bar) bar.parentNode.removeChild(bar);
     buildHome();
+    if(tab) rows.some(function(r, i){   /* from the tab back to its row on the home */
+      if(r.title !== tab.title || !r.btn) return false;
+      if(!r.loaded) loadRow(r, r.pending);
+      try { r.el.scrollIntoView({ block:'center' }); } catch(e){}
+      if(!PHONE){ cur = { r:i, i:0 }; setFocus(r.btn); }
+      return true;
+    });
   }
 
   /* ---------- البحث الفوري ---------- */
@@ -2710,30 +2817,41 @@
     return '<div class="card foc" data-u="' + esc(it.u) + '" data-t="' + esc(it.t) + '" data-p="' + esc(it.p) + '">' +
            (it.p ? '<img loading="lazy" referrerpolicy="no-referrer" src="' + esc(it.p) + '">' : '') + '<div class="cap">' + esc(it.t) + '</div></div>';
   }
+  /* the card keeps its whole item (a series with its episodes), and Back from it returns to the tab */
+  var TABBACK = null;
+  function gridClick(c, it){
+    c.__it = it;
+    c.addEventListener('click', function(){
+      var sh = document.getElementById('sheet');
+      TABBACK = sh.__row ? { row:sh.__row, key:rowKey(it), top:sh.scrollTop, items:[].slice.call(sh.querySelectorAll('.grid .card')).map(function(x){ return x.__it; }) } : null;
+      sh.__row = null;
+      openItem(it);
+    });
+  }
   function gridAdd(sheet, items){
     var g = sheet.querySelector('.grid'); if(!g || !items.length) return;
     var tmp = document.createElement('div'); tmp.innerHTML = items.map(gridCard).join('');
-    [].slice.call(tmp.children).forEach(function(c){
-      c.addEventListener('click', function(){ openItem({ u:c.dataset.u, t:c.dataset.t, p:c.dataset.p }); });
+    [].slice.call(tmp.children).forEach(function(c, i){
+      gridClick(c, items[i]);
       g.appendChild(c);
     });
     invalidateRects();
   }
-  function resultsSheet(title, items, note, fromRow){
+  function resultsSheet(title, items, note, fromRow, back){
     var sheet = document.getElementById('sheet');
     sheet.__row = fromRow || null;   /* sajo-lazy: a tab's screen grows as he reaches its end */
+    sheet.__item = null;
     mode = 'sheet'; sheet.classList.add('on');
-    if(PHONE){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
+    if(PHONE && !back){ try{ history.pushState({v2sheet:1}, ''); }catch(e){} }
     var g = '';
     items.forEach(function(it){ g += gridCard(it); });
     sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>' + esc(title) + '</h1>' +
       '<div class="meta">' + esc(note || '') + '</div>' +
       (items.length ? '<div class="grid">' + g + '</div>' : '<div class="empty">مفيش نتايج</div>');
     sheet.querySelector('.back').addEventListener('click', closeSheet);
-    [].slice.call(sheet.querySelectorAll('.card')).forEach(function(c){
-      c.addEventListener('click', function(){ openItem({ u:c.dataset.u, t:c.dataset.t, p:c.dataset.p }); });
-    });
-    setFocus(sheet.querySelector('.back'));
+    [].slice.call(sheet.querySelectorAll('.card')).forEach(function(c, i){ gridClick(c, items[i]); });
+    if(!back) sheet.scrollTop = 0;
+    setFocus((fromRow && !PHONE && sheet.querySelector('.grid .card')) || sheet.querySelector('.back'));
     cur = { r:0, i:0 };
   }
 
@@ -3200,6 +3318,17 @@
   }
   function spatial(dir){
     var curEl = document.querySelector('.focus');
+    /* sajo-tabs: Right from the first card stands on «عرض الكل»; Left or Down returns to it, Up goes on up */
+    if(mode === 'rows' && curEl){
+      var br = rows[cur.r];
+      if(curEl.classList.contains('allbtn')){
+        if(!br || !br.items.length) return false;
+        if(dir === 'right') return true;
+        cur.i = 0; setFocus(br.items[0].el);
+        if(dir !== 'up') return true;
+        curEl = br.items[0].el;
+      } else if(dir === 'right' && br && br.btn && br.items.length && br.items[0].el === curEl){ setFocus(br.btn); return true; }
+    }
     var list = rectList();
     if(!curEl){ if(list.length) setFocus(list[0].el); return !!list.length; }
     /* sajo-downfirst: Down from the search bar or the gear goes to the first tile of the first row, not the nearest one in the middle */
