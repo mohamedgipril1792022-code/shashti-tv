@@ -212,18 +212,24 @@ public class Sync {
         String t = p.getString("fb", "");
         if (t.length() > 0 && System.currentTimeMillis() < p.getLong("fbexp", 0)) return t;
         String rt = p.getString("fbrt", "");
-        if (rt.length() == 0) return null;
+        if (rt.length() == 0) { why = "الحساب مش مربوط"; return null; }
         try {
             JSONObject r = postForm("https://securetoken.googleapis.com/v1/token?key=" + enc(API_KEY),
                     "grant_type=refresh_token&refresh_token=" + enc(rt));
             String id = r.optString("id_token");
-            if (id.length() == 0) { Log.w(TAG, "refresh " + r); return null; }
+            if (id.length() == 0) { Log.w(TAG, "refresh " + r); why = "جوجل رفض تجديد الدخول"; return null; }
             p.edit().putString("fb", id)
                     .putString("fbrt", r.optString("refresh_token", rt))
                     .putLong("fbexp", System.currentTimeMillis() + 3000000L).apply();
             return id;
         } catch (Exception e) {
             Log.w(TAG, "refresh " + e);
+            String m = String.valueOf(e.getMessage());
+            if (m.contains("TOKEN_EXPIRED") || m.contains("INVALID_REFRESH_TOKEN") || m.contains("USER_NOT_FOUND") || m.contains("USER_DISABLED")) {
+                /* sajo-sync3: this link is dead for good: the button must offer a new code, not «كمّل» */
+                why = "الربط انتهى — اربط حساب جوجل تاني";
+                p.edit().remove("fb").remove("fbrt").remove("fbexp").putString("fberr", why).apply();
+            } else why = isNet(e) ? "مفيش نت أو سيرفر جوجل مش بيرد" : "جوجل رفض تجديد الدخول";
             return null;
         }
     }
@@ -237,40 +243,57 @@ public class Sync {
                 + "/databases/(default)/documents/users/" + uid;
     }
 
-    /** آخر نسخة من السحابة، أو null. */
-    public static String pull(Context c) {
+    /** sajo-sync3: why the last call failed, in words for the settings row. */
+    static volatile String why = "";
+
+    /** What the cloud holds now. state is null when nothing was saved yet; stamp lets push refuse to run over a newer copy. */
+    static final class Doc { String state; String stamp; }
+
+    /** The cloud's copy, or null when it could not be read (the reason is in why). */
+    static Doc pull(Context c) {
         try {
-            String tok = token(c);
-            String url = docUrl(c);
-            if (tok == null || url == null) return null;
-            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-            h.setRequestProperty("Authorization", "Bearer " + tok);
-            h.setConnectTimeout(12000); h.setReadTimeout(12000);
-            int code = h.getResponseCode();
-            if (code != 200) return null;
-            JSONObject o = new JSONObject(read(h.getInputStream()));
-            JSONObject f = o.optJSONObject("fields");
-            if (f == null) return null;
-            JSONObject s = f.optJSONObject("state");
-            return s == null ? null : s.optString("stringValue", null);
+            for (int i = 0; ; i++) {
+                String tok = token(c), url = docUrl(c);
+                if (tok == null) return null;
+                if (url == null) { why = "الحساب ناقص — اربطه تاني"; return null; }
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                h.setRequestProperty("Authorization", "Bearer " + tok);
+                h.setConnectTimeout(12000); h.setReadTimeout(12000);
+                int code = h.getResponseCode();
+                if (code == 401 && i == 0) { prefs(c).edit().remove("fbexp").apply(); continue; }
+                String body = read(code < 400 ? h.getInputStream() : h.getErrorStream());
+                Doc d = new Doc();
+                if (code == 404 && !body.contains("database")) return d;   // first device: nothing there yet
+                if (code != 200) { httpWhy("pull", code, body); return null; }
+                JSONObject o = new JSONObject(body);
+                d.stamp = o.optString("updateTime", "");
+                JSONObject f = o.optJSONObject("fields"), st = f == null ? null : f.optJSONObject("state");
+                if (st != null && st.has("stringValue")) d.state = st.optString("stringValue");
+                return d;
+            }
         } catch (Exception e) {
             Log.w(TAG, "pull " + e);
+            why = "مفيش نت أو سيرفر جوجل مش بيرد";
             return null;
         }
     }
 
-    /** يرفع الحالة. true = اتحفظت. */
-    public static boolean push(Context c, String json) {
+    static final int SAVED = 1, CHANGED = 0, FAILED = -1;
+
+    /** Saves the joined state only if the cloud still holds the copy it was joined with. CHANGED = another device wrote meanwhile: read and join again. */
+    static int push(Context c, String json, Doc seen) {
         try {
             String tok = token(c);
             String url = docUrl(c);
-            if (tok == null || url == null || json == null) return false;
+            if (tok == null || url == null || json == null) return FAILED;
             JSONObject body = new JSONObject();
             JSONObject fields = new JSONObject();
             fields.put("state", new JSONObject().put("stringValue", json));
             fields.put("at", new JSONObject().put("integerValue", String.valueOf(System.currentTimeMillis())));
             body.put("fields", fields);
-            HttpURLConnection h = (HttpURLConnection) new URL(url + "?updateMask.fieldPaths=state&updateMask.fieldPaths=at").openConnection();
+            String only = seen.stamp == null ? "&currentDocument.exists=false" : "&currentDocument.updateTime=" + enc(seen.stamp);
+            HttpURLConnection h = (HttpURLConnection) new URL(url + "?updateMask.fieldPaths=state&updateMask.fieldPaths=at" + only).openConnection();
+            /* HttpURLConnection has PATCH on Android */
             h.setRequestMethod("PATCH");
             h.setDoOutput(true);
             h.setRequestProperty("Authorization", "Bearer " + tok);
@@ -280,13 +303,23 @@ public class Sync {
             os.write(body.toString().getBytes("UTF-8"));
             os.close();
             int code = h.getResponseCode();
-            if (code / 100 != 2) { Log.w(TAG, "push http " + code); return false; }
-            prefs(c).edit().putLong("pushedAt", System.currentTimeMillis()).putString("pending", "").apply();
-            return true;
+            if (code / 100 == 2) return SAVED;
+            String err = read(h.getErrorStream());
+            if (code == 409 || err.contains("FAILED_PRECONDITION")) return CHANGED;
+            httpWhy("push", code, err);
+            return FAILED;
         } catch (Exception e) {
             Log.w(TAG, "push " + e);
-            return false;
+            why = "مفيش نت أو سيرفر جوجل مش بيرد";
+            return FAILED;
         }
+    }
+
+    private static void httpWhy(String what, int code, String body) {
+        Log.w(TAG, what + " http " + code + " " + (body.length() > 200 ? body.substring(0, 200) : body));
+        why = code == 403 ? "السيرفر رافض الحساب ده (403)"
+                : code == 429 ? "السيرفر عليه ضغط، هيحاول لوحده"
+                : "السيرفر رد بخطأ " + code;
     }
 
     // ---------------------------------------------------------------- helpers
@@ -399,38 +432,4 @@ public class Sync {
     }
 
     private static void ui(Activity a, Runnable r) { try { a.runOnUiThread(r); } catch (Throwable t) { } }
-
-    // ---------------------------------------------------------------- merge (watch list)
-
-    /** قايمة المشاهدة عند الجهاز (نفس مكانها في التطبيق: prefs "adblock" / "watch"). */
-    public static JSONObject watchLocal(Context c) {
-        try { return new JSONObject(c.getSharedPreferences("adblock", Context.MODE_PRIVATE).getString("watch", "{}")); }
-        catch (Exception e) { return new JSONObject(); }
-    }
-
-    public static void watchWrite(Context c, JSONObject w) {
-        try { c.getSharedPreferences("adblock", Context.MODE_PRIVATE).edit().putString("watch", w.toString()).commit(); }
-        catch (Exception e) { Log.w(TAG, "watchWrite " + e); }
-    }
-
-    /** دمج قايمتين: لكل عنوان أحدث "at" يكسب. */
-    public static JSONObject mergeWatch(JSONObject a, JSONObject b) {
-        JSONObject out = new JSONObject();
-        try {
-            for (java.util.Iterator<String> it = a.keys(); it.hasNext(); ) { String k = it.next(); out.put(k, a.opt(k)); }
-            for (java.util.Iterator<String> it = b.keys(); it.hasNext(); ) {
-                String k = it.next();
-                JSONObject nb = b.optJSONObject(k), cur = out.optJSONObject(k);
-                long na = nb == null ? 0 : nb.optLong("at", 0);
-                long ca = cur == null ? 0 : cur.optLong("at", 0);
-                if (cur == null || na > ca) out.put(k, nb == null ? b.opt(k) : nb);
-            }
-        } catch (Exception e) { Log.w(TAG, "merge " + e); }
-        return out;
-    }
-
-    /** آخر حالة كاملة محفوظة على الجهاز. */
-    public static String stateLocal(Context c) { return prefs(c).getString("state", ""); }
-
-    public static void stateSave(Context c, String json) { if (json != null) prefs(c).edit().putString("state", json).apply(); }
 }

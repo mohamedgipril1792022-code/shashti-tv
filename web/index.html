@@ -900,6 +900,13 @@
 
   /* ---------- المتابعة ---------- */
   function follows(){ return jget('v2follow', []); }
+  /* sajo-sync3: what he took off, and when: the other device must not bring it back (60 days) */
+  function tomb(key, k){
+    var g = jget(key, {}), now = Date.now();
+    Object.keys(g).forEach(function(x){ if(now - g[x] > 60 * 864e5) delete g[x]; });
+    if(k) g[k] = now;
+    jset(key, g);
+  }
   /* sajo-follow2: a series is known by its name. Its address is the newest episode's, so it changes every week. */
   function fkey(t){ var c = cleanTitle(t).replace(/^مسلسل\s+/, ''), x = seriesOf(c); return nrm(x && x.name ? x.name : c); }
   function isFollowed(u, t){ var k = fkey(t); return follows().some(function(f){ return f.u === u || (k && fkey(f.t) === k); }); }
@@ -914,6 +921,7 @@
       return true;
     }
     jset('v2follow', f);
+    tomb('v2fgone', k || it.u);
     return false;
   }
   /* any list read from the site can tell that a followed series has a newer episode */
@@ -3711,6 +3719,7 @@
     box.querySelector('#cwno').addEventListener('click', function(){ cwAskClose(card); });
     box.querySelector('#cwyes').addEventListener('click', function(){
       var n = 0, lk = (it.keys || [it.u]).map(normKey);
+      later().forEach(function(o){ if(it.cwAll || lk.indexOf(normKey(o.u)) >= 0) tomb('v2lgone', normKey(o.u)); });
       jset('v2later', it.cwAll ? [] : later().filter(function(o){ return lk.indexOf(normKey(o.u)) < 0; }));
       try {
         if(it.cwAll){
@@ -3804,37 +3813,85 @@ var SYNC = (function(){
     if(o.at) { try { return 'آخر مزامنة: ' + new Date(o.at).toLocaleTimeString('ar-EG'); } catch(e){} }
     return 'مربوط';
   }
+  function withKey(x, k){ var c = {}; for(var p in x) c[p] = x[p]; c.k = k; return c; }
   function snapshot(){
-    var o = { v: 2, at: Date.now() };
-    try { o.follow = follows(); } catch(e){ o.follow = []; }
+    var o = { v: 3, at: Date.now() };
+    try { o.follow = follows().map(function(f){ return withKey(f, fkey(f.t) || f.u); }); } catch(e){ o.follow = []; }
+    o.later = later().map(function(l){ return withKey(l, normKey(l.u)); });
+    o.fgone = jget('v2fgone', {});
+    o.lgone = jget('v2lgone', {});
     o.sites = userSites().filter(function(x){ return x && x.kind === 'site' && x.url; });
     o.gone = jget('v2gone', {});
     o.urls = siteUrls();
     return JSON.stringify(o);
   }
-  var last = '';
+  /* sajo-sync3: every call is a full round in the app: read the cloud, join, save. Nobody overwrites anybody. */
+  var last = '', lastAt = 0;
+  function plain(s){ return s.replace(/"at":\d+/, ''); }
   function push(force){
     if(!on()) return;
     var s = snapshot();
-    if(!force && s.replace(/"at":\d+/, '') === last.replace(/"at":\d+/, '')) return;
-    last = s;
+    if(!force && plain(s) === last && Date.now() - lastAt < 55000) return;
+    last = plain(s); lastAt = Date.now();
     try { Android.syncPush(s); } catch(e){ log('sync push ' + e); }
   }
-  function apply(json){
+  function lists(){ return ['shashti-v1', 'v2urls', 'v2follow', 'v2later'].map(function(k){ return LS.getItem(k); }).join('|'); }
+  /* what came from the other device is drawn when the home is in view, and the remote stays on the card it was on */
+  var stale = false;
+  function redraw(){
+    if(!stale || mode !== 'rows' || PL || SQ.q || document.getElementById('cwask')) return;
+    stale = false;
+    var f = document.querySelector('.focus'), el = f && f.closest ? f.closest('.row') : null, y = window.scrollY;
+    var row = rows.filter(function(r){ return r.el === el; })[0], t = row && row.title;
+    var i = el ? [].indexOf.call(el.querySelectorAll('.card, .mcard, .foc'), f) : -1, u = f && f.textContent;
+    buildHome();
+    if(PHONE){ window.scrollTo(0, y); return; }
+    if(!t) return;
+    var home = document.querySelector('.focus'), tries = 0;
+    (function put(){   /* some rows (the matches) fill a moment later: wait for them, unless he moved */
+      if(mode !== 'rows' || PL || document.querySelector('.focus') !== home) return;
+      var to = rows.filter(function(r){ return r.title === t; })[0];
+      var cs = to ? [].slice.call(to.el.querySelectorAll('.card, .mcard, .foc')) : [];
+      var hit = cs.filter(function(c){ return u && c.textContent === u; })[0] || cs[Math.min(Math.max(i, 0), cs.length - 1)];
+      if(hit && hit.offsetParent){ spatialSync(hit); setFocus(hit); }
+      else if(++tries < 12) setTimeout(put, 250);
+    })();
+  }
+  function apply(json, watchNew){
     if(!json) return;
     var o; try { o = JSON.parse(json); } catch(e){ return; }
     if(!o || typeof o !== 'object') return;
-    var before = LS.getItem('shashti-v1') + LS.getItem('v2urls') + LS.getItem('v2follow');
-    if(Array.isArray(o.follow) && o.follow.length){
-      var by = {}, out = [];
-      follows().concat(o.follow).forEach(function(f){
-        if(!f || !f.u) return;
-        var k = fkey(f.t) || f.u, p = by[k];
-        if(!p){ by[k] = f; out.push(f); return; }
-        if((+f.ep || 0) > (+p.ep || 0)){ p.ep = f.ep; if(!(p.newEp > p.ep)){ delete p.newEp; delete p.newBadge; } }
-      });
-      jset('v2follow', out.slice(0, 60));
+    var before = lists();
+    function gones(key, g2){
+      var g = jget(key, {}); g2 = g2 || {};
+      Object.keys(g2).forEach(function(k){ if((+g2[k] || 0) > (+g[k] || 0)) g[k] = +g2[k]; });
+      jset(key, g); return g;
     }
+    var fg = gones('v2fgone', o.fgone), lg = gones('v2lgone', o.lgone);
+    var by = {}, out = [];
+    follows().concat(Array.isArray(o.follow) ? o.follow : []).forEach(function(f){
+      if(!f || !f.u) return;
+      var k = fkey(f.t) || f.u, p = by[k];
+      if((+fg[k] || 0) >= (+f.at || 1)) return;
+      f = withKey(f, ''); delete f.k;
+      if(!p){ by[k] = f; out.push(f); return; }
+      var ep = Math.max(+f.ep || 0, +p.ep || 0), top = Math.max(+f.newEp || 0, +p.newEp || 0);
+      if(Math.max(+f.ep || 0, +f.newEp || 0) > Math.max(+p.ep || 0, +p.newEp || 0)) p.u = f.u;
+      p.ep = ep; p.at = Math.max(+f.at || 0, +p.at || 0);
+      if(top > ep){ p.newEp = top; p.newBadge = '+' + (top - ep) + ' جديدة'; } else { delete p.newEp; delete p.newBadge; }
+    });
+    out.sort(function(a, b){ return (+b.at || 0) - (+a.at || 0); });
+    if(out.length || follows().length) jset('v2follow', out.slice(0, 60));
+    var lby = {}, lout = [];
+    later().concat(Array.isArray(o.later) ? o.later : []).forEach(function(l){
+      if(!l || !/^https?:\/\//i.test(l.u || '')) return;
+      var k = normKey(l.u);
+      if((+lg[k] || 0) >= (+l.at || 1) || lby[k]) return;
+      l = withKey(l, ''); delete l.k;
+      lby[k] = 1; lout.push(l);
+    });
+    lout.sort(function(a, b){ return (+b.at || 0) - (+a.at || 0); });
+    if(lout.length || later().length) jset('v2later', lout.slice(0, 40));
     /* sajo-sync2: his own sites and the changed addresses. The newest edit wins, and a removed site stays removed. */
     var gone = jget('v2gone', {}), g2 = o.gone || {};
     Object.keys(g2).forEach(function(k){ if((+g2[k] || 0) > (+gone[k] || 0)) gone[k] = +g2[k]; });
@@ -3857,9 +3914,8 @@ var SYNC = (function(){
       if(!urls[k] || (+n.at || 0) > (+urls[k].at || 0)) urls[k] = { u:n.u || '', at:+n.at || 0 };
     });
     if(Object.keys(urls).length) jset('v2urls', urls);
-    if(before !== LS.getItem('shashti-v1') + LS.getItem('v2urls') + LS.getItem('v2follow') && mode === 'rows' && !PL && !SQ.q) buildHome();
-    last = '';
-    push(false);
+    if(watchNew || before !== lists()){ stale = true; redraw(); }
+    last = plain(snapshot());   /* the cloud has all of this already */
   }
   /* sajo-backup: the same data in a file, with the watching list and the settings */
   var PREFS = ['v2base', 'v2font', 'v2theme', 'v2player', 'v2own', 'v2quality', 'v2sub', 'v2speed'];
@@ -3878,10 +3934,14 @@ var SYNC = (function(){
     (o.sites || []).forEach(function(x){ if(x && g[siteKey(x)]){ delete g[siteKey(x)]; x.upd = now; } });
     jset('v2gone', g);
     PREFS.forEach(function(k){ if(o.prefs && typeof o.prefs[k] === 'string') LS.setItem(k, o.prefs[k]); });
-    if(Array.isArray(o.later) && o.later.length) jset('v2later', o.later.concat(later()).filter(function(x, i, a){ return x && x.u && a.findIndex(function(y){ return y && y.u === x.u; }) === i; }).slice(0, 40));
     try { if(o.watch) Android.importWatch(JSON.stringify(o.watch)); } catch(e){}
-    delete o.gone;
-    apply(JSON.stringify(o));
+    var fg = jget('v2fgone', {}), lg = jget('v2lgone', {});
+    (o.follow || []).forEach(function(f){ if(f && f.u){ delete fg[fkey(f.t) || f.u]; f.at = now; } });
+    (o.later || []).forEach(function(l){ if(l && l.u){ delete lg[normKey(l.u)]; l.at = now; } });
+    jset('v2fgone', fg); jset('v2lgone', lg);
+    delete o.gone; delete o.fgone; delete o.lgone;
+    apply(JSON.stringify(o), true);
+    last = ''; push(true);
     setFont(fontScale()); applyTheme();
     return true;
   }
@@ -3895,7 +3955,9 @@ var SYNC = (function(){
       if(b) b.textContent = on() ? ('مربوط: ' + email()) : (info().account ? 'كمّل بالمزامنة' : 'اربط حساب جوجل');
     } catch(e){}
   };
-  setInterval(function(){ push(false); try { window.__sajoSyncRefresh(); } catch(e){} }, 25000);
+  /* a change goes out within 15 seconds; with none, a round every minute brings what the other device did */
+  setTimeout(function(){ push(true); }, 1500);
+  setInterval(function(){ if(document.hidden) return; push(false); try { redraw(); window.__sajoSyncRefresh(); } catch(e){} }, 15000);
   window.addEventListener('pagehide', function(){ push(true); });
   return { on: on, email: email, status: status, push: push, apply: apply, info: info, backup: backup, restore: restore };
 })();
@@ -3919,7 +3981,7 @@ document.addEventListener('click', function(ev){
     window.__synOffAt = 0;
     try { Android.syncSignOut(); say('المزامنة اتوقفت — الحساب محفوظ، وترجع بزرار «كمّل بالمزامنة»'); } catch(e){}
   }
-  else if(t.id === 'synnow'){ try { SYNC.push(true); Android.syncPull(); say('بزامن دلوقتي…'); } catch(e){} }
+  else if(t.id === 'synnow'){ try { SYNC.push(true); say('بزامن دلوقتي…'); } catch(e){} }
 }, true);
 /* =============== end sajo-sync =============== */
 })();
