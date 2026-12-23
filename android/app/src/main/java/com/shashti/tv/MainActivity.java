@@ -836,7 +836,19 @@ public class MainActivity extends Activity {
         boolean onSite = !atHome() && customView == null;
         if (phoneMenu != null) phoneMenu.setVisibility(onSite ? View.VISIBLE : View.GONE);
         if (zoomBar != null) zoomBar.setVisibility(onSite && !stretched ? View.VISIBLE : View.GONE);
+        liftPhoneButtons();
         if (cursor != null && cursor.getVisibility() == View.VISIBLE) cursor.bringToFront();
+    }
+
+    /** sajo-ytphone: YouTube keeps its own tabs at the bottom: our buttons stand above them (unless he moved them himself) */
+    private void liftPhoneButtons() {
+        if (isTv || phoneMenu == null || zoomBar == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int up = ytHost() && getSharedPreferences("adblock", MODE_PRIVATE).getFloat("zby", 0) == 0 ? 56 : 0;
+        FrameLayout.LayoutParams a = (FrameLayout.LayoutParams) phoneMenu.getLayoutParams(), b = (FrameLayout.LayoutParams) zoomBar.getLayoutParams();
+        if (a.bottomMargin == (int) ((18 + up) * d)) return;
+        a.bottomMargin = (int) ((18 + up) * d); b.bottomMargin = (int) ((26 + up) * d);
+        phoneMenu.setLayoutParams(a); zoomBar.setLayoutParams(b);
     }
 
     // ---- A− / A+ at the top of every site: text size, remembered per site
@@ -1235,6 +1247,9 @@ public class MainActivity extends Activity {
     /* sajo-diag1352: سطر tvfit بيتكتب بس لما الأرقام تتغيّر، عشان باقي السطور متتمسحش من اللوج */
     private String lastFit = null;
     private void fitPage() {
+        /* sajo-ytphone: made for the TV. On the phone YouTube's home plays silent previews, and this took one for a film:
+           the search bar was hidden and the preview left its card black */
+        if (!isTv && ytHost()) return;
         try { web.evaluateJavascript(FIT_JS, v -> { if (v != null && !v.equals(lastFit)) { lastFit = v; diag("tvfit " + v); } }); } catch (Exception ignored) { }
     }
 
