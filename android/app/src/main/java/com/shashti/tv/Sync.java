@@ -213,26 +213,58 @@ public class Sync {
         if (t.length() > 0 && System.currentTimeMillis() < p.getLong("fbexp", 0)) return t;
         String rt = p.getString("fbrt", "");
         if (rt.length() == 0) { why = "الحساب مش مربوط"; return null; }
+        String no;   // what the server said, for the settings row
+        boolean dead;
         try {
-            JSONObject r = postForm("https://securetoken.googleapis.com/v1/token?key=" + enc(API_KEY),
+            JSONObject r = postFormRaw("https://securetoken.googleapis.com/v1/token?key=" + enc(API_KEY),
                     "grant_type=refresh_token&refresh_token=" + enc(rt));
             String id = r.optString("id_token");
-            if (id.length() == 0) { Log.w(TAG, "refresh " + r); why = "جوجل رفض تجديد الدخول"; return null; }
-            p.edit().putString("fb", id)
-                    .putString("fbrt", r.optString("refresh_token", rt))
-                    .putLong("fbexp", System.currentTimeMillis() + 3000000L).apply();
-            return id;
+            if (id.length() > 0) {
+                p.edit().putString("fb", id)
+                        .putString("fbrt", r.optString("refresh_token", rt))
+                        .putLong("fbexp", System.currentTimeMillis() + 3000000L).apply();
+                return id;
+            }
+            no = errText(r);
+            Log.w(TAG, "refresh " + no);
+            JSONObject er = r.optJSONObject("error");
+            int code = er == null ? 0 : er.optInt("code", 0);
+            dead = code >= 400 && code < 500 && code != 429;
         } catch (Exception e) {
             Log.w(TAG, "refresh " + e);
-            String m = String.valueOf(e.getMessage());
-            if (m.contains("TOKEN_EXPIRED") || m.contains("INVALID_REFRESH_TOKEN") || m.contains("USER_NOT_FOUND") || m.contains("USER_DISABLED")) {
-                /* sajo-sync3: this link is dead for good: the button must offer a new code, not «كمّل» */
-                why = "الربط انتهى — اربط حساب جوجل تاني";
-                p.edit().remove("fb").remove("fbrt").remove("fbexp").putString("fberr", why).apply();
-            } else why = isNet(e) ? "مفيش نت أو سيرفر جوجل مش بيرد" : "جوجل رفض تجديد الدخول";
+            why = "مفيش نت أو سيرفر جوجل مش بيرد";
             return null;
         }
+        /* sajo-sync4: Firebase will not renew its own link: Google's link, kept since the first sign-in, makes a new one, with no new code */
+        String g = p.getString("refresh", "");
+        if (g.length() > 0) {
+            try {
+                JSONObject r = postFormRaw("https://oauth2.googleapis.com/token", "client_id=" + enc(CLIENT_ID)
+                        + "&client_secret=" + enc(CLIENT_SECRET) + "&refresh_token=" + enc(g) + "&grant_type=refresh_token");
+                String idt = r.optString("id_token"), acc = r.optString("access_token");
+                if (idt.length() > 0 || acc.length() > 0) {
+                    if (idt.length() > 0 ? firebase(c, "id_token", idt) : firebase(c, "access_token", acc)) return p.getString("fb", null);
+                    why = "جوجل وافق وFirebase رفض: " + brief(p.getString("fberr", ""));
+                    return null;
+                }
+                no = errText(r) + " / " + no;
+                dead = dead && "invalid_grant".equals(r.optString("error"));
+                Log.w(TAG, "google refresh " + errText(r));
+            } catch (Exception e) {
+                Log.w(TAG, "google refresh " + e);
+                why = "مفيش نت أو سيرفر جوجل مش بيرد";
+                return null;
+            }
+        }
+        why = "جوجل رفض تجديد الدخول: " + brief(no);
+        if (dead) {   /* nothing left to renew with: the button must offer a new code, not «كمّل» */
+            why = "الربط انتهى، اربط حساب جوجل تاني (" + brief(no) + ")";
+            p.edit().remove("fb").remove("fbrt").remove("fbexp").remove("refresh").putString("fberr", why).apply();
+        }
+        return null;
     }
+
+    private static String brief(String m) { return m == null ? "" : m.length() > 110 ? m.substring(0, 110) + "…" : m; }
 
     // ---------------------------------------------------------------- firestore
 
