@@ -81,7 +81,7 @@
       s.setProperty('outline', '0', 'important');
       s.setProperty('margin', '0', 'important');
       s.setProperty('padding', '0', 'important');
-      s.setProperty('object-fit', 'contain', 'important');
+      s.setProperty('object-fit', window.__sajoOF || 'contain', 'important');   // sajo-zoom
       s.setProperty('background', '#000', 'important');
     } catch (e) { }
   }
