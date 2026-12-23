@@ -2620,6 +2620,7 @@
     sheet.innerHTML = '<button class="back foc">↩ رجوع</button><div class="meta">بيحمّل…</div>';
     sheet.scrollTop = 0; sheet.__item = it;
     sheet.querySelector('.back').addEventListener('click', closeSheet);
+    try { window.__sajoSyncRefresh(); } catch(e){}
     setFocus(sheet.querySelector('.back'));
     var wd = watchData()[normKey(it.u)] || null;
     var pget = /\.mp4(\?|$)/i.test(it.u) ? Promise.resolve('') : get(it.u);   /* sajo-selftest */
@@ -3261,6 +3262,13 @@
           '<button class="btn foc" id="rmoff">مقفول</button><button class="btn foc" id="rmpin">رقم جديد</button></div>' +
         '<div class="qrbox" id="rmbox"></div>' : '') +
 
+      /* sajo-wifi: المزامنة بين الموبايل والشاشة على الواي فاي، من غير حساب */
+      (window.Android && Android.syncInfo && Android.wifiPair ?
+        '<div class="sect">المزامنة على الواي فاي</div>' +
+        '<div class="field"><span>' + (PHONE ? 'الشاشة' : 'الموبايل') + '</span>' +
+          (PHONE ? '<button class="btn foc" id="wfP">اربط بالشاشة</button><button class="btn foc" id="wfS">امسح كود الشاشة</button>' +
+            '<button class="btn foc" id="wfN">زامن دلوقتي</button><button class="btn foc" id="wfX">افصل</button>' : '') +
+          '<span class="meta" id="wfst"></span></div>' : '') +
       /* sajo-sync: حساب جوجل ومزامنة المفضلة والمشاهدة بين الأجهزة */
       (window.Android && Android.syncInfo ?
         '<div class="sect">الحساب والتزامن</div>' +
@@ -3417,6 +3425,7 @@
       sheet.querySelector('#rmpin').addEventListener('click', function(){ try { Android.newRemotePin(); } catch(e){} setTimeout(rmPaint, 900); });
       rmPaint();
     }
+    try { window.__sajoSyncRefresh(); } catch(e){}
     setFocus(sheet.querySelector('.back'));
     cur = { r:0, i:0 };
   }
@@ -3814,6 +3823,17 @@ var SYNC = (function(){
     return 'مربوط';
   }
   function withKey(x, k){ var c = {}; for(var p in x) c[p] = x[p]; c.k = k; return c; }
+  function live(){ var o = info(); return !!(o.signed || o.wifi); }
+  function wifiText(){
+    var o = info();
+    if(!o.wifi) return o.tv ? 'شغّل «ريموت الموبايل» اللي فوق عشان الموبايل يعرف يزامن' : (o.wmsg || 'مش مربوط بالشاشة');
+    if(o.wmsg) return o.wmsg;
+    if(o.wat){
+      var d = new Date(o.wat), today = d.toDateString() === new Date().toDateString();
+      return 'آخر مزامنة: ' + (today ? '' : d.toLocaleDateString('ar-EG') + ' ') + d.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
+    }
+    return o.tv ? 'جاهزة — اربط من الموبايل: الإعدادات ← المزامنة على الواي فاي' : 'مربوط';
+  }
   function snapshot(){
     var o = { v: 3, at: Date.now() };
     try { o.follow = follows().map(function(f){ return withKey(f, fkey(f.t) || f.u); }); } catch(e){ o.follow = []; }
@@ -3829,7 +3849,7 @@ var SYNC = (function(){
   var last = '', lastAt = 0;
   function plain(s){ return s.replace(/"at":\d+/, ''); }
   function push(force){
-    if(!on()) return;
+    if(!live()) return;
     var s = snapshot();
     if(!force && plain(s) === last && Date.now() - lastAt < 55000) return;
     last = plain(s); lastAt = Date.now();
@@ -3949,6 +3969,12 @@ var SYNC = (function(){
   /* يحدّث صف «الحساب والتزامن» بعد أي تغيير من غير ما يعيد رسم الشاشة كلها */
   window.__sajoSyncRefresh = function(){
     try {
+      var wf = document.getElementById('wfst');
+      if(wf){
+        var wi = !!info().wifi, show = function(id, yes){ var e = document.getElementById(id); if(e && e.hidden === yes){ e.hidden = !yes; invalidateRects(); } };
+        wf.textContent = wifiText();
+        show('wfP', !wi); show('wfS', !wi); show('wfN', wi); show('wfX', wi);
+      }
       var st = document.getElementById('synst');
       if(st) st.textContent = status();
       var b = document.getElementById('syn');
@@ -3959,7 +3985,8 @@ var SYNC = (function(){
   setTimeout(function(){ push(true); }, 1500);
   setInterval(function(){ if(document.hidden) return; push(false); try { redraw(); window.__sajoSyncRefresh(); } catch(e){} }, 15000);
   window.addEventListener('pagehide', function(){ push(true); });
-  return { on: on, email: email, status: status, push: push, apply: apply, info: info, backup: backup, restore: restore };
+  function now(){ var s = snapshot(); last = plain(s); lastAt = Date.now(); Android.syncNow(s); }
+  return { now: now, on: on, email: email, status: status, push: push, apply: apply, info: info, backup: backup, restore: restore };
 })();
 document.addEventListener('click', function(ev){
   var t = ev.target; if(!t || !t.id) return;
@@ -3981,7 +4008,11 @@ document.addEventListener('click', function(ev){
     window.__synOffAt = 0;
     try { Android.syncSignOut(); say('المزامنة اتوقفت — الحساب محفوظ، وترجع بزرار «كمّل بالمزامنة»'); } catch(e){}
   }
-  else if(t.id === 'synnow'){ try { SYNC.push(true); say('بزامن دلوقتي…'); } catch(e){} }
+  else if(t.id === 'wfP'){ try { Android.wifiPair(); say('بدوّر على الشاشة…'); } catch(e){} }
+  else if(t.id === 'wfS'){ try { Android.wifiScan(); } catch(e){} }
+  else if(t.id === 'wfN'){ try { SYNC.now(); say('بزامن دلوقتي…'); } catch(e){} }
+  else if(t.id === 'wfX'){ try { Android.wifiForget(); window.__sajoSyncRefresh(); say('الموبايل اتفصل عن الشاشة — المواقع زي ما هي'); } catch(e){} }
+  else if(t.id === 'synnow'){ try { SYNC.now(); say('بزامن دلوقتي…'); } catch(e){} }
 }, true);
 /* =============== end sajo-sync =============== */
 })();

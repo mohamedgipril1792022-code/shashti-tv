@@ -1,8 +1,9 @@
 package com.shashti.tv;
 
-import java.io.BufferedReader;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.BindException;
 import java.net.InetAddress;
@@ -31,13 +32,18 @@ final class RemoteServer {
         /** the +/− jump step in seconds (one setting for both directions) */
         int step();
         void step(int seconds);
+        /** sajo-wifi: who this TV is (an id made once, says nothing about him) */
+        String id();
+        /** sajo-wifi: the phone's lists come in, the joined lists go back; null = they could not be read */
+        String sync(String json);
         /** focuses the first editable field on the page, so text can go into it */
         void focusField(Reply r);
     }
 
     interface Reply { void done(String result); }
 
-    private static final int FIRST_PORT = 8765;
+    static final int MAX_BODY = 3 * 1024 * 1024;
+    static final int FIRST_PORT = 8765;
 
     private final Host host;
     private final String pin;
@@ -103,13 +109,17 @@ final class RemoteServer {
         try {
             s.setSoTimeout(5000);
             if (!localNetwork(s.getInetAddress())) return;
-            BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-            String line = in.readLine();
+            InputStream in = new BufferedInputStream(s.getInputStream());
+            String line = readLine(in);
             if (line == null) return;
             String h;
-            while ((h = in.readLine()) != null && !h.isEmpty()) { /* headers are not needed */ }
+            int length = 0;
+            while ((h = readLine(in)) != null && !h.isEmpty()) {
+                if (h.regionMatches(true, 0, "content-length:", 0, 15)) try { length = Integer.parseInt(h.substring(15).trim()); } catch (NumberFormatException ignored) { }
+            }
             String[] parts = line.split(" ");
-            if (parts.length < 2 || !"GET".equals(parts[0])) { send(s, 405, "text/plain", "no"); return; }
+            boolean post = "POST".equals(parts[0]) && parts.length > 1 && parts[1].startsWith("/y?");
+            if (parts.length < 2 || !("GET".equals(parts[0]) || post)) { send(s, 405, "text/plain", "no"); return; }
             String target = parts[1];
             String path = target, query = "";
             int q = target.indexOf('?');
@@ -119,6 +129,7 @@ final class RemoteServer {
                 int e = kv.indexOf('=');
                 if (e > 0) args.put(kv.substring(0, e), URLDecoder.decode(kv.substring(e + 1), "UTF-8"));
             }
+            if ("/id".equals(path)) { send(s, 200, "text/plain", host.id()); return; }
             if (blocked()) { send(s, 429, "text/plain", "wait"); return; }
             if (!pin.equals(args.get("k"))) {
                 if (!"/favicon.ico".equals(path)) failed();
@@ -133,6 +144,15 @@ final class RemoteServer {
                     if (args.get("c") != null) host.cmd(args.get("c"));
                     send(s, 200, "text/plain", "ok");
                     break;
+                case "/y": {   /* sajo-wifi */
+                    if (!post || length <= 0 || length > MAX_BODY) { send(s, 400, "text/plain", "no"); break; }
+                    byte[] b = new byte[length];
+                    int at = 0, n;
+                    while (at < length && (n = in.read(b, at, length - at)) > 0) at += n;
+                    String out = at < length ? null : host.sync(new String(b, StandardCharsets.UTF_8));
+                    if (out == null) send(s, 400, "text/plain", "no"); else send(s, 200, "application/json", out);
+                    break;
+                }
                 case "/p":
                     send(s, 200, "text/plain", "ok");
                     break;
@@ -169,6 +189,13 @@ final class RemoteServer {
         } finally {
             try { s.close(); } catch (IOException ignored) { }
         }
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        int c;
+        while ((c = in.read()) >= 0 && c != '\n') { if (c != '\r') b.write(c); if (b.size() > 16384) throw new IOException("line too long"); }
+        return c < 0 && b.size() == 0 ? null : new String(b.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static void send(Socket s, int code, String type, String body) throws IOException {
