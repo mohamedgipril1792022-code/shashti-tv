@@ -175,7 +175,7 @@ public class MainActivity extends Activity {
         /* sajo-typebar: on the box the keyboard slid the whole screen up and hid the search box; now the screen stays put
            (the search box is at the top, above the keyboard) and the page shows what is typed in a bar at the top */
         if (isTv) getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
-        root = new FrameLayout(this);
+        root = isTv ? new FrameLayout(this) : new KeepFrame(this);   // phone: see KeepFrame
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         // the page must own the view focus: when it doesn't, the first touch/press hands the focus to it and the page
@@ -3780,7 +3780,7 @@ public class MainActivity extends Activity {
     // replays a video the page paused; answers p = a video is going, e = it ended, n = none on the page
     private static final String KEEP_JS =
         "(function(){var vs=document.querySelectorAll('video');if(!vs.length)return 'n';var r='e';" +
-        "for(var i=0;i<vs.length;i++){var v=vs[i];if(v.ended)continue;r='p';if(v.paused&&v.currentTime>0){var p=v.play();if(p&&p.catch)p.catch(function(){})}}return r})()";
+        "for(var i=0;i<vs.length;i++){var v=vs[i];if(v.ended)continue;r='p';if(@PLAY@&&v.paused&&v.currentTime>0){var p=v.play();if(p&&p.catch)p.catch(function(){})}}return r})()";
 
     /** keeps the CPU awake while the screen is off (needs <uses-permission android:name="android.permission.WAKE_LOCK"/>; skipped if it is not declared) */
     private void holdCpu(boolean on) {
@@ -3795,7 +3795,36 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /* sajo-bgvis: WebView's engine pauses every video by itself once Android tells it that its window is hidden (screen off, or
+       another app on top), and refuses play() until the user taps. Telling the page alone that it is "visible" is not enough.
+       While YouTube plays in the background this frame does not pass "hidden" down: neither to the page nor to the engine's own
+       full-screen view, which is also a child of it. */
+    private static final class KeepFrame extends FrameLayout {
+        private boolean keep = false;
+        private int real = View.VISIBLE;
+        KeepFrame(android.content.Context c) { super(c); }
+        @Override public void dispatchWindowVisibilityChanged(int v) {
+            real = v;
+            super.dispatchWindowVisibilityChanged(keep ? View.VISIBLE : v);
+        }
+        void keep(boolean on) {
+            if (keep == on) return;
+            keep = on;
+            if (!on && real != View.VISIBLE) super.dispatchWindowVisibilityChanged(real);   // let go: the engine hears the truth now
+        }
+    }
+    private void keepVisible(boolean on) { if (root instanceof KeepFrame) ((KeepFrame) root).keep(on); }
+
+    /** a phone call, or another app that is making sound: YouTube must not take the sound back from it */
+    private boolean soundBusy() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            return am != null && (am.getMode() != android.media.AudioManager.MODE_NORMAL || am.isMusicActive());
+        } catch (Exception e) { return false; }
+    }
+
     private void keepPlaying() {
+        keepVisible(true);   // before the window is hidden (that comes after onPause)
         PlayService.ctl = new PlayService.Ctl() {
             @Override public void toggle() { ui.post(() -> bgToggle()); }
             @Override public void seekBy(long ms) { ui.post(() -> bgSeek("v.currentTime+" + (ms / 1000.0))); }
@@ -3811,8 +3840,18 @@ public class MainActivity extends Activity {
         web.resumeTimers();
         web.evaluateJavascript(VIS_LOCK_JS, null);
         // only if a video was playing: whenever the page pauses it in the background, play it again
+        keepIfPlaying(true);
+    }
+
+    /** keeps going only if a video plays; one that was just changing gets a second look, then everything is let go */
+    private void keepIfPlaying(boolean again) {
         web.evaluateJavascript(PLAYING_JS, v -> {
-            if (!"true".equals(v) || !activityPaused) return;
+            if (!activityPaused || bgPlay) return;
+            if (!"true".equals(v)) {
+                if (again) web.postDelayed(() -> { if (activityPaused && !bgPlay) keepIfPlaying(false); }, 4000);
+                else if (!ytEmbed) stopKeeping();
+                return;
+            }
             bgIdle = 0;
             bgPlay = true;
             web.removeCallbacks(bgKeeper);
@@ -3857,6 +3896,7 @@ public class MainActivity extends Activity {
     /** the video is over (or gone) for good: let go of the service and the wake lock */
     private void stopKeeping() {
         bgPlay = false;
+        keepVisible(false);
         web.removeCallbacks(bgKeeper);
         PlayService.stop(this);
         holdCpu(false);
@@ -3899,7 +3939,7 @@ public class MainActivity extends Activity {
     private final Runnable bgKeeper = new Runnable() {
         @Override public void run() {
             if (!bgPlay) return;
-            web.evaluateJavascript(KEEP_JS, r -> {
+            web.evaluateJavascript(KEEP_JS.replace("@PLAY@", soundBusy() ? "false" : "true"), r -> {
                 if (!bgPlay) return;
                 if (++progTick % 3 == 0) bgProgress();
                 if (r != null && r.contains("p")) bgIdle = 0;
