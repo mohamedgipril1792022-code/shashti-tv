@@ -1,0 +1,66 @@
+12-24 07:47:13.634   284   284 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-24 07:47:13.639   284   284 I AndroidRuntime: Using default boot image
+12-24 07:47:13.639   284   284 I AndroidRuntime: Leaving lock profiling enabled
+12-24 07:47:37.977   912   912 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:48:31.735  3701  3701 I sajo-key: act ask 0 -> ""
+12-24 07:48:34.316  3701  3701 I sajo-key: act rel 85 -> "ok"
+12-24 07:48:36.851  3701  3701 I sajo-key: act speed 125 -> ""
+12-24 07:48:39.892  3701  3701 I sajo-key: act speed 150 -> ""
+12-24 07:48:42.484  3701  3701 I sajo-key: act speed 200 -> ""
+12-24 07:48:45.336  3701  3701 I sajo-key: act speed 100 -> ""
+12-24 07:48:50.449  3701  3701 I sajo-key: act rel 30 -> "ok"
+12-24 07:48:50.495  3701  3701 I sajo-key: act ask 0 -> ""
+12-24 07:48:52.870  3701  3701 I sajo-key: act toggle 0 -> "paused"
+12-24 07:48:52.940  3701  3701 I sajo-key: act ask 0 -> ""
+12-24 07:49:02.047  3701  3701 I sajo-key: act toggle 0 -> "playing"
+12-24 07:49:02.048  3701  3701 I sajo-key: act ask 0 -> ""
+12-24 07:49:09.662  3701  3701 I sajo-key: act ask 0 -> ""
+12-24 07:49:25.456  3701  3701 I sajo-key: act ask 0 -> ""
+12-24 07:49:27.013  4675  4675 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:27.981  5937  5937 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:28.102  3701  3701 I sajo-key: act rel 85 -> "ok"
+12-24 07:49:29.002  5965  5965 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:29.475  5984  5984 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:30.912  6014  6014 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:31.111  6032  6032 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:31.266  6049  6049 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:31.416  6066  6066 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:31.556  6084  6084 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:32.210  6103  6103 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:32.425  6124  6124 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.113  6143  6143 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.446  6172  6172 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.545  6188  6188 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.630  6204  6204 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.723  6221  6221 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.796  6238  6238 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:33.917  6255  6255 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:48.088  6370  6370 I sajo-key: act toggle 0 -> ""
+12-24 07:49:48.089  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:49:51.189  6687  6687 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:51.348  6709  6709 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:51.495  6727  6727 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:51.754  6745  6745 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:51.946  6763  6763 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:56.609  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:49:57.048  6801  6801 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:57.186  6819  6819 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:57.268  6837  6837 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:57.391  6854  6854 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:49:58.869  6370  6370 I sajo-key: act rel 85 -> ""
+12-24 07:50:00.200  6900  6900 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:50:00.283  6917  6917 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:50:00.375  6934  6934 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 07:50:00.918  6370  6370 I sajo-key: act speed 125 -> ""
+12-24 07:50:02.903  6370  6370 I sajo-key: act speed 150 -> ""
+12-24 07:50:04.968  6370  6370 I sajo-key: act speed 200 -> ""
+12-24 07:50:06.953  6370  6370 I sajo-key: act speed 100 -> ""
+12-24 07:50:10.870  6370  6370 I sajo-key: act rel 30 -> ""
+12-24 07:50:10.870  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:50:12.926  6370  6370 I sajo-key: act toggle 0 -> ""
+12-24 07:50:12.926  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:50:22.487  6370  6370 I sajo-key: act toggle 0 -> ""
+12-24 07:50:22.487  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:50:28.790  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:50:40.787  6370  6370 I sajo-key: act ask 0 -> ""
+12-24 07:50:42.676  6370  6370 I sajo-key: act rel 85 -> ""

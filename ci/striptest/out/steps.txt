@@ -1,0 +1,42 @@
+=== page
+start | 1798098509.6 t=7.0&rate=1&paused=false
+UP: strip focused on skip | 1798098513.1 t=10.4&rate=1&paused=false
+OK: +85 | 1798098515.6 t=97.4&rate=1&paused=false
+RIGHT OK: 1.25 | 1798098518.6 t=100.7&rate=1.25&paused=false
+OK: 1.5 | 1798098521.6 t=104.8&rate=1.5&paused=false
+OK: 2 | 1798098523.7 t=108.5&rate=2&paused=false
+OK: back to 1 | 1798098527.1 t=113.6&rate=1&paused=false
+DOWN: strip left | 1798098529.6 t=116.1&rate=1&paused=false
+RIGHT: +30 as before | 1798098532.1 t=148.1&rate=1&paused=false
+OK: pause as before, strip passive | 1798098534.6 t=149.1&rate=1&paused=true
+5 s later: strip gone | 1798098541.6 t=149.1&rate=1&paused=true
+OK: plays | 1798098543.6 t=150.3&rate=1&paused=false
+MENU | 1798098548.1 t=154.8&rate=1&paused=false
+third line: strip | 1798098551.1 t=157.8&rate=1&paused=false
+BACK: leaves the strip only | 1798098553.6 t=160.3&rate=1&paused=false
+mouse freed | 1798098559.1 t=165.8&rate=1&paused=false
+UP: moves the mouse, no strip | 1798098561.6 t=168.3&rate=1&paused=false
+menu: strip with the mouse free | 1798098567.1 t=173.8&rate=1&paused=false
+OK: +85 | 1798098569.6 t=260.9&rate=1&paused=false
+DOWN: back to the mouse | 1798098572.1 t=263.4&rate=1&paused=false
+=== frame
+start | 1798098595.9 t=1.1&rate=1&paused=true
+UP: strip focused on skip | 1798098598.4 t=1.1&rate=1&paused=true
+OK: +85 | 1798098600.4 t=86.1&rate=1&paused=true
+RIGHT OK: 1.25 | 1798098602.4 t=86.1&rate=1.25&paused=true
+OK: 1.5 | 1798098604.4 t=86.1&rate=1.5&paused=true
+OK: 2 | 1798098606.4 t=86.1&rate=2&paused=true
+OK: back to 1 | 1798098608.4 t=86.1&rate=1&paused=true
+DOWN: strip left | 1798098610.4 t=86.1&rate=1&paused=true
+RIGHT: +30 as before | 1798098612.4 t=116.1&rate=1&paused=true
+OK: pause as before, strip passive | 1798098614.4 t=117.1&rate=1&paused=false
+5 s later: strip gone | 1798098621.4 t=124.1&rate=1&paused=false
+OK: plays | 1798098623.9 t=125.4&rate=1&paused=true
+MENU | 1798098628.4 t=125.4&rate=1&paused=true
+third line: strip | 1798098630.4 t=125.4&rate=1&paused=true
+BACK: leaves the strip only | 1798098632.4 t=125.4&rate=1&paused=true
+mouse freed | 1798098636.4 t=125.4&rate=1&paused=true
+UP: moves the mouse, no strip | 1798098638.4 t=125.4&rate=1&paused=true
+menu: strip with the mouse free | 1798098642.4 t=125.4&rate=1&paused=true
+OK: +85 | 1798098644.4 t=210.4&rate=1&paused=true
+DOWN: back to the mouse | 1798098645.9 t=210.4&rate=1&paused=true
