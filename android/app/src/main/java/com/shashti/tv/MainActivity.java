@@ -1035,7 +1035,7 @@ public class MainActivity extends Activity {
             if (web != null) web.postDelayed(() -> uiDiag("key" + fc), 900);
         }
         /* sajo-media: on a youtube watch page the remote drives the video itself */
-        if (ytHost() && (ytWatchPage() || ytTvPage() || customView != null || playerMode())
+        if (!mouseFree() && ytHost() && (ytWatchPage() || ytTvPage() || customView != null || playerMode())
                 && e.getAction() == KeyEvent.ACTION_DOWN
                 && (e.getRepeatCount() == 0 || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT)) {
             int ym = -1;
@@ -1113,7 +1113,19 @@ public class MainActivity extends Activity {
         // فول سكرين: الريموت يشتغل على الفيديو نفسه — OK إيقاف/تشغيل، يمين +٣٠ ثانية، شمال −٣٠ ثانية، والماوس مستخبي
         boolean mediaPad = customView != null || playerMode();
         boolean noTouch = !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
-        if (mediaPad && (isTv || noTouch || isSelftest())) {
+        if (mediaPad && !(mouseFree() && filmOn()) && (isTv || noTouch || isSelftest())) {
+            /* sajo-mouse: over a site's film OK acts when it is let go; held, it opens the film's menu.
+               A timer judges the hold: many remotes send no repeats. */
+            if (filmOn() && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (e.getRepeatCount() == 0) { filmOk = true; root.removeCallbacks(filmHold); root.postDelayed(filmHold, 650); }
+                } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                    root.removeCallbacks(filmHold);
+                    if (filmOk) { filmOk = false; filmToggle(code); }
+                }
+                cursor.setVisibility(View.GONE);
+                return true;
+            }
             int act = -1;
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) act = 0;
@@ -1201,15 +1213,19 @@ public class MainActivity extends Activity {
                 // full screen: the mouse is locked and jumps from button to button of the player
                 boolean haveFs; synchronized (fsBoxes) { haveFs = !fsBoxes.isEmpty(); }
                 // full screen: a press jumps to the player's next button (or nudges the mouse if none is there); holding glides freely
-                if (stretched && haveFs && e.getRepeatCount() == 0) { snapFs(code); return true; }
+                if (stretched && !mouseFree() && haveFs && e.getRepeatCount() == 0) { snapFs(code); return true; }
                 if (e.getRepeatCount() == 0) { if (snapMode() && !stretched) snapTo(code); else freeMove(code, 0); }
                 else if (glideKey != code) startGlide(code);
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                    if (e.getRepeatCount() == 0) longPressed = false;
-                    else if (!longPressed && e.getRepeatCount() >= 8) { longPressed = true; showSiteMenu(); }
+                    if (e.getRepeatCount() == 0) {
+                        longPressed = false;
+                        if (isTv) { root.removeCallbacks(okHold); root.postDelayed(okHold, 700); }   /* sajo-mouse: some remotes send no repeats */
+                    }
+                    else if (!isTv && !longPressed && e.getRepeatCount() >= 8) { longPressed = true; showSiteMenu(); }
                 } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                    root.removeCallbacks(okHold);
                     if (!longPressed) {
                         long nowUp = SystemClock.uptimeMillis();
                         if (nowUp - lastOkUp < 450 && customView == null && !stretched) { lastOkUp = 0; refit(); }
@@ -1671,7 +1687,7 @@ public class MainActivity extends Activity {
         if (on) { synchronized (fsBoxes) { fsBoxes.clear(); } root.postDelayed(fsBoxRefresher, 400); }
         if (!on) web.evaluateJavascript("window.__sajoFsClear&&__sajoFsClear()", null);
         boolean pointer = !atHome();
-        cursor.setVisibility(pointer && isTv && !on ? View.VISIBLE : View.GONE);   // فول سكرين: الماوس مستخبي، ويرجع لما نخرج
+        cursor.setVisibility(pointer && isTv && (!on || mouseFree()) ? View.VISIBLE : View.GONE);   // فول سكرين: الماوس مستخبي، ويرجع لما نخرج
         navBar.setVisibility(View.GONE);   // the side ⬅/🏠 buttons are off (Back and Menu do it)
         if (!on) hideBar.run();
     }
@@ -2268,7 +2284,7 @@ public class MainActivity extends Activity {
                 + Math.round(cursor.x / d) + "," + Math.round(cursor.y / d) + ")", v -> {
             long now = System.currentTimeMillis();
             if (v != null && v.contains("P")) {
-                if (customView == null && now - lastPlayerTap < 500) { lastPlayerTap = 0; fullscreenAtCursor(); return; } // double OK on the player
+                if (customView == null && !(mouseFree() && filmOn()) && now - lastPlayerTap < 500) { lastPlayerTap = 0; fullscreenAtCursor(); return; } // double OK on the player
                 lastPlayerTap = now;
                 // the first press on the player goes full screen right away: the ad that shows in the seconds
                 // before the player appears only shows outside full screen
@@ -3101,6 +3117,39 @@ public class MainActivity extends Activity {
             }).show();
     }
 
+    // ---- sajo-mouse: he chooses who has the remote over a full-screen film: the film (OK = pause, arrows = 30 s)
+    //      or the mouse (arrows move it, OK presses the player's own buttons). Kept until he changes it.
+    private boolean mouseFree() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("mousefree", false); }
+    private boolean filmOk = false;
+    /** OK held over a film / over a page: the menu opens */
+    private final Runnable filmHold = () -> { if (filmOk) { filmOk = false; if (filmOn()) showSiteMenu(); } };
+    private final Runnable okHold = () -> { if (!longPressed && !atHome()) { longPressed = true; showSiteMenu(); } };
+    /** a site's film fills the screen on the TV (our own player on the launcher has its own menu) */
+    private boolean filmOn() { return isTv && !atHome() && (customView != null || playerMode()); }
+
+    private void filmToggle(int code) {
+        if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0);
+        showMediaBar(L_TOGGLE);
+        long now = SystemClock.uptimeMillis();
+        if (customView == null && now - lastMediaOk < 450) { refit(); lastMediaOk = 0; }   // OK twice quickly: fill the screen again
+        else lastMediaOk = now;
+    }
+
+    private void setMouseFree(boolean on) {
+        getSharedPreferences("adblock", MODE_PRIVATE).edit().putBoolean("mousefree", on).apply();
+        cursor.ring = null;
+        stopGlide();
+        if (filmOn()) {
+            if (on) {
+                hideBar.run();
+                cursor.x = root.getWidth() / 2f; cursor.y = root.getHeight() * 0.7f;
+                cursor.setVisibility(View.VISIBLE); cursor.bringToFront(); cursor.invalidate();
+                web.post(this::hoverAtCursorNow);   // most players show their buttons when the mouse moves
+            } else cursor.setVisibility(View.GONE);
+        }
+        Toast.makeText(this, on ? "🖱 الماوس متحرر: في الفيلم الأسهم تحركه وOK يدوس" : "🎬 الريموت رجع للفيلم: OK إيقاف وتشغيل، والأسهم ٣٠ ثانية", Toast.LENGTH_LONG).show();
+    }
+
     private void showSiteMenu() {
         final String url = web.getUrl();
         final String title = web.getTitle() == null ? "" : web.getTitle();
@@ -3129,15 +3178,18 @@ public class MainActivity extends Activity {
             "🛡 الإعلانات على الصفحة دي (اتمنع " + adblock.count() + ")",
             "⏮ ابدأ الصفحة دي من الأول (امسح آخر موضع)"
         };
-        /* sajo-zoom: first while a film fills the screen, last otherwise; the other lines keep their order */
+        /* sajo-zoom, sajo-mouse: two lines on top on the TV; the other lines keep their order */
         java.util.ArrayList<String> lines = new java.util.ArrayList<>(java.util.Arrays.asList(list));
-        final int zoomAt = !isTv ? -1 : stretched || fsPage || customView != null ? 0 : lines.size();
-        if (zoomAt >= 0) lines.add(zoomAt, "🔍 حجم الصورة: " + ZOOM_NAMES[zoomMode()]);
+        final int top = isTv ? 2 : 0;
+        if (isTv) {
+            lines.add(0, mouseFree() ? "🖱 تحرير الماوس في الفيلم: شغال (اقفله)" : "🖱 تحرير الماوس في الفيلم: مقفول (شغّله)");
+            lines.add(1, "🔍 حجم الصورة: " + ZOOM_NAMES[zoomMode()]);
+        }
         new android.app.AlertDialog.Builder(this)
             .setTitle(Uri.parse(url).getHost())
             .setItems(lines.toArray(new String[0]), (dlg, picked) -> {
-                if (picked == zoomAt) { showZoomMenu(); return; }
-                final int which = zoomAt == 0 ? picked - 1 : picked;
+                if (picked < top) { if (picked == 0) setMouseFree(!mouseFree()); else showZoomMenu(); return; }
+                final int which = picked - top;
                 switch (which) {
                     case 0: goBackPage(); break;
                     case 1: web.loadUrl(HOME); break;
@@ -4745,7 +4797,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { public void run() {
                 fsPage = on;
                 if (!isTv || cursor == null) return;
-                cursor.setVisibility(on ? View.GONE : (!atHome() ? View.VISIBLE : View.GONE));
+                cursor.setVisibility(on && !mouseFree() ? View.GONE : (!atHome() ? View.VISIBLE : View.GONE));
             } });
         }
         @JavascriptInterface public String tvUrl() { return getSharedPreferences("adblock", MODE_PRIVATE).getString("tvUrl", ""); }
