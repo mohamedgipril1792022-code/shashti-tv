@@ -1073,6 +1073,7 @@ public class MainActivity extends Activity {
             if (!handled && e.getAction() == KeyEvent.ACTION_DOWN) ytJsKey(code);
             return handled;
         }
+        if (stripKey(e, code)) return true;   /* sajo-strip */
         if (code == KeyEvent.KEYCODE_BACK) {   // short = back, held = home
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
                 if (e.getRepeatCount() == 0) backLong = false;
@@ -1121,7 +1122,7 @@ public class MainActivity extends Activity {
                     if (e.getRepeatCount() == 0) { filmOk = true; root.removeCallbacks(filmHold); root.postDelayed(filmHold, 650); }
                 } else if (e.getAction() == KeyEvent.ACTION_UP) {
                     root.removeCallbacks(filmHold);
-                    if (filmOk) { filmOk = false; filmToggle(code); }
+                    if (filmOk) { filmOk = false; filmToggle(code); askStrip(false); }
                 }
                 cursor.setVisibility(View.GONE);
                 return true;
@@ -1148,6 +1149,7 @@ public class MainActivity extends Activity {
                     }
                     else if (act == 1) { if (ytHost()) ytMediaCmd("rel", 30, code); else seekAct("rel", 30); if (!ourOsd) showMediaBar(L_FWD); }
                     else { if (ytHost()) ytMediaCmd("rel", -30, code); else seekAct("rel", -30); if (!ourOsd) showMediaBar(L_BACK); }
+                    if (filmOn()) askStrip(false);
                 }
                 cursor.setVisibility(View.GONE);
                 return true;
@@ -3127,6 +3129,104 @@ public class MainActivity extends Activity {
     /** a site's film fills the screen on the TV (our own player on the launcher has its own menu) */
     private boolean filmOn() { return isTv && !atHome() && (customView != null || playerMode()); }
 
+    // ---- sajo-strip (TV only): two buttons over a site's film, top left: skip the intro (+85 s a press) and the speed.
+    //      They show for 4 s when the remote is used, Up goes to them, Down or Back leaves. They come only if the site's
+    //      player answers us, so there is never a button that does nothing. YouTube has its own.
+    private static final int[] SPEEDS = {100, 125, 150, 200};
+    private android.widget.LinearLayout strip;
+    private android.widget.TextView stripSkip, stripSpeed;
+    private int stripFocus = -1, stripRate = 100, stripEat = 0;
+    private long stripAsked = 0;
+    private boolean stripWant = false;
+    private final Runnable stripHide = () -> { stripFocus = -1; if (strip != null) strip.setVisibility(View.GONE); };
+
+    private void askStrip(boolean focus) {
+        if (!filmOn() || ytHost()) return;
+        stripAsked = SystemClock.uptimeMillis(); stripWant = focus;
+        seekAct("ask", 0);
+    }
+
+    private void stripAnswer(double rate) {
+        if (stripAsked == 0 || SystemClock.uptimeMillis() - stripAsked > 2000 || !filmOn()) return;
+        stripRate = (int) Math.round(rate * 100);
+        if (stripWant) { stripWant = false; stripFocus = 0; }
+        if (strip == null) {
+            float d = getResources().getDisplayMetrics().density;
+            strip = new android.widget.LinearLayout(this);
+            strip.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            stripSkip = zoomButton("⏭ تخطي المقدمة"); stripSpeed = zoomButton("");
+            android.widget.LinearLayout.LayoutParams a = new android.widget.LinearLayout.LayoutParams(-2, -2);
+            a.rightMargin = (int) (10 * d);
+            strip.addView(stripSkip, a);
+            strip.addView(stripSpeed, new android.widget.LinearLayout.LayoutParams(-2, -2));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.LEFT);
+            lp.topMargin = (int) (28 * d); lp.leftMargin = (int) (28 * d);
+            root.addView(strip, lp);
+        }
+        stripDraw();
+        strip.setVisibility(View.VISIBLE);
+        strip.bringToFront();
+        stripKeep();
+    }
+
+    private void stripKeep() { root.removeCallbacks(stripHide); root.postDelayed(stripHide, 4000); }
+
+    private void stripDraw() {
+        String n = stripRate % 100 == 0 ? "" + stripRate / 100 : ("" + stripRate / 100.0);
+        stripSpeed.setText("⏩ السرعة \u2066" + n + "×\u2069");
+        android.widget.TextView[] bs = {stripSkip, stripSpeed};
+        float d = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < bs.length; i++) {
+            android.graphics.drawable.GradientDrawable bg = (android.graphics.drawable.GradientDrawable) bs[i].getBackground();
+            boolean on = i == stripFocus;
+            bg.setColor(on ? 0xFFFFFFFF : 0xB3000000); bg.setStroke((int) (1.5f * d), on ? 0xFFFFFFFF : 0x66FFFFFF);
+            bs[i].setTextColor(on ? 0xFF000000 : 0xFFFFFFFF);
+        }
+    }
+
+    /** true = the key was for the two buttons */
+    private boolean stripKey(KeyEvent e, int code) {
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (!down && stripEat == code) { stripEat = 0; return true; }   // the release of a press that was ours
+        if (down && stripEat == code && e.getRepeatCount() > 0) return true;                 // still held
+        if (down) stripEat = 0;
+        if (!filmOn() || ytHost()) { if (strip != null && strip.getVisibility() == View.VISIBLE) stripHide.run(); return false; }
+        if (stripFocus < 0) {
+            if (code != KeyEvent.KEYCODE_DPAD_UP || mouseFree()) return false;
+            if (down) stripEat = code;
+            if (!down || e.getRepeatCount() > 0) return true;
+            final long at = SystemClock.uptimeMillis();
+            askStrip(true);
+            root.postDelayed(() -> {   // nobody answered: Up does what it always did
+                if (!stripWant || stripAsked < at || !filmOn()) return;
+                stripWant = false;
+                cursor.setVisibility(View.VISIBLE);
+                boolean fs; synchronized (fsBoxes) { fs = !fsBoxes.isEmpty(); }
+                if (stretched && fs) snapFs(code); else freeMove(code, 0);
+            }, 600);
+            return true;
+        }
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (!ok && code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT && code != KeyEvent.KEYCODE_DPAD_UP
+                && code != KeyEvent.KEYCODE_DPAD_DOWN && code != KeyEvent.KEYCODE_BACK) return false;
+        if (!down) return true;
+        stripEat = code;
+        if (e.getRepeatCount() > 0) return true;
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_BACK) { root.removeCallbacks(stripHide); stripHide.run(); return true; }
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT) stripFocus = 0;
+        else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) stripFocus = 1;
+        else if (ok && stripFocus == 0) { seekAct("rel", 85); showMediaBar("⏭ قدّام ٨٥ ثانية"); }
+        else if (ok) {
+            int next = SPEEDS[0];
+            for (int sp : SPEEDS) if (sp > stripRate) { next = sp; break; }
+            stripAsked = SystemClock.uptimeMillis();   // the page answers with the speed it really took
+            seekAct("speed", next);
+        }
+        stripDraw();
+        stripKeep();
+        return true;
+    }
+
     private void filmToggle(int code) {
         if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0);
         showMediaBar(L_TOGGLE);
@@ -3180,15 +3280,17 @@ public class MainActivity extends Activity {
         };
         /* sajo-zoom, sajo-mouse: two lines on top on the TV; the other lines keep their order */
         java.util.ArrayList<String> lines = new java.util.ArrayList<>(java.util.Arrays.asList(list));
-        final int top = isTv ? 2 : 0;
+        final boolean stripLine = filmOn() && !ytHost();   /* sajo-strip: the way in when the arrows belong to the mouse */
+        final int top = isTv ? (stripLine ? 3 : 2) : 0;
         if (isTv) {
             lines.add(0, mouseFree() ? "🖱 تحرير الماوس في الفيلم: شغال (اقفله)" : "🖱 تحرير الماوس في الفيلم: مقفول (شغّله)");
             lines.add(1, "🔍 حجم الصورة: " + ZOOM_NAMES[zoomMode()]);
+            if (stripLine) lines.add(2, "⏭ تخطي المقدمة والسرعة");
         }
         new android.app.AlertDialog.Builder(this)
             .setTitle(Uri.parse(url).getHost())
             .setItems(lines.toArray(new String[0]), (dlg, picked) -> {
-                if (picked < top) { if (picked == 0) setMouseFree(!mouseFree()); else showZoomMenu(); return; }
+                if (picked < top) { if (picked == 0) setMouseFree(!mouseFree()); else if (picked == 1) showZoomMenu(); else askStrip(true); return; }
                 final int which = picked - top;
                 switch (which) {
                     case 0: goBackPage(); break;
@@ -3701,6 +3803,8 @@ public class MainActivity extends Activity {
         "if(v){try{if(m.op==='rel'){v.currentTime=Math.max(0,Math.min(v.duration-2,v.currentTime+m.n));r='ok'}" +
         "else if(m.op==='abs'){v.currentTime=Math.max(0,Math.min(v.duration-2,m.n));r='ok'}" +
         "else if(m.op==='toggle'){if(v.paused)v.play();else v.pause();r=v.paused?'paused':'playing'}" +
+        "else if(m.op==='speed'){v.defaultPlaybackRate=m.n/100;v.playbackRate=m.n/100}" +   /* sajo-strip */
+        "if((m.op==='speed'||m.op==='ask')&&(sc(v)&2)&&isFinite(v.duration)&&window.Android&&Android.filmHere)Android.filmHere(v.playbackRate);" +
         "if(m.op==='rel'||m.op==='abs'){rep(v);v.addEventListener('seeked',function sk(){v.removeEventListener('seeked',sk);rep(v)})}}catch(e){}}" +
         "relay(m);return r}" +
         "window.addEventListener('message',function(e){var m=e.data;if(m&&m.sajoSk){window.__sajoOwn=Date.now();act(m)}});" +
@@ -4625,6 +4729,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void videoStarted() { all.videoStarted(); }
         @JavascriptInterface public void note(String l) { all.note(l); }
         @JavascriptInterface public void seekPos(double t, double d) { all.seekPos(t, d); }
+        @JavascriptInterface public void filmHere(double rate) { runOnUiThread(() -> stripAnswer(rate)); }   /* sajo-strip */
         @JavascriptInterface public void fsPressed() { all.fsPressed(); }
         @JavascriptInterface public void boxes(String json) { all.boxes(json); }
         @JavascriptInterface public void probe(String line) { all.probe(line); }
