@@ -26,8 +26,14 @@ for C in page frame; do
   sleep 5; say "5 s later: strip gone" 10
   k 23; say "OK: plays" 11
   k 82; sleep 2; say "MENU" 12
-  k 20; k 20; k 23; say "third line: strip" 13
+  k 20; k 20; k 20; k 23; say "third line: strip" 13
   k 4; say "BACK: leaves the strip only" 14
+  k 82; sleep 2; k 20; k 23; say "mouse freed" 15
+  k 19; say "UP: moves the mouse, no strip" 16
+  k 82; sleep 2; k 20; k 20; k 20; k 23; say "menu: strip with the mouse free" 17
+  k 23; say "OK: +85" 18
+  k 20; say "DOWN: back to the mouse" 19
+  k 82; sleep 2; k 20; k 23; sleep 1
 done
 adb logcat -d | grep -E 'sajo-key.*act|FATAL|AndroidRuntime' | tail -80 > log.txt
 cat steps.txt; kill %1; true

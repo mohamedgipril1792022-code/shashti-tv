@@ -1,6 +1,6 @@
 import http.server,sys,threading,time,os,re
 PL='''<body style="margin:0;background:#046"><video id=v src="/f.mp4" autoplay loop style="width:100vw;height:100vh;object-fit:contain"></video><script>
-var v=document.getElementById('v');v.play().catch(function(){});setInterval(function(){new Image().src='/log?t='+v.currentTime.toFixed(1)+'&rate='+v.playbackRate+'&paused='+v.paused+'&x='+Math.random()},500)</script>'''
+var v=document.getElementById('v');v.play().catch(function(){});v.addEventListener('dblclick',function(){v.requestFullscreen()});setInterval(function(){new Image().src='/log?t='+v.currentTime.toFixed(1)+'&rate='+v.playbackRate+'&paused='+v.paused+'&x='+Math.random()},500)</script>'''
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a): pass
     def do_GET(s):
