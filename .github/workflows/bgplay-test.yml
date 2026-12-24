@@ -1,0 +1,43 @@
+name: background play test
+on:
+  push:
+    branches: [bgplay-test]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: new }
+      - uses: actions/checkout@v4
+        with: { path: old, ref: main }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Build both
+        run: |
+          set -e
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          ffmpeg -v error -f lavfi -i testsrc=s=160x90:r=10 -f lavfi -i sine=f=440 -t 200 -c:v libx264 -pix_fmt yuv420p -b:v 20k -c:a aac -b:a 24k -movflags +faststart bgt.mp4
+          ls -l bgt.mp4
+          for k in old new; do
+            cp bgt.mp4 $k/android/app/src/main/assets/; python3 new/ci/bgtest/hook.py $k
+            (cd $k/android && gradle :app:assembleRelease --no-daemon -q)
+            cp $k/android/app/build/outputs/apk/release/app-release.apk $k.apk
+          done
+          cp new/ci/bgtest/run.sh .
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_5, script: bash run.sh }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bg
+          path: |
+            *.txt
+            *.png
