@@ -682,9 +682,60 @@
     out.forEach(function(g){
       if(!g.eps) return;
       g.eps.sort(function(a, b){ return b.ep - a.ep; });
-      g.badge = g.eps.length > 1 ? (g.eps.length + ' حلقة') : '';
+      var many = Math.max(g.eps.length, g.newest);   /* sajo-alleps: a section often lists only the first and the last */
+      g.badge = many > 1 ? (many + ' حلقة') : '';
     });
     return out;
+  }
+
+  /* sajo-alleps: a section of the site may hold only the first and the last episode of a series. The episode's own page lists
+     them all (40 at most; «جميع الحلقات» has the rest, a page at a time). That list is the one whose links all carry this
+     series' name; the other lists on the page mix several series. */
+  function epName(t){
+    return String(t || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[’‘`´]/g, "'")
+      .replace(/الموسم\s+(?:[0-9٠-٩]+|\S+(?:\s+عشر)?)/g, ' ')
+      .replace(/(^|\s)(مسلسل|انمي|برنامج|كرتون|مترجمه?|مدبلجه?|كامل|اون لاين)(?=\s|$)/g, ' ')
+      .replace(/[^0-9a-z\u00c0-\u024f\u0621-\u064a]+/g, ' ').trim();
+  }
+  function parseEps(html){
+    var out = { eps:[], all:'' };
+    if(!html || html.indexOf('الحلقة') < 0) return out;
+    var d = new DOMParser().parseFromString(html, 'text/html'), h1 = d.querySelector('h1');
+    var name = epName(((h1 && h1.textContent) || '').split(/الحلقة|حلقة/)[0]), groups = [], best = null;
+    if(!name) return out;
+    [].forEach.call(d.querySelectorAll('a[href]'), function(a){
+      var t = (a.getAttribute('title') || '').trim();
+      if(!/الحلقة\s*[0-9٠-٩]/.test(t)) t = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      var x = seriesOf(t), u = a.getAttribute('href') || '';
+      if(!x || !x.ep || !/^https?:/i.test(u) || /\/(watch|download)\/?$/.test(u)) return;
+      var box = a.closest('ul, ol') || (a.parentElement && a.parentElement.parentElement); if(!box) return;
+      var g = groups.filter(function(y){ return y.box === box; })[0];
+      if(!g) groups.push(g = { box:box, ok:true, eps:[] });
+      if(epName(x.name) !== name) g.ok = false;
+      g.eps.push({ u:u, t:t, ep:x.ep });
+    });
+    groups.forEach(function(g){ if(g.ok && (!best || g.eps.length >= best.eps.length)) best = g; });
+    if(best) out.eps = best.eps;
+    [].forEach.call(d.querySelectorAll('a[href*="/selary/"]'), function(a){ if(!out.all && /^\s*جميع الحلقات/.test(a.textContent || '')) out.all = a.getAttribute('href'); });
+    return out;
+  }
+  /* by number, 1 first; the same number twice is one episode */
+  function mergeEps(a, b){
+    var seen = {};
+    return (a || []).concat(b || []).filter(function(e){ var k = e && (e.ep || e.u); if(!k || seen[k]) return false; seen[k] = 1; return true; })
+      .map(function(e){ return { u:e.u, t:e.t, ep:e.ep }; })
+      .sort(function(x, y){ return (x.ep || 1e9) - (y.ep || 1e9); });
+  }
+  /* the pages after the first 40; add() gets what each page brought */
+  function moreEps(all, live, add){
+    if(!all) return;
+    (function next(n){
+      get(all.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
+        if(!live()) return;
+        var got = parseEps(h).eps;
+        if(add(got) && got.length >= 40 && n < 40) next(n + 1);
+      });
+    })(2);
   }
 
   function parseTitle(html){
@@ -2614,6 +2665,9 @@
     }, 60);
   }
 
+  function epLabel(e){ return { e:e, lbl:String(e.ep ? 'حلقة ' + e.ep : (e.t || '')).trim() }; }
+  function epWatch(e){ return e.u.replace(/\/$/, '') + '/watch/'; }
+  function epButton(x){ return '<button class="btn foc epbtn" data-w="' + esc(epWatch(x.e)) + '">▶ ' + esc(x.lbl) + '</button>'; }
   function openItem(it){
     var sheet = document.getElementById('sheet');
     mode = 'sheet'; sheet.classList.add('on');
@@ -2635,6 +2689,9 @@
       var watch = (d && d.watch) || (/\.(mp4|html?)(\?|$)/i.test(it.u) ? it.u : (it.u.replace(/\/$/, '') + '/watch/'));
       var q = (d && d.quals && d.quals.length) ? d.quals.sort().slice(-1)[0] : '';
       var res = (wd && +wd.t > 30) ? fmt(+wd.t) : '';
+      var pe = { eps:[], all:'' };
+      try { pe = parseEps(html); } catch(e){ log('eps ERR ' + e); }
+      if(pe.eps.length) it.eps = mergeEps(pe.eps, it.eps);   /* sajo-alleps */
       log('item ' + t + ' watch=' + watch + ' quals=' + ((d && d.quals) || []).join(','));
       try { if(it.eps && it.eps.length) noteGroups([{ u:it.u, t:it.t, eps:it.eps }]); followSeen(it.u, it.t); } catch(e){ log('followEps ERR ' + e); }
       sheet.innerHTML =
@@ -2654,32 +2711,37 @@
         /* sajo-ep2: a card with nothing on it is not shown at all, and an empty episodes row is
            hidden with its counter. The focus list only takes what is really on screen. */
         (function(){
-          var eps = (it.eps || []).slice(0, 40).map(function(e, i){
-            var lbl = e.ep ? ("حلقة " + e.ep) : (e.t || "");
-            return { e:e, lbl:lbl };
-          }).filter(function(x){ return x.lbl && x.lbl.trim() !== ""; });
-          eps.sort(function(a, b){   /* sajo-eps: الحلقات تترتب رقميًا */
-            var A = parseInt(a.e && a.e.ep, 10), B = parseInt(b.e && b.e.ep, 10);
-            if(isNaN(A) && isNaN(B)) return 0;
-            if(isNaN(A)) return 1;
-            if(isNaN(B)) return -1;
-            return A - B;
-          });
+          var eps = mergeEps(it.eps).map(epLabel).filter(function(x){ return x.lbl; });   /* sajo-alleps: all of them, in order */
           if(!eps.length) return "";
-          return '<h2 style="margin:26px 0 10px;font-size:22px">الحلقات (' + eps.length + ')</h2>' +
-            '<div class="acts" id="eps">' + eps.map(function(x){
-              return '<button class="btn foc epbtn" data-w="' + esc(x.e.u.replace(/\/$/, '') + '/watch/') + '">▶ ' + esc(x.lbl) + '</button>';
-            }).join("") + "</div>";
+          return '<h2 id="epsn" style="margin:26px 0 10px;font-size:22px">الحلقات (' + eps.length + ')</h2>' +
+            '<div class="acts" id="eps">' + eps.map(epButton).join("") + "</div>";
         })()
       sheet.querySelector('.back').addEventListener('click', closeSheet);
       try { setFocus(sheet.querySelector('#play')); } catch(e){}   /* sajo-five: the movie screen opens with شغّل selected */
       sheet.querySelector('#play').addEventListener('click', function(){ PLAYCTX = { k:normKey(it.u), p:poster, t:t }; playOrFallback(watch, t); });
-      [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(function(b){
+      function epClick(b){
         b.addEventListener('click', function(){
           var lbl = (b.textContent || '').replace(/^\s*▶\s*/, '');
           PLAYCTX = { k:normKey(b.dataset.w), p:poster, t:t + (lbl ? ' ' + lbl : '') };
           playOrFallback(b.dataset.w, t + (lbl ? ' · ' + lbl : ''));
         });
+      }
+      [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(epClick);
+      if(pe.eps.length >= 40) moreEps(pe.all, function(){ return sheet.__item === it; }, function(got){   /* sajo-alleps: a long series */
+        var was = it.eps.length, box = sheet.querySelector('#eps');
+        it.eps = mergeEps(it.eps, got);
+        if(!box || it.eps.length === was) return false;
+        var have = {};
+        [].forEach.call(box.children, function(b){ have[b.dataset.w] = b; });
+        it.eps.map(epLabel).filter(function(x){ return x.lbl; }).forEach(function(x, i){
+          var w = epWatch(x.e);
+          if(have[w]) return;
+          var tmp = document.createElement('div'); tmp.innerHTML = epButton(x);
+          var nb = tmp.firstChild; epClick(nb); box.insertBefore(nb, box.children[i] || null);
+        });
+        sheet.querySelector('#epsn').textContent = 'الحلقات (' + box.children.length + ')';
+        invalidateRects();
+        return true;
       });
       var cwd = sheet.querySelector('#cwdel');
       if(cwd) cwd.addEventListener('click', function(){ cwAsk(it, cwd); });
