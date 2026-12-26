@@ -1352,7 +1352,7 @@
   function tabNote(row){ return row.pg && !row.pg.done ? 'انزل لتحت والباقي بيحمّل لوحده' : 'كل اللي في التبويب: ' + row.items.length; }
   function openTab(row, back){
     if(!row.loaded && row.pending) loadRow(row, row.pending);
-    if(!row.items.length){
+    if(!row.items.length && !back){
       say('بيحمّل ' + row.title + '…');
       var n = 0, t = setInterval(function(){
         if(++n > 60 || mode !== 'rows' || rows.indexOf(row) < 0){ clearInterval(t); return; }
@@ -1506,6 +1506,7 @@
         if(SELFTEST) try { Android.v2log('years ' + items.slice(0, 20).map(yearOf).join(',')); } catch(e){}
         cachePut(url, items);
         try { noteGroups(items); } catch(e){}
+        if(row.held) return;   /* sajo-place: he is standing in this row */
         fillRow(row, items, opts);
         morePages(row, url, rawItems, items.length, opts);
       } else if(!c){
@@ -2798,6 +2799,87 @@
     log('site sheet mine=' + mine.length);
   }
 
+  /* ---------- sajo-place: Back returns to the card he opened, in its own section ----------
+     The home is built again every time a screen closes, so the place is noted when a card is pressed:
+     its section, the card, and where both stood on the screen. */
+  var HOMEAT = null, placeSeq = 0;
+  function homeSpot(t){
+    var el = t.closest('.row'), row = el && rows.filter(function(r){ return r.el === el; })[0], c = t.closest('.card, .mcard');
+    if(!row || !c) return { y:window.scrollY };
+    var i = -1; row.items.forEach(function(x, n){ if(x.el === c) i = n; });
+    return { y:window.scrollY, t:row.title, i:i, k:i >= 0 && row.items[i].data ? rowKey(row.items[i].data) : '', u:c.textContent,
+             x:row.strip.scrollLeft, top:el.getBoundingClientRect().top,
+             items:row.btn ? row.items.map(function(x){ return x.data; }) : null, n:row.pg ? row.pg.n : 0, done:!!(row.pg && row.pg.done) };
+  }
+  document.addEventListener('click', function(e){
+    if(mode === 'rows' && !PL && e.target && e.target.closest) try { HOMEAT = homeSpot(e.target); } catch(x){ HOMEAT = null; }
+  }, true);
+  ['keydown', 'touchstart', 'wheel'].forEach(function(k){ document.addEventListener(k, function(){ placeSeq++; }, { capture:true, passive:true }); });
+  function homeBack(s){
+    var me = ++placeSeq, tries = 0, held = null;
+    if(!s) return;
+    if(!s.t){ if(PHONE) window.scrollTo(0, s.y || 0); return; }
+    (function put(){   /* a section can fill a moment later, and the ones above it grow: hold the place until he moves */
+      if(me !== placeSeq || mode !== 'rows' || PL) return;
+      if(!held || !held.isConnected){
+        held = null;
+        var row = rows.filter(function(r){ return r.title === s.t; })[0];
+        if(row && s.items && s.items.length && row.btn && !row.held){   /* the same cards, with the pages he had already reached */
+          row.loaded = row.held = true;
+          fillRow(row, s.items);
+          if(pagedUrl(row.pending)) row.pg = { url:row.pending, n:s.n || 2, done:s.done, busy:false };
+        }
+        var its = row ? row.items : [];
+        var hit = its.filter(function(x){ return s.k && x.data && rowKey(x.data) === s.k; })[0] ||
+                  its.filter(function(x){ return s.u && x.el.textContent === s.u; })[0] ||
+                  (tries > 6 ? its[Math.min(Math.max(s.i, 0), its.length - 1)] : null);
+        if(hit && hit.el.offsetParent){
+          held = hit.el;
+          row.strip.scrollLeft = s.x;
+          if(!PHONE){ spatialSync(held); setFocus(held); }
+        }
+      }
+      if(held){
+        var off = held.closest('.row').getBoundingClientRect().top - s.top;
+        if(Math.abs(off) > 2) window.scrollBy({ top:off, left:0, behavior:'instant' });
+      }
+      if(++tries < 16) setTimeout(put, 250);
+    })();
+  }
+  /* a film opened in the site's own player leaves this page, and Back loads it afresh: the place is kept across that too */
+  function placeKeep(){
+    var sh = document.getElementById('sheet'), o = { at:Date.now(), q:SQ.q, spot:HOMEAT }, tb = null;
+    if(mode === 'sheet'){
+      if(sh.__row) tb = { row:sh.__row, key:'', top:sh.scrollTop, items:[].slice.call(sh.querySelectorAll('.grid .card')).map(function(x){ return x.__it; }) };
+      else if(sh.__item){ o.item = sh.__item; tb = TABBACK; }
+      if(tb) o.tab = { t:tb.row.title, key:tb.key, top:tb.top, items:tb.items };
+    }
+    try { sessionStorage.setItem('v2place', JSON.stringify(o)); }
+    catch(e){   /* too big: without the lists */
+      if(o.tab) o.tab.items = null;
+      if(o.spot) o.spot.items = null;
+      try { sessionStorage.setItem('v2place', JSON.stringify(o)); } catch(x){}
+    }
+  }
+  window.addEventListener('pagehide', placeKeep);
+  function placeBring(){
+    var o = null, nav = '';
+    try { o = JSON.parse(sessionStorage.getItem('v2place') || 'null'); sessionStorage.removeItem('v2place'); } catch(e){}
+    try { nav = performance.getEntriesByType('navigation')[0].type; } catch(e){}
+    if(!o || SELFTEST || nav !== 'back_forward' || Date.now() - o.at > 12 * 3600e3) return;   /* the Home button starts from the top */
+    if(o.q && SQ.q !== o.q){ document.getElementById('q').value = o.q; searchHome(o.q); }
+    HOMEAT = o.spot;
+    var row = o.tab && rows.filter(function(r){ return r.title === o.tab.t; })[0], tb = null;
+    if(row){
+      if(!row.loaded && row.pending) loadRow(row, row.pending);
+      tb = { row:row, key:o.tab.key, top:o.tab.top, items:o.tab.items || row.items.map(function(x){ return x.data; }) };
+    }
+    log('place ' + (o.item ? 'film ' : '') + (tb ? 'tab ' : '') + (o.spot && o.spot.t || ''));
+    if(o.item){ TABBACK = tb; openItem(o.item); }
+    else if(tb) openTab(row, tb);
+    else homeBack(HOMEAT);
+  }
+
   function closeSheet(){
     if(PL){ closePlayer(); return; }
     mode = 'rows';
@@ -2813,8 +2895,9 @@
     sheet.style.paddingBottom = '';
     var bar = document.getElementById('playBar');
     if(bar) bar.parentNode.removeChild(bar);
-    if(SQ.q){ var sq = SQ.q; SQ.q = ''; searchHome(sq); return; }   /* sajo-find: back to the results, not to the home */
+    if(SQ.q){ var sq = SQ.q; SQ.q = ''; searchHome(sq); homeBack(HOMEAT); return; }   /* sajo-find: back to the results, not to the home */
     buildHome();
+    if(!tab) homeBack(HOMEAT);
     if(tab) rows.some(function(r, i){   /* from the tab back to its row on the home */
       if(r.title !== tab.title || !r.btn) return false;
       if(!r.loaded) loadRow(r, r.pending);
@@ -3794,6 +3877,7 @@
   window.addEventListener('resize', invalidateRects);   /* sajo-navperf */
   buildHome();
   try { bringSearch(); } catch(e){ log('bring ERR ' + e); }
+  try { placeBring(); } catch(e){ log('place ERR ' + e); }
   setTimeout(function(){ try { checkFollows(); } catch(e){ log('follows ERR ' + e); } }, 8000);
 /* ================= sajo-sync ================= */
 var SYNC = (function(){
