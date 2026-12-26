@@ -1,0 +1,54 @@
+--------- beginning of main
+12-26 23:28:00.573  3614  3689 I sajo-play: get code=200 https://myseed.sbs/%d9%85%d8%b3%d9%84%d8%b3%d9%84-the-murder-of-jonbenet-ramsey-s1-eps6/watch/
+12-26 23:28:00.587  3614  3689 I sajo-play: page mp4=1 iframes=1
+12-26 23:28:02.116  3614  3689 I sajo-play: probe code=200 https://myseed.sbs/video/200001108.mp4
+12-26 23:28:02.371  3614  3689 I sajo-play: resolved page https://myseed.sbs/video/200001108.mp4
+12-26 23:28:02.372  3614  3689 I SRV     : OWN 2519ms https://myseed.sbs/video/200001108.mp4
+12-26 23:28:02.700  3614  3867 I sajo-play: get code=200 https://myseed.sbs/%d9%85%d8%b3%d9%84%d8%b3%d9%84-the-murder-of-jonbenet-ramsey-s1-eps6/watch/
+12-26 23:28:02.717  3614  3867 I sajo-play: site qualities [480, 720] active=480 pid=200001108 tok=true
+12-26 23:28:03.209  3614  3867 I sajo-play: get code=200 https://myseed.sbs/vids.php?t=c091e157319798cd96bb4bce4b9dc542b5f934f5aa7e9eeda579e50716eb9763
+12-26 23:28:04.172  3614  3614 I SRV     : ERR -2 net::ERR_NAME_NOT_RESOLVED https://appassets.androidplatform.net/favicon.ico
+12-26 23:28:04.378  3614  3867 I sajo-play: get code=200 https://d.myseed.tv/player-gateway.php?src=myseed&front=myseed.sbs&t=c091e157319798cd96bb4bce4b9dc542b5f934f5aa7e9eeda579e50716eb9763
+12-26 23:28:05.092  3614  3867 I sajo-play: probe code=200 https://cdnfdcp2504.myseed.cfd/d/cuqswbvtfsrnuwfuyj6nfontvqzppwzhrowxogad2tz4w4uenyhou3uj3k2qevudo7mpnhf4/video.mp4
+12-26 23:28:05.333  3614  3867 I sajo-play: resolved quality720 https://cdnfdcp2504.myseed.cfd/d/cuqswbvtfsrnuwfuyj6nfontvqzppwzhrowxogad2tz4w4uenyhou3uj3k2qevudo7mpnhf4/video.mp4
+12-26 23:28:05.333  3614  3867 I sajo-play: site quality 720p https://cdnfdcp2504.myseed.cfd/d/cuqswbvtfsrnuwfuyj6nfontvqzppwzhrowxogad2tz4w4uenyhou3uj3k2qevudo7mpnhf4/video.mp4
+12-26 23:28:05.871  3614  3867 I sajo-play: get code=200 https://myseed.sbs/%d9%85%d8%b3%d9%84%d8%b3%d9%84-the-murder-of-jonbenet-ramsey-s1-eps6/download/
+12-26 23:28:11.165  3614  3678 I sajo-ad : lists ready in 11469ms rules=162291
+12-26 23:28:13.936  4576  4576 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:14.239  4651  4651 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:14.710  4673  4673 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:14.997  4706  4706 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:15.155  4725  4725 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:15.307  4750  4750 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:15.446  4776  4776 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:15.610  4833  4833 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:15.823  4854  4854 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:16.108  4873  4873 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:16.431  4916  4916 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:16.709  4954  4954 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:16.970  4994  4994 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:17.077  5024  5024 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:17.213  5065  5065 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:17.480  5095  5095 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:17.889  5115  5115 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:22.754  5441  5441 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:29.976  5814  5814 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:30.052  5832  5832 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:30.090  5854  5854 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:30.141  5871  5871 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:30.180  5888  5888 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:31.325  5939  5939 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:31.388  5956  5956 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:31.429  5974  5974 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:31.484  5992  5992 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:31.525  6009  6009 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:43.331  6518  6518 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:43.448  6537  6537 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:43.558  6556  6556 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:43.608  6573  6573 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:45.643  6601  6601 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:45.703  6623  6623 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:45.773  6641  6641 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:47.470  6684  6684 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:47.542  6702  6702 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 23:28:47.591  6719  6719 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
