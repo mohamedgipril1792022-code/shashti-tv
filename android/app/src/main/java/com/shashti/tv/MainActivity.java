@@ -1156,7 +1156,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         }
-        boolean pointer = !atHome();
+        boolean pointer = !atHome() || (ytIn() && mouseFree());   /* sajo-ytin: the mouse works over that video too */
         cursor.setVisibility(pointer && isTv ? View.VISIBLE : View.GONE);
         navBar.setVisibility(View.GONE);   // the side ⬅/🏠 buttons are off (Back and Menu do it)
         if (!pointer) {
@@ -1216,6 +1216,7 @@ public class MainActivity extends Activity {
                 // full screen: the mouse is locked and jumps from button to button of the player
                 boolean haveFs; synchronized (fsBoxes) { haveFs = !fsBoxes.isEmpty(); }
                 // full screen: a press jumps to the player's next button (or nudges the mouse if none is there); holding glides freely
+                if (ytIn() && e.getRepeatCount() == 0) { freeMove(code, 0); return true; }
                 if (stretched && !mouseFree() && haveFs && e.getRepeatCount() == 0) { snapFs(code); return true; }
                 if (e.getRepeatCount() == 0) { if (snapMode() && !stretched) snapTo(code); else freeMove(code, 0); }
                 else if (glideKey != code) startGlide(code);
@@ -1231,7 +1232,7 @@ public class MainActivity extends Activity {
                     root.removeCallbacks(okHold);
                     if (!longPressed) {
                         long nowUp = SystemClock.uptimeMillis();
-                        if (nowUp - lastOkUp < 450 && customView == null && !stretched) { lastOkUp = 0; refit(); }
+                        if (nowUp - lastOkUp < 450 && customView == null && !stretched && !ytIn()) { lastOkUp = 0; refit(); }
                         else lastOkUp = nowUp;
                         tapAtCursor();
                     }
@@ -2055,7 +2056,7 @@ public class MainActivity extends Activity {
                 if (cursor.x < 0) { cursor.x = w / 2f; cursor.y = h / 2f; }
                 float margin = 30 * d;
                 cursor.ring = null;
-                if (stretched && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                if ((stretched || ytIn()) && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
                     // full screen: no page to scroll — the pointer goes all the way down and out of sight
                     cursor.y = Math.max(0, Math.min(h + 40 * d, cursor.y + (code == KeyEvent.KEYCODE_DPAD_UP ? -step : step)));
                 } else if (code == KeyEvent.KEYCODE_DPAD_UP) {
@@ -2124,8 +2125,8 @@ public class MainActivity extends Activity {
             float margin = 30 * d;
             cursor.ring = null;
             switch (glideKey) {
-                case KeyEvent.KEYCODE_DPAD_UP: if (stretched) cursor.y = Math.max(0, cursor.y - v); else if (cursor.y - v < margin) scrollPage(-v * 2.5f); else cursor.y -= v; break;
-                case KeyEvent.KEYCODE_DPAD_DOWN: if (stretched) cursor.y = Math.min(h + 40 * d, cursor.y + v); else if (cursor.y + v > h - margin) scrollPage(v * 2.5f); else cursor.y += v; break;
+                case KeyEvent.KEYCODE_DPAD_UP: if (stretched || ytIn()) cursor.y = Math.max(0, cursor.y - v); else if (cursor.y - v < margin) scrollPage(-v * 2.5f); else cursor.y -= v; break;
+                case KeyEvent.KEYCODE_DPAD_DOWN: if (stretched || ytIn()) cursor.y = Math.min(h + 40 * d, cursor.y + v); else if (cursor.y + v > h - margin) scrollPage(v * 2.5f); else cursor.y += v; break;
                 case KeyEvent.KEYCODE_DPAD_LEFT: cursor.x = Math.max(0, cursor.x - v); break;
                 default: cursor.x = Math.min(w - 4 * d, cursor.x + v);
             }
@@ -2291,7 +2292,7 @@ public class MainActivity extends Activity {
                 lastPlayerTap = now;
                 // the first press on the player goes full screen right away: the ad that shows in the seconds
                 // before the player appears only shows outside full screen
-                if (customView == null && !stretched && autoFs()) autoFullscreen();
+                if (customView == null && !stretched && !ytIn() && autoFs()) autoFullscreen();
             }
             long t = SystemClock.uptimeMillis();
             MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, cursor.x, cursor.y, 0);
@@ -3122,11 +3123,11 @@ public class MainActivity extends Activity {
 
     // ---- sajo-mouse: he chooses who has the remote over a full-screen film: the film (OK = pause, arrows = 30 s)
     //      or the mouse (arrows move it, OK presses the player's own buttons). Kept until he changes it.
-    private boolean mouseFree() { return isTv && !ytIn() && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("mousefree", false); }
+    private boolean mouseFree() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("mousefree", false); }
     private boolean filmOk = false;
     /** OK held over a film / over a page: the menu opens */
     private final Runnable filmHold = () -> { if (filmOk) { filmOk = false; if (filmOn()) showSiteMenu(); } };
-    private final Runnable okHold = () -> { if (!longPressed && !atHome()) { longPressed = true; showSiteMenu(); } };
+    private final Runnable okHold = () -> { if (!longPressed && (!atHome() || ytIn())) { longPressed = true; showSiteMenu(); } };
     /** a site's film fills the screen on the TV (our own player on the launcher has its own menu) */
     private boolean filmOn() { return isTv && (ytIn() || (!atHome() && (customView != null || playerMode()))); }
     /** sajo-ytin: a YouTube video opened inside Sajo (continue watching, search). It plays in a frame on the launcher's
@@ -3134,9 +3135,11 @@ public class MainActivity extends Activity {
     private boolean ytIn() { return ytEmbed && pagePlayer && atHome(); }
     private void showYtInMenu() {
         new android.app.AlertDialog.Builder(this).setTitle("يوتيوب")
-            .setItems(new String[]{"⏭ تخطي المقدمة والسرعة", "🔍 حجم الصورة: " + ZOOM_NAMES[zoomMode()], "✕ اقفل الفيديو"}, (d, w) -> {
-                if (w == 0) askStrip(true);
+            .setItems(new String[]{mouseFree() ? "🖱 تحرير الماوس في الفيلم: شغال (اقفله)" : "🖱 تحرير الماوس في الفيلم: مقفول (شغّله)",
+                    "🔍 حجم الصورة: " + ZOOM_NAMES[zoomMode()], "⏭ تخطي المقدمة والسرعة", "✕ اقفل الفيديو"}, (d, w) -> {
+                if (w == 0) setMouseFree(!mouseFree());
                 else if (w == 1) showZoomMenu();
+                else if (w == 2) askStrip(true);
                 else web.evaluateJavascript("window.__sajoYtClose&&__sajoYtClose()", null);
             }).show();
     }
@@ -5368,7 +5371,7 @@ public class MainActivity extends Activity {
 
         /** sajo-media: the page says a player is on screen, so the remote keys drive the video. */
         @JavascriptInterface
-        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) { pmenuOpen = false; osdChipFocus = -1; runOnUiThread(() -> osdSet(null, 0, 0, 0, false, null, 0)); } }
+        public void playerState(int on) { pagePlayer = (on == 1); if (on != 1) { pmenuOpen = false; osdChipFocus = -1; runOnUiThread(() -> { osdSet(null, 0, 0, 0, false, null, 0); if (atHome()) cursor.setVisibility(View.GONE); }); } }
 
         /** sajo-pmenu: while the panel is open the remote drives it, not the video */
         @JavascriptInterface
