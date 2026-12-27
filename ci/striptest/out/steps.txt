@@ -1,0 +1,13 @@
+start | 1798372751.9 t=6.6&rate=1&paused=false
+RIGHT +30 (mouse locked) | 1798372755.9 t=40.1&rate=1&paused=false
+mouse freed | 1798372760.9 t=45.0&rate=1&paused=false
+RIGHT x2: mouse only | 1798372764.4 t=48.5&rate=1&paused=false
+OK: click pauses | 1798372767.9 t=51.1&rate=1&paused=true
+OK: click plays | 1798372770.9 t=52.8&rate=1&paused=false
+DOWN to the edge | 1798372783.4 t=65.2&rate=1&paused=false
+MENU | 1798372787.9 t=69.7&rate=1&paused=false
+strip with the mouse free | 1798372791.9 t=73.6&rate=1&paused=false
+speed | 1798372794.9 t=76.9&rate=1.25&paused=false
+mouse locked again | 1798372799.4 t=82.4&rate=1.25&paused=false
+RIGHT +30 | 1798372801.9 t=114.9&rate=1.25&paused=false
+closed | 1798372802.9 t=116.1&rate=1.25&paused=false

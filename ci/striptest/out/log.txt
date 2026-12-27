@@ -1,0 +1,7 @@
+12-27 11:58:43.912   988  1062 E AndroidRuntime: FATAL EXCEPTION: launcher-loader
+12-27 11:59:14.188  3156  3156 I sajo-key: act rel 30 -> "sent rel"
+12-27 11:59:14.660  3156  3156 I sajo-key: act ask 0 -> "sent ask"
+12-27 11:59:50.523  3156  3156 I sajo-key: act ask 0 -> "sent ask"
+12-27 11:59:53.342  3156  3156 I sajo-key: act speed 125 -> "sent speed"
+12-27 12:00:00.705  3156  3156 I sajo-key: act rel 30 -> "sent rel"
+12-27 12:00:00.705  3156  3156 I sajo-key: act ask 0 -> "sent ask"
