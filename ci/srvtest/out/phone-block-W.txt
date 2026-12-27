@@ -1,0 +1,56 @@
+--------- beginning of main
+12-26 23:57:52.335  3554  3554 I SRV     : ERR -2 net::ERR_NAME_NOT_RESOLVED https://appassets.androidplatform.net/favicon.ico
+12-26 23:57:56.901  3554  3691 I sajo-ad : lists ready in 8127ms rules=162295
+12-26 23:58:11.229  3554  3620 I SRV     : ok   https://myseed.sbs/wp-content/themes/MySeed/assets/fonts/Font-Medium.woff2
+12-26 23:58:11.230  3554  3624 I SRV     : ok   https://myseed.sbs/wp-content/cache/autoptimize/css/autoptimize_ba81d56b4d449312b5b7bdea0b52d113.css
+12-26 23:58:11.230  3554  3624 I SRV     : ok   https://myseed.sbs/wp-content/cache/autoptimize/css/autoptimize_6a75231486f5dbc6c37c0e8789374d72.css
+12-26 23:58:11.231  3554  3624 I SRV     : ok   https://myseed.sbs/wp-content/uploads/2026/12/hw3B0x3oNybeaJKZoJdlgELQFsW-350x197.webp
+12-26 23:58:11.568  3554  3624 I SRV     : ok   https://www.googletagmanager.com/gtag/js?id=G-49B6C8LDM6
+12-26 23:58:11.925  3554  3620 I SRV     : ok   https://myseed.sbs/wp-content/cache/autoptimize/js/autoptimize_a92c56c1aa28956914d89d936d5efa8f.js
+12-26 23:58:11.945  3554  3620 I SRV     : BLOCK https://bvtpk.com/tag.min.js  RULE 
+12-26 23:58:11.975  3554  3620 I SRV     : ok   https://myseed.sbs/vids.php?t=dc4d6b467b4113d9eb86edeadd18381fcb24cceab047f2d2709ac91cc7044f00
+12-26 23:58:12.010  3554  3620 I SRV     : ok   https://myseed.sbs/wp-content/themes/MySeed/assets/fonts/Font-Bold.woff2
+12-26 23:58:12.011  3554  3620 I SRV     : ok   https://myseed.sbs/wp-content/themes/MySeed/assets/webfonts-m2/fa-solid-900.woff2?v=20261029
+12-26 23:58:12.013  3554  3624 I SRV     : ok   https://myseed.sbs/wp-content/themes/MySeed/assets/webfonts-m2/fa-brands-400.woff2?v=20261029
+12-26 23:58:12.014  3554  3620 I SRV     : ok   https://myseed.sbs/wp-content/themes/MySeed/assets/webfonts-m2/fa-light-300.woff2?v=20261029
+12-26 23:58:12.017  3554  3620 I SRV     : ok   https://myseed.sbs/wp-content/themes/MySeed/assets/webfonts-m2/fa-regular-400.woff2?v=20261029
+12-26 23:58:12.276  3554  3620 I SRV     : BLOCK https://www.google-analytics.com/g/collect?v=2&tid=G-49B6C8LDM6&gtm=45je6cg1v9264375683za208zd9264375683xf1&_p=1798329492092&gcd=13l3l3l3l3l1&npa=1&dm  RULE 
+12-26 23:58:15.157  3554  3620 I SRV     : ok   https://d.myseed.tv/player-gateway.php?src=myseed&front=myseed.sbs&t=dc4d6b467b4113d9eb86edeadd18381fcb24cceab047f2d2709ac91cc7044f00
+12-26 23:58:16.093  3554  3637 I SRV     : ok   https://cdnjs.cloudflare.com/ajax/libs/jquery/1.9.1/jquery.min.js
+12-26 23:58:16.093  3554  3636 I SRV     : ok   https://d.myseed.tv/videojs/video.min.js
+12-26 23:58:16.093  3554  3621 I SRV     : ok   https://d.myseed.tv/videojs/skins/gold2/videojs.min.css?0
+12-26 23:58:16.093  3554  3623 I SRV     : ok   https://fonts.googleapis.com/css?family=Open+Sans+Condensed:300
+12-26 23:58:16.099  3554  3623 I SRV     : ok   https://d.myseed.tv/videojs/plugins/videojs.thumbnails.js
+12-26 23:58:16.100  3554  5485 I SRV     : ok   https://d.myseed.tv/videojs/nuevo.min.js
+12-26 23:58:16.103  3554  5485 I SRV     : ok   https://d.myseed.tv/videojs/plugins/videojs.hotkeys.min.js
+12-26 23:58:16.108  3554  3637 I SRV     : ok   https://d.myseed.tv/videojs/plugins/videojs-chromecast.min.js
+12-26 23:58:16.110  3554  3623 I SRV     : ok   https://d.myseed.tv/videojs/plugins/videojs.airplay.js
+12-26 23:58:16.112  3554  3637 I SRV     : ok   https://d.myseed.tv/videojs/myseed/cinema.css?v=myseed-gateway-4
+12-26 23:58:16.114  3554  3637 I SRV     : ok   https://d.myseed.tv/videojs/myseed/cinema.js?v=myseed-gateway-5
+12-26 23:58:16.237  3554  3620 I SRV     : ok   https://cdnfdcp2505.myseed.cfd/i/00051/nvz79h3vla2i.jpg
+12-26 23:58:16.237  3554  3636 I SRV     : ok   https://www.googletagmanager.com/gtag/js?id=G-RLYB3E6BPM
+12-26 23:58:16.238  3554  3624 I SRV     : BLOCK https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092  RULE 
+12-26 23:58:16.242  3554  3636 I SRV     : BLOCK https://bvtpk.com/tag.min.js  RULE 
+12-26 23:58:16.822  3554  3554 I SRV     : con Failed to find a valid digest in the 'integrity' attribute for resource 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' with computed SHA-512 integrity 'z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP @d.myseed.tv
+12-26 23:58:16.866  3554  3620 I SRV     : ok   https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/video.mp4
+12-26 23:58:17.089  3554  3620 I SRV     : ok   https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/video.mp4
+12-26 23:58:17.481  3554  3554 I SRV     : ERR -1 net::ERR_FAILED https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/video.mp4
+12-26 23:58:17.482  3554  3620 I SRV     : ok   https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/video.mp4
+12-26 23:58:18.108  3554  3620 I SRV     : ok   https://d.myseed.tv/videojs/myseed/logo.svg?v=3
+12-26 23:58:22.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:27.012  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:32.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:37.009  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:42.014  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:47.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:52.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:58:57.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:02.009  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:07.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:12.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:17.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:22.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:27.009  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:32.009  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:37.010  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
+12-26 23:59:42.009  3554  3554 I SRV     : con VST d.myseed.tv/player-gateway.php t=0.0 d=NaN p=true rs=0 ns=2 err=- src=https://cdnfdcp2505.myseed.cfd/d/cqqzqb5tfsrnuwfuyj6ir7h67dmp4a7pkzqlegpn2aeybsorzgsyr5elwcldyickff4rvme2/vide @null
