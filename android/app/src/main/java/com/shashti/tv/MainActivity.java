@@ -255,6 +255,9 @@ public class MainActivity extends Activity {
             // sajo-antidetect: أي فحص «فيه مانع إعلانات؟» يسمع «لأ» — على البوكس كمان، مش بس الموبايل
             String adt = asset("antidetect.js");
             if (adt != null) WebViewCompat.addDocumentStartJavaScript(web, adt, Collections.singleton("*"));
+            // sajo-vast: ads inside a film's own player (VAST lists), whatever server they come from: box and phone
+            String va = getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("on", true) ? asset("vast.js") : null;
+            if (va != null) WebViewCompat.addDocumentStartJavaScript(web, va, Collections.singleton("*"));
             String st = fullMode() ? asset("stealth.js") : null;   // box: only after the user says so (see fullMode)
             // continue watching (progress + resume): every page, box and phone
             String wt = asset("watch.js");
