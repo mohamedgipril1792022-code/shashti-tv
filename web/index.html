@@ -2360,9 +2360,10 @@
       }
       var f = document.querySelector('#player iframe');
       if(f && f.contentWindow){
-        var post = function(func, args){ f.contentWindow.postMessage(JSON.stringify({event:'command', func:func, args:args||[]}), '*'); };
-        if(op === 'toggle'){ post('playVideo'); return 'sent play'; }
-        if(op === 'rel'){ post('getCurrentTime'); post(n > 0 ? 'seekTo' : 'seekTo', [Math.max(0, n)]); return 'sent seek'; }
+        /* sajo-ytin: our own script is inside the frame too, and works on its video directly. YouTube's own messages
+           cannot jump "30 s from here": they went to second 30, or to the start. */
+        f.contentWindow.postMessage({ sajoSk:1, op:op, n:n }, '*');
+        return 'sent ' + op;
       }
       return 'none';
     }catch(e){ return 'ERR ' + e; }
@@ -3070,6 +3071,7 @@
   /* sajo-ytsajo: YouTube plays inside Sajo by default again (ad-free, as up to 1542); Settings can send it to the
      box's YouTube app or to SmartTube instead. ytMode: 3 or 1 = inside Sajo, 0 = YouTube app, 2 = SmartTube */
   function ytWhere(){ try { return (window.Android && Android.ytMode) ? +Android.ytMode() : 3; } catch(e){ return 3; } }
+  window.__sajoYtClose = function(){ if(PL) closePlayer(); };
   function ytPlay(id, t){
     closeSheet();
     var wm = ytWhere();

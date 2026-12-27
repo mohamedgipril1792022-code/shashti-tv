@@ -1090,7 +1090,8 @@ public class MainActivity extends Activity {
         }
         if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_GUIDE) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                if (atHome() && pagePlayer) web.evaluateJavascript("window.__sajoPmenu&&__sajoPmenu()", null);   /* sajo-pmenu */
+                if (ytIn()) { if (isTv) showYtInMenu(); }
+                else if (atHome() && pagePlayer) web.evaluateJavascript("window.__sajoPmenu&&__sajoPmenu()", null);   /* sajo-pmenu */
                 else if (atHome()) web.evaluateJavascript("window.tileMenuFocused&&tileMenuFocused()", null);
                 else showSiteMenu();
             }
@@ -1136,7 +1137,7 @@ public class MainActivity extends Activity {
                 int rc = e.getRepeatCount();
                 if (e.getAction() == KeyEvent.ACTION_DOWN && (rc == 0 || (act != 0 && rc % 3 == 0))) {
                     /* sajo-osd: our own player draws its own control bar, so the small line stays off there */
-                    boolean ourOsd = customView == null && atHome() && pagePlayer;
+                    boolean ourOsd = customView == null && atHome() && pagePlayer && !ytEmbed;
                     if (act == 0) {
                         if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0);
                         if (!ourOsd) showMediaBar(L_TOGGLE);
@@ -3121,13 +3122,24 @@ public class MainActivity extends Activity {
 
     // ---- sajo-mouse: he chooses who has the remote over a full-screen film: the film (OK = pause, arrows = 30 s)
     //      or the mouse (arrows move it, OK presses the player's own buttons). Kept until he changes it.
-    private boolean mouseFree() { return isTv && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("mousefree", false); }
+    private boolean mouseFree() { return isTv && !ytIn() && getSharedPreferences("adblock", MODE_PRIVATE).getBoolean("mousefree", false); }
     private boolean filmOk = false;
     /** OK held over a film / over a page: the menu opens */
     private final Runnable filmHold = () -> { if (filmOk) { filmOk = false; if (filmOn()) showSiteMenu(); } };
     private final Runnable okHold = () -> { if (!longPressed && !atHome()) { longPressed = true; showSiteMenu(); } };
     /** a site's film fills the screen on the TV (our own player on the launcher has its own menu) */
-    private boolean filmOn() { return isTv && !atHome() && (customView != null || playerMode()); }
+    private boolean filmOn() { return isTv && (ytIn() || (!atHome() && (customView != null || playerMode()))); }
+    /** sajo-ytin: a YouTube video opened inside Sajo (continue watching, search). It plays in a frame on the launcher's
+        own page, so it needs what a site's film gets: the ±30 line, held OK's menu, the two buttons. */
+    private boolean ytIn() { return ytEmbed && pagePlayer && atHome(); }
+    private void showYtInMenu() {
+        new android.app.AlertDialog.Builder(this).setTitle("يوتيوب")
+            .setItems(new String[]{"⏭ تخطي المقدمة والسرعة", "🔍 حجم الصورة: " + ZOOM_NAMES[zoomMode()], "✕ اقفل الفيديو"}, (d, w) -> {
+                if (w == 0) askStrip(true);
+                else if (w == 1) showZoomMenu();
+                else web.evaluateJavascript("window.__sajoYtClose&&__sajoYtClose()", null);
+            }).show();
+    }
 
     // ---- sajo-strip (TV only): two buttons over a site's film, top left: skip the intro (+85 s a press) and the speed.
     //      They show for 4 s when the remote is used, Up goes to them, Down or Back leaves. They come only if the site's
@@ -3231,7 +3243,7 @@ public class MainActivity extends Activity {
         if (ytHost()) ytMediaCmd("toggle", 0, code); else seekAct("toggle", 0);
         showMediaBar(L_TOGGLE);
         long now = SystemClock.uptimeMillis();
-        if (customView == null && now - lastMediaOk < 450) { refit(); lastMediaOk = 0; }   // OK twice quickly: fill the screen again
+        if (customView == null && now - lastMediaOk < 450) { if (atHome()) seekAct("full", 0); else refit(); lastMediaOk = 0; }   // OK twice quickly: fill the screen again
         else lastMediaOk = now;
     }
 
@@ -3251,6 +3263,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSiteMenu() {
+        if (ytIn()) { showYtInMenu(); return; }
         final String url = web.getUrl();
         final String title = web.getTitle() == null ? "" : web.getTitle();
         if (url == null) return;
@@ -3796,7 +3809,7 @@ public class MainActivity extends Activity {
         "(function(){if(window.__sajoSk)return;window.__sajoSk=1;" +
         /* sajo-osd: the video on screen that has started wins over a longer hidden one (a preview, a second copy) */
         "function sc(v){var r=v.getBoundingClientRect(),a=r.width*r.height>4000?2:0;return a+((!v.paused||v.currentTime>0.5)?4:0)}" +
-        "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0,bs=-1,lo=/\\/selftest/.test(location.pathname)?1:60;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(!(d>lo))continue;var s=sc(vs[i]);if(s>bs||(s===bs&&d>bd)){bs=s;bd=d;b=vs[i]}}return b}" +
+        "function main(){var vs=document.querySelectorAll('video'),b=null,bd=0,bs=-1,lo=/\\/selftest|^\\/embed\\//.test(location.pathname)?1:60;for(var i=0;i<vs.length;i++){var d=vs[i].duration;if(!(d>lo))continue;var s=sc(vs[i]);if(s>bs||(s===bs&&d>bd)){bs=s;bd=d;b=vs[i]}}return b}" +
         "function rep(v){try{if(sc(v)<6)return;var d=v.duration;window.Android&&Android.seekPos&&Android.seekPos(v.currentTime,isFinite(d)?d:0)}catch(x){}}" +
         "function relay(m){for(var i=0;i<frames.length;i++){try{frames[i].postMessage(m,'*')}catch(e){}}}" +
         "function act(m){var v=main(),r='';" +
