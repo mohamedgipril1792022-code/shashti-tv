@@ -10,17 +10,9 @@ android {
         versionCode 131
         versionName '131'
     }
-    signingConfigs {
-        shashti {
-            storeFile file('shashti.keystore')
-            storePassword 'shashti123'
-            keyAlias 'shashti'
-            keyPassword 'shashti123'
-        }
-    }
+    // التوقيع بعد البناء في signing/sign.sh بمفتاح محفوظ في GitHub Secrets، مش هنا
     buildTypes {
-        release { minifyEnabled false; signingConfig signingConfigs.shashti }
-        debug { signingConfig signingConfigs.shashti }
+        release { minifyEnabled false }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

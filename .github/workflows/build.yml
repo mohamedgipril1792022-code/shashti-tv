@@ -98,8 +98,11 @@ jobs:
       - name: Build APK
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk shashti-tv.apk
+      - name: Sign with the key from GitHub Secrets (stops here if it is missing)
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: signing/sign.sh android/app/build/outputs/apk/release/app-release-unsigned.apk shashti-tv.apk
       - uses: actions/upload-artifact@v4
         with:
           name: shashti-tv-apk
@@ -365,8 +368,11 @@ jobs:
       - name: Build Sajo Beta
         working-directory: android
         run: gradle :beta:assembleRelease --no-daemon
-      - name: Rename
-        run: cp android/beta/build/outputs/apk/release/beta-release.apk sajo-beta.apk
+      - name: Sign with the key from GitHub Secrets (stops here if it is missing)
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: signing/sign.sh android/beta/build/outputs/apk/release/beta-release-unsigned.apk sajo-beta.apk
       - name: Publish to the "beta" release
         uses: softprops/action-gh-release@v2
         with:
