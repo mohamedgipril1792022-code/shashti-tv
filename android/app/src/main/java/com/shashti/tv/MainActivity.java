@@ -4533,7 +4533,7 @@ public class MainActivity extends Activity {
         syncLine.execute(() -> {
             try {
                 showJoined(joinState(js, null));
-                if (!isTv && WifiSync.isPair(tvPair())) wifiRound(byHand);
+                if (!isTv) wifiRounds(byHand);
                 if (Sync.enabled() && Sync.signedIn(this) && (byHand || System.currentTimeMillis() >= cloudRetryAt)) {
                     boolean ok = cloudRound();
                     cloudRetryAt = ok ? 0 : System.currentTimeMillis() + 15 * 60000L;   // a refused account is not asked every minute
@@ -4546,7 +4546,36 @@ public class MainActivity extends Activity {
 
     // ---- sajo-wifi: phone <-> TV over the home network, no account
     private String tvPair() { return getSharedPreferences("adblock", MODE_PRIVATE).getString("tvUrl", ""); }
-    private String tvId() { return Sync.prefs(this).getString("tvid", ""); }
+
+    // sajo-tvs: every TV the phone syncs with. tvUrl stays the one TV the remote control opens
+    private final Object tvsLock = new Object();
+    private org.json.JSONArray tvs() {
+        synchronized (tvsLock) {
+            android.content.SharedPreferences sp = Sync.prefs(this);
+            String s = sp.getString("tvs", null);
+            if (s != null) return WifiTvs.read(s);
+            org.json.JSONArray l = new org.json.JSONArray();   // the one TV linked by an earlier version
+            try {
+                if (!isTv && WifiSync.isPair(tvPair())) {
+                    l = WifiTvs.add(l, sp.getString("tvid", ""), tvPair());
+                    l = WifiTvs.change(l, 1, new org.json.JSONObject().put("at", sp.getLong("wat", 0)));
+                }
+            } catch (Exception ignored) { }
+            sp.edit().putString("tvs", l.toString()).putString("wmsg", "").apply();
+            return l;
+        }
+    }
+    private void tvsSave(org.json.JSONArray l) { Sync.prefs(this).edit().putString("tvs", l.toString()).apply(); }
+    private void tvChange(int k, org.json.JSONObject what) throws Exception {
+        synchronized (tvsLock) { tvsSave(WifiTvs.change(tvs(), k, what)); }
+        syncRefresh();
+    }
+    private void tvMsg(int k, String m) throws Exception { tvChange(k, new org.json.JSONObject().put("msg", m)); }
+    /** the TV has another address now: the remote follows it if this is its TV */
+    private void tvMoved(int k, String from, String to) throws Exception {
+        if (from.equals(tvPair())) saveTv(to);
+        tvChange(k, new org.json.JSONObject().put("url", to));
+    }
 
     private synchronized String myId() {
         String id = Sync.prefs(this).getString("myid", "");
@@ -4561,55 +4590,95 @@ public class MainActivity extends Activity {
         syncRefresh();
     }
 
-    private volatile long wifiFindAt = 0;
-
-    private void wifiRound(boolean byHand) throws Exception {
+    private void wifiRounds(boolean byHand) throws Exception {
+        org.json.JSONArray l = tvs();
+        if (l.length() == 0) return;
         if (localIp().isEmpty()) { wifiNote("الموبايل مش على الواي فاي — هيزامن لما ترجع", false); return; }
-        String url = tvPair(), want = tvId(), id = WifiSync.id(WifiSync.base(url), 1500);
-        if (WifiSync.OLD.equals(id)) { wifiNote("حدّث ساجو على الشاشة لآخر نسخة", false); return; }
+        if (!Sync.prefs(this).getString("wmsg", "").isEmpty()) wifiNote("", false);
+        for (int i = 0; i < l.length(); i++) {   // a TV that fails does not keep the next one from its turn
+            try { wifiRound(l.getJSONObject(i), byHand); } catch (Exception e) { android.util.Log.w("sajo-sync", "tv " + e); }
+        }
+    }
+
+    private static final String TV_OFF = "مقفولة دلوقتي — هتاخد الجديد لما تفتح ساجو عليها";
+
+    private void wifiRound(org.json.JSONObject tv, boolean byHand) throws Exception {
+        final int k = tv.getInt("k");
+        String url = tv.optString("url"), want = tv.optString("id"), id = WifiSync.id(WifiSync.base(url), 1500);
+        if (WifiSync.OLD.equals(id)) { tvMsg(k, "حدّث ساجو عليها لآخر نسخة"); return; }
         boolean there = !id.isEmpty() && (want.isEmpty() || want.equals(id));
         if (!there) {   // off, or the router gave it another address
-            if (!byHand && System.currentTimeMillis() < wifiFindAt) { wifiNote("مش لاقي الشاشة — افتح ساجو عليها. لو مفتوح، افصل وامسح كودها", false); return; }
-            wifiFindAt = System.currentTimeMillis() + 5 * 60000L;
-            url = findTv(want);
-            if (url == null) { wifiNote("مش لاقي الشاشة — افتح ساجو عليها. لو مفتوح، افصل وامسح كودها", false); return; }
-            saveTv(url);
-            id = WifiSync.id(WifiSync.base(url), 1500);
+            if (!byHand && System.currentTimeMillis() < tv.optLong("find")) { tvMsg(k, TV_OFF); return; }
+            tvChange(k, new org.json.JSONObject().put("find", System.currentTimeMillis() + 5 * 60000L));
+            String to = want.isEmpty() ? null : findTv(want, false);   // never another TV in its place
+            if (to == null) { tvMsg(k, TV_OFF); return; }
+            tvMoved(k, url, to);
+            url = to; id = want;
         }
         WifiSync.Answer a = null;
         for (int i = 0; i < 2; i++) {
+            if (WifiTvs.byKey(tvs(), k) == null) return;   // removed meanwhile
             a = WifiSync.http(WifiSync.base(url) + "/y?k=" + WifiSync.pin(url), joinState(null, null).all.toString(), 2000, 15000);
             if (a.code != 403 || i == 1) break;
-            url = findTv(id);   // a new number was made on the TV: it tells it to the phones of the house
-            if (url == null) break;
-            saveTv(url);
+            String to = findTv(id, false);   // a new number was made on the TV: it tells it to the phones of the house
+            if (to == null) break;
+            tvMoved(k, url, to);
+            url = to;
         }
         if (a.code == 200) {
             Joined j = joinState(null, new org.json.JSONObject(a.body));
-            Sync.prefs(this).edit().putString("tvid", id).apply();
+            tvChange(k, new org.json.JSONObject().put("id", id).put("at", System.currentTimeMillis()).put("msg", "").put("find", 0));
             showJoined(j);
-            wifiNote("", true);
-        } else wifiNote(a.code == 403 ? "رقم الشاشة اتغيّر — امسح الكود من جديد" : a.code == 429 ? "الشاشة رافضة مؤقتًا، هيحاول لوحده" : "الشاشة ما ردتش (" + a.code + ")، هيحاول لوحده", false);
+        } else tvMsg(k, a.code == 403 ? "رقمها اتغيّر — امسح كودها من جديد" : a.code == 429 ? "رافضة مؤقتًا، هيحاول لوحده" : "ما ردتش (" + a.code + ")، هيحاول لوحده");
     }
 
-    /** the TV's address now: it answers the broadcast. want = its id, or "" for any */
-    private String findTv(String want) {
-        for (int i = 0; i < 2; i++) {
-            String u = discoverTv("");
-            if (!WifiSync.isPair(u)) continue;
+    /** the address of the TV with this id, or (fresh) of one that is not in the list yet: every TV of the house answers the broadcast */
+    private String findTv(String want, boolean fresh) {
+        for (int i = 0; i < 2; i++) for (String u : discoverAll()) {
             String id = WifiSync.id(WifiSync.base(u), 1500);
-            if (id.startsWith("sajo:") && !id.equals(myId()) && (want.isEmpty() || want.equals(id))) return u;
+            if (!id.startsWith("sajo:") || id.equals(myId())) continue;
+            if (fresh ? WifiTvs.same(tvs(), id, u) == null : want.equals(id)) return u;
         }
         return null;
     }
 
-    /** the first link, or a link to another TV */
+    private java.util.List<String> discoverAll() {
+        java.util.LinkedHashSet<String> got = new java.util.LinkedHashSet<>();
+        try (java.net.DatagramSocket so = new java.net.DatagramSocket()) {
+            so.setBroadcast(true);
+            byte[] out = "SAJO?".getBytes(StandardCharsets.UTF_8);
+            so.send(new java.net.DatagramPacket(out, out.length, java.net.InetAddress.getByName("255.255.255.255"), 47823));
+            long end = SystemClock.elapsedRealtime() + 1800;
+            for (long left; (left = end - SystemClock.elapsedRealtime()) > 0 && got.size() < 12; ) {
+                so.setSoTimeout((int) left);
+                java.net.DatagramPacket in = new java.net.DatagramPacket(new byte[1024], 1024);
+                so.receive(in);
+                String u = WifiSync.answer(new String(in.getData(), 0, in.getLength(), StandardCharsets.UTF_8), in.getAddress().getHostAddress());
+                if (!u.isEmpty()) got.add(u);
+            }
+        } catch (Exception ignored) { }   // the time is over
+        return new java.util.ArrayList<>(got);
+    }
+
+    /** a scanned or a found TV joins the list */
     private void wifiPaired(final String url) {
         if (!WifiSync.isPair(url)) { wifiNote("الكود ده مش كود الشاشة", false); return; }
-        saveTv(url);
-        Sync.prefs(this).edit().remove("tvid").remove("wat").apply();
         wifiNote("بزامن…", false);
-        syncRound(null, true);
+        syncLine.execute(() -> {
+            try {
+                String id = WifiSync.id(WifiSync.base(url), 2500);
+                if (WifiSync.OLD.equals(id)) { wifiNote("حدّث ساجو على الشاشة دي لآخر نسخة وبعدين ضيفها", false); return; }
+                if (id.isEmpty()) { wifiNote("الشاشة ما ردتش — اتأكد إن الموبايل على نفس الواي فاي وامسح الكود تاني", false); return; }
+                synchronized (tvsLock) {
+                    org.json.JSONArray l = WifiTvs.add(tvs(), id, url);
+                    if (l == null) { wifiNote("وصلت لأقصى عدد شاشات — افصل واحدة الأول", false); return; }
+                    tvsSave(l);
+                }
+                if (!WifiSync.isPair(tvPair())) saveTv(url);   // the remote's first TV
+                wifiNote("", false);
+                syncRound(null, true);
+            } catch (Exception e) { wifiNote("الشاشة ما اتضافتش — جرّب تاني", false); }
+        });
     }
     private boolean scanForSync = false;
 
@@ -4777,7 +4846,8 @@ public class MainActivity extends Activity {
                 o.put("paused", Sync.paused(MainActivity.this));
                 o.put("account", Sync.hasAccount(MainActivity.this));
                 o.put("tv", isTv);
-                o.put("wifi", isTv ? remoteSrv != null : WifiSync.isPair(tvPair()));
+                o.put("wifi", isTv ? remoteSrv != null : tvs().length() > 0);
+                if (!isTv) o.put("tvs", WifiTvs.shown(tvs()));
                 o.put("wat", sp.getLong("wat", 0));
                 o.put("wmsg", sp.getString("wmsg", ""));
                 return o.toString();
@@ -4816,18 +4886,50 @@ public class MainActivity extends Activity {
             if (isTv) return;
             wifiNote("بدوّر على الشاشة…", false);
             syncLine.execute(() -> {
-                String u = findTv("");
+                String u = findTv("", true);
                 if (u != null) { wifiPaired(u); return; }
-                wifiNote("مش لاقي الشاشة — افتح ساجو عليها على نفس الواي فاي، أو اضغط «امسح كود الشاشة»", false);
+                wifiNote("مش لاقي شاشة جديدة — افتح ساجو عليها على نفس الواي فاي، أو امسح كودها", false);
             });
         }
         @JavascriptInterface
         public void wifiScan() { runOnUiThread(() -> { scanForSync = true; startQrScan(); }); }
+        /** sajo-tvs: one more TV: by its code, or found on the Wi-Fi */
         @JavascriptInterface
-        public void wifiForget() {
-            tvForget();
-            Sync.prefs(MainActivity.this).edit().remove("tvid").remove("wat").apply();
-            wifiNote("", false);
+        public void wifiAdd() {
+            if (isTv) return;
+            runOnUiThread(() -> new android.app.AlertDialog.Builder(MainActivity.this).setTitle("ضيف شاشة")
+                .setItems(new String[]{"امسح الكود اللي على الشاشة", "دوّر عليها على الواي فاي"}, (d, w) -> { if (w == 0) wifiScan(); else wifiPair(); })
+                .setNegativeButton("رجوع", null).show());
+        }
+        @JavascriptInterface
+        public void wifiForget(int k) {
+            try {
+                synchronized (tvsLock) {
+                    org.json.JSONObject t = WifiTvs.byKey(tvs(), k);
+                    if (t == null) return;
+                    if (t.optString("url").equals(tvPair())) tvForget();
+                    tvsSave(WifiTvs.remove(tvs(), k));
+                }
+                wifiNote("", false);
+            } catch (Exception ignored) { }
+        }
+        @JavascriptInterface
+        public void wifiRename(final int k) {
+            runOnUiThread(() -> {
+                org.json.JSONObject t = WifiTvs.byKey(tvs(), k);
+                if (t == null) return;
+                final android.widget.EditText in = new android.widget.EditText(MainActivity.this);
+                in.setSingleLine(true);
+                in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
+                in.setText(t.optString("name"));
+                in.setSelection(in.length());
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("اسم الشاشة").setView(in)
+                    .setPositiveButton("احفظ", (d, w) -> {
+                        String n = in.getText().toString().trim();
+                        try { if (!n.isEmpty()) tvChange(k, new org.json.JSONObject().put("name", n)); } catch (Exception ignored) { }
+                    })
+                    .setNegativeButton("رجوع", null).show();
+            });
         }
 
         @JavascriptInterface

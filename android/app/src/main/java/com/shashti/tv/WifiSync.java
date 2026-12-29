@@ -63,6 +63,14 @@ final class WifiSync {
         return a;
     }
 
+    /** the pairing address in a TV's answer to the broadcast: SAJO {"port":8765,"pin":"123456",..}; "" = not a Sajo TV */
+    static String answer(String s, String ip) {
+        if (s == null || !s.startsWith("SAJO")) return "";
+        Matcher port = Pattern.compile("\"port\":(\\d+)").matcher(s), pin = Pattern.compile("\"pin\":\"?(\\d+)").matcher(s);
+        String u = "http://" + ip + ":" + (port.find() ? port.group(1) : "8765") + "/?k=" + (pin.find() ? pin.group(1) : "");
+        return isPair(u) ? u : "";
+    }
+
     static final String OLD = "old";
 
     /** the TV's own id; "" = nobody there (or not a Sajo TV); OLD = a Sajo TV from before this feature */

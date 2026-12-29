@@ -1197,15 +1197,20 @@
       /* sajo-rtlnav: the screen is right-to-left, so left/right follow what is on screen (the nearest thing that
          way), not the order in the list, which was the wrong way round in settings and the YouTube screen */
       if(dir === 'left' || dir === 'right'){ invalidateRects(); var okS = spatial(dir); invalidateRects(); return okS; }
-      var list0 = focusables();
-      if(list0.length < 2) return false;
-      var cur0 = document.querySelector('.focus');
-      var k0 = list0.indexOf(cur0);
-      if(k0 < 0) k0 = 0;
-      var step0 = (dir === 'up' || dir === 'left') ? -1 : 1;
-      var n0 = Math.max(0, Math.min(list0.length - 1, k0 + step0));
-      if(n0 === k0) return false;
-      setFocus(list0[n0]);
+      /* sajo-setdown: Up and Down go to the line above or below, never along the buttons of the same line */
+      var cur0 = document.querySelector('.focus'), cr0 = cur0 && rectOf(cur0), els0 = focusables();
+      if(!cr0 || els0.indexOf(cur0) < 0){ if(els0.length) setFocus(els0[0]); return !!els0.length; }
+      var mid = function(r){ return r.top + r.height / 2; }, sgn = dir === 'up' ? -1 : 1, cand = [], first = 1e9;
+      els0.forEach(function(el){
+        var r = rectOf(el); if(!r || el === cur0) return;
+        var d = (mid(r) - mid(cr0)) * sgn;
+        if(d <= Math.min(r.height, cr0.height) / 2) return;
+        cand.push({ el:el, d:d, h:r.height, x:Math.abs(r.left + r.width / 2 - (cr0.left + cr0.width / 2)) });
+        first = Math.min(first, d);
+      });
+      if(!cand.length) return false;
+      cand = cand.filter(function(c){ return c.d - first < c.h / 2; }).sort(function(p, q){ return p.x - q.x; });
+      setFocus(cand[0].el);
       return true;
     }
     var rs = sheetNavRows();
@@ -3434,9 +3439,8 @@
       /* sajo-wifi: المزامنة بين الموبايل والشاشة على الواي فاي، من غير حساب */
       (window.Android && Android.syncInfo && Android.wifiPair ?
         '<div class="sect">المزامنة على الواي فاي</div>' +
-        '<div class="field"><span>' + (PHONE ? 'الشاشة' : 'الموبايل') + '</span>' +
-          (PHONE ? '<button class="btn foc" id="wfP">اربط بالشاشة</button><button class="btn foc" id="wfS">امسح كود الشاشة</button>' +
-            '<button class="btn foc" id="wfN">زامن دلوقتي</button><button class="btn foc" id="wfX">افصل</button>' : '') +
+        (PHONE ? '<div id="wftv"></div><div class="field"><button class="btn foc" id="wfA">ضيف شاشة</button>' +   /* sajo-tvs */
+            '<button class="btn foc" id="wfN">زامن دلوقتي</button>' : '<div class="field"><span>الموبايل</span>') +
           '<span class="meta" id="wfst"></span></div>' : '') +
       /* sajo-sync: حساب جوجل ومزامنة المفضلة والمشاهدة بين الأجهزة */
       (window.Android && Android.syncInfo ?
@@ -3989,11 +3993,21 @@ var SYNC = (function(){
     var o = info();
     if(!o.wifi) return o.tv ? 'شغّل «ريموت الموبايل» اللي فوق عشان الموبايل يعرف يزامن' : (o.wmsg || 'مش مربوط بالشاشة');
     if(o.wmsg) return o.wmsg;
-    if(o.wat){
-      var d = new Date(o.wat), today = d.toDateString() === new Date().toDateString();
-      return 'آخر مزامنة: ' + (today ? '' : d.toLocaleDateString('ar-EG') + ' ') + d.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
-    }
-    return o.tv ? 'جاهزة — اربط من الموبايل: الإعدادات ← المزامنة على الواي فاي' : 'مربوط';
+    if(!o.tv) return '';   /* sajo-tvs: every TV has its own line */
+    if(o.wat) return 'آخر مزامنة: ' + when(o.wat);
+    return 'جاهزة — اربط من الموبايل: الإعدادات ← المزامنة على الواي فاي';
+  }
+  function when(at){
+    var d = new Date(at), today = d.toDateString() === new Date().toDateString();
+    return (today ? '' : d.toLocaleDateString('ar-EG') + ' ') + d.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
+  }
+  /* sajo-tvs: a line for each TV the phone syncs with */
+  function tvLines(l){
+    return (l || []).map(function(t){
+      var st = [t.at ? 'آخر مزامنة: ' + when(t.at) : (t.msg ? '' : 'لسه ما اتزامنتش'), t.msg].filter(Boolean).join(' · ');
+      return '<div class="field"><button class="btn foc" data-wfr="' + (+t.k) + '">' + esc(t.name) + ' ✎</button>' +
+        '<button class="btn foc" data-wfx="' + (+t.k) + '">افصل</button><span class="meta">' + esc(st) + '</span></div>';
+    }).join('');
   }
   function snapshot(){
     var o = { v: 3, at: Date.now() };
@@ -4132,9 +4146,13 @@ var SYNC = (function(){
     try {
       var wf = document.getElementById('wfst');
       if(wf){
-        var wi = !!info().wifi, show = function(id, yes){ var e = document.getElementById(id); if(e && e.hidden === yes){ e.hidden = !yes; invalidateRects(); } };
         wf.textContent = wifiText();
-        show('wfP', !wi); show('wfS', !wi); show('wfN', wi); show('wfX', wi);
+        var tv = document.getElementById('wftv'), n = document.getElementById('wfN');
+        if(tv){
+          var o = info(), h = tvLines(o.tvs);
+          if(tv.__h !== h){ tv.__h = h; tv.innerHTML = h; invalidateRects(); }
+          if(n) n.hidden = !o.wifi;
+        }
       }
       var st = document.getElementById('synst');
       if(st) st.textContent = status();
@@ -4150,7 +4168,11 @@ var SYNC = (function(){
   return { now: now, on: on, email: email, status: status, push: push, apply: apply, info: info, backup: backup, restore: restore };
 })();
 document.addEventListener('click', function(ev){
-  var t = ev.target; if(!t || !t.id) return;
+  var t = ev.target; if(!t) return;
+  var ds = t.dataset || {};   /* sajo-tvs */
+  if(ds.wfr){ try { Android.wifiRename(+ds.wfr); } catch(e){} return; }
+  if(ds.wfx){ try { Android.wifiForget(+ds.wfx); window.__sajoSyncRefresh(); say('الشاشة اتفصلت عن المزامنة — المواقع زي ما هي'); } catch(e){} return; }
+  if(!t.id) return;
   if(t.id === 'syn'){
     try {
       var o0 = SYNC.info ? SYNC.info() : {};
@@ -4169,10 +4191,8 @@ document.addEventListener('click', function(ev){
     window.__synOffAt = 0;
     try { Android.syncSignOut(); say('المزامنة اتوقفت — الحساب محفوظ، وترجع بزرار «كمّل بالمزامنة»'); } catch(e){}
   }
-  else if(t.id === 'wfP'){ try { Android.wifiPair(); say('بدوّر على الشاشة…'); } catch(e){} }
-  else if(t.id === 'wfS'){ try { Android.wifiScan(); } catch(e){} }
+  else if(t.id === 'wfA'){ try { Android.wifiAdd(); } catch(e){} }
   else if(t.id === 'wfN'){ try { SYNC.now(); say('بزامن دلوقتي…'); } catch(e){} }
-  else if(t.id === 'wfX'){ try { Android.wifiForget(); window.__sajoSyncRefresh(); say('الموبايل اتفصل عن الشاشة — المواقع زي ما هي'); } catch(e){} }
   else if(t.id === 'synnow'){ try { SYNC.now(); say('بزامن دلوقتي…'); } catch(e){} }
 }, true);
 /* =============== end sajo-sync =============== */
