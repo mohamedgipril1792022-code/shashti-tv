@@ -567,7 +567,6 @@
       ['مسلسلات كرتون','/category/cartoon-series/'],
       ['مسلسلات كورية','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%83%d9%88%d8%b1%d9%8a%d9%87/'],
       ['مسلسلات مدبلجة','/category/dubbed-series/'],
-      ['مسلسلات مصرية','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%85%d8%b5%d8%b1%d9%8a%d9%87/'],
       ['مسلسلات هندية','/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%87%d9%86%d8%af%d9%8a%d9%87/']
     ]},
     { g:'رمضان', items:[
@@ -584,6 +583,9 @@
       ['مسرحيات عربية','/category/%d9%85%d8%b3%d8%b1%d8%ad%d9%8a%d8%a7%d8%aa-%d8%b9%d8%b1%d8%a8%d9%8a/']
     ]}
   ];
+
+  /* sajo-merge: the Egyptian series are only a handful, so they are shown inside this row, not in one of their own */
+  var EXTRA = { 'مسلسلات عربية':'/category/%d9%85%d8%b3%d9%84%d8%b3%d9%84%d8%a7%d8%aa-%d9%85%d8%b5%d8%b1%d9%8a%d9%87/' };
 
   /* ---------- جسر التطبيق ---------- */
   var cbs = {};
@@ -1478,6 +1480,7 @@
   function fillRow(row, items, opts){
     invalidateRects();   /* sajo-navperf */
     opts = opts || {};
+    if(items.length) items = withExtra(row, items);   /* sajo-merge */
     setTimeout(function(){ tabSync(row); }, 0);   /* sajo-tabs */
     row.items = [];
     row.strip.innerHTML = '';
@@ -1577,6 +1580,7 @@
     opts = opts || {};
     if(row.loaded) return;
     row.loaded = true;
+    loadExtra(row);
     var c = cacheGet(url);
     if(c){ fillRow(row, yearSort(c.items), opts); if(c.fresh){ if(pagedUrl(url)) row.pg = { url:url, n:2, done:false, busy:false }; return; } }
     get(url).then(function(html){
@@ -1644,6 +1648,54 @@
       .sort(function(a, b){ return (b.y || -1) - (a.y || -1) || a.i - b.i; })
       .map(function(x){ return x.it; });
   }
+  /* new cards go to their year's place, never before the card he stands on; returns where he stands */
+  function addByYear(row, add){
+    var fi = -1, fe = document.querySelector('.focus');
+    for(var q = 0; q < row.items.length; q++) if(row.items[q].el === fe){ fi = q; break; }
+    yearSort(add).forEach(function(it){
+      var y = yearOf(it) || -1, at = -1;
+      for(var j = Math.max(fi + 1, 0); j < row.items.length; j++){ if((yearOf(row.items[j].data) || -1) < y){ at = j; break; } }
+      addCard(row, it, at);
+    });
+    invalidateRects();
+    return fi;
+  }
+  /* sajo-merge */
+  function notIn(items, more){
+    var have = {};
+    items.forEach(function(it){ have[rowKey(it)] = 1; });
+    return more.filter(function(it){ var k = rowKey(it); if(have[k]) return false; have[k] = 1; return true; });
+  }
+  function extraItems(row){
+    if(row.xtra) return row.xtra;
+    var c = EXTRA[row.title] && cacheGet(base() + EXTRA[row.title]);
+    return c ? c.items : [];
+  }
+  function withExtra(row, items){
+    var add = notIn(items, extraItems(row));
+    return add.length ? yearSort(items.concat(add)) : items;
+  }
+  function loadExtra(row){
+    if(!EXTRA[row.title] || row.xAsked) return;
+    row.xAsked = true;
+    var url = base() + EXTRA[row.title], c = cacheGet(url), all = [], seen = {};
+    if(c && c.fresh) return;
+    (function next(n){
+      get(n === 1 ? url : url.replace(/\/+$/, '') + '/page/' + n + '/').then(function(h){
+        var got = parseRaw(h || '').filter(function(it){ if(seen[it.u]) return false; seen[it.u] = 1; return true; });
+        all = all.concat(got);
+        if(got.length && n < MORE_MAX){ next(n + 1); return; }
+        if(!all.length) return;
+        var items = yearSort(groupSeries(all));
+        cachePut(url, items);
+        row.xtra = items;
+        if(rows.indexOf(row) < 0 || !row.items.length) return;   /* not drawn yet: fillRow takes them */
+        var add = notIn(row.items.map(function(x){ return x.data; }), items);
+        if(add.length){ addByYear(row, add); tabSync(row); }
+        log('merge ' + row.title + ' +' + add.length + ' of ' + items.length);
+      });
+    })(1);
+  }
   function rowKey(it){ return (it.t || '') + '|' + (it.eps ? '' : it.u); }
   function loadMoreRow(row, tries){
     var pg = row && row.pg;
@@ -1658,14 +1710,7 @@
       var have = {};
       row.items.forEach(function(x){ have[rowKey(x.data)] = 1; });
       var add = groupSeries(raw).filter(function(it){ var k = rowKey(it); if(have[k]) return false; have[k] = 1; return true; });
-      var fi = -1, fe = document.querySelector('.focus');
-      for(var q = 0; q < row.items.length; q++) if(row.items[q].el === fe){ fi = q; break; }
-      yearSort(add).forEach(function(it){
-        var y = yearOf(it) || -1, at = -1;
-        for(var j = Math.max(fi + 1, 0); j < row.items.length; j++){ if((yearOf(row.items[j].data) || -1) < y){ at = j; break; } }
-        addCard(row, it, at);
-      });
-      invalidateRects();
+      var fi = addByYear(row, add);
       log('lazy ' + pg.url + ' page=' + n + ' new=' + add.length + ' row=' + row.items.length + ' in ' + (Date.now() - t0) + 'ms');
       if(SELFTEST) try { Android.v2log('years ahead ' + row.items.slice(fi + 1, fi + 1 + 40).map(function(x){ return yearOf(x.data); }).join(',')); } catch(e){}
       try { if(add.length) tabSync(row); } catch(e){ log('tab ERR ' + e); }
@@ -1807,7 +1852,7 @@
 
     /* sajo-order: الترتيب اللي وافق عليه ٢٢-١٢-٢٠٢٦: العربي، العالمي، التركي والآسيوي والمدبلج، الأطفال والمتنوع، أرشيف رمضان */
     var ORDER = [
-      'مسلسلات مصرية', 'مسلسلات عربية', 'أفلام عربية', 'رمضان 2026', 'مسرحيات عربية', 'برامج تلفزيونية',
+      'مسلسلات عربية', 'أفلام عربية', 'رمضان 2026', 'مسرحيات عربية', 'برامج تلفزيونية',
       'أفلام نتفليكس', 'مسلسلات نتفليكس', 'أفلام أجنبية', 'مسلسلات أجنبية',
       'مسلسلات تركية', 'أفلام تركية', 'مسلسلات كورية', 'مسلسلات هندية', 'أفلام هندية', 'مسلسلات مدبلجة', 'أفلام مدبلجة',
       'أفلام أنيميشن', 'مسلسلات كرتون', 'مصارعة', 'أفلام كلاسيكية',
