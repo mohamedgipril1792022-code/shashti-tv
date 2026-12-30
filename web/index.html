@@ -436,6 +436,10 @@
   body.light .big.alt{background:#e1d5ff}
   .big.alt.on{background:#7b3dff; color:#fff}
   #cwask .big.alt,#pchoose .big.alt{color:#fff; background:rgba(255,255,255,.18)}
+  /* sajo-cast */
+  .cast{font-size:18px; line-height:1.8; max-width:1100px; margin-top:8px; color:var(--dim)}
+  .cast b{color:var(--ink); font-weight:800}
+  body.phone .cast{font-size:15px}
   /* sajo-epgrid: episodes as numbered squares: watched = dim with a tick, the one he is at = coloured, a line = how far he got */
   #eps{display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:12px; margin-top:8px}
   body.phone #eps{grid-template-columns:repeat(5,1fr); gap:8px}
@@ -2874,6 +2878,93 @@
     });
   }
 
+  /* sajo-cast: who plays in it, from elcinema.com: Arabic works in Arabic, all others in English. The page found must
+     be the same work (its name, film or series, and year), else nothing is written */
+  var CASTKEY = 'v2cast';
+  function castStore(){ try { return JSON.parse(localStorage.getItem(CASTKEY) || '{}') || {}; } catch(e){ return {}; } }
+  function castSave(k, l){
+    try {
+      var o = castStore(); o[k] = { l:l, at:Date.now() };
+      var ks = Object.keys(o).sort(function(a, b){ return o[b].at - o[a].at; });
+      ks.slice(200).forEach(function(x){ delete o[x]; });
+      localStorage.setItem(CASTKEY, JSON.stringify(o));
+    } catch(e){}
+  }
+  function castIsAr(t, cat, nm){
+    if(/عربي|مصري|خليجي|سوري|لبناني/.test(cat)) return true;
+    if(!nm.ar || /مترجم|مدبلج/.test(t) || /اجنبي|أجنبي|تركي|كوري|هندي|اسيوي|آسيوي|انمي|أنمي/.test(cat)) return false;
+    return true;
+  }
+  function castPage(html){   /* H1: «طاقم العمل: مسلسل - بالطو - 2023», then a heading for each job */
+    var d = new DOMParser().parseFromString(html || '', 'text/html'), h1 = d.querySelector('h1'), on = false, out = [];
+    var h = h1 ? h1.textContent.normalize('NFKC').replace(/\s+/g, ' ').trim() : '';
+    [].some.call(d.querySelectorAll('h2,h3,h4,a[href*="/person/"]'), function(e){
+      var x = e.textContent.normalize('NFKC').replace(/\s+/g, ' ').trim();
+      if(e.tagName !== 'A'){ if(on) return true; on = /^(تمثيل|ممثل|بطولة|Actor|Actress|Cast\b)/i.test(x); return false; }
+      if(on && x && x.length < 60 && out.indexOf(x) < 0) out.push(x);
+      return out.length >= 6;
+    });
+    return { h:h, y:+((h.match(/((?:19|20)\d\d)\s*$/) || [])[1] || 0),
+      k:/مسلسل|series|\bTV\b/i.test(h) ? 's' : /فيلم|movie|film/i.test(h) ? 'f' : '', l:out };
+  }
+  function castFind(t, cat){
+    var nm = trailerName(t), ar = castIsAr(t, cat, nm), kind = /^\s*مسلسل/.test(t) || /الموسم|الحلقة/.test(t) ? 's' : /^\s*فيلم/.test(t) ? 'f' : '';
+    var name = nm.n.replace(/(^|\s)(الموسم|الجزء)\s+\S+/g, ' ').replace(/\s+/g, ' ').trim(), want = words(name).join(' ');
+    var key = want + '|' + nm.y + '|' + kind + (ar ? 'a' : 'e'), c = castStore()[key];
+    if(!want) return Promise.resolve([]);
+    if(c && Date.now() - c.at < (c.l.length ? 90 : 3) * 86400000) return Promise.resolve(c.l);
+    var site = 'https://elcinema.com/', lang = ar ? '' : 'en/';
+    return raw(site + (nm.ar ? '' : 'en/') + 'search/?q=' + encodeURIComponent(name)).then(function(html){
+      if(!html) return null;   /* no answer: asked again next time */
+      var seen = {}, cs = [];
+      [].forEach.call(new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a[href*="/work/"]'), function(a){
+        var id = (a.getAttribute('href').match(/\/work\/(\d+)\/?$/) || [])[1], x = words(a.textContent.normalize('NFKC')).join(' ');
+        if(!id || !x || seen[id]) return;
+        seen[id] = 1;
+        var ex = x === want || x.replace(/ (?:s|season )?\d{1,2}$/, '') === want;
+        if(ex) cs.push(id);
+      });
+      return cs.slice(0, 4).reduce(function(pr, id){
+        return pr.then(function(best){
+          if(best && best.near === 0) return best;
+          return raw(site + lang + 'work/' + id + '/cast').then(function(h2){
+            var g = castPage(h2);
+            if(!g.l.length || (kind && g.k && kind !== g.k)) return best;
+            var gap = nm.y && g.y ? nm.y - g.y : 0;
+            /* a film is the same year, give or take one; a later season of a series keeps its first year */
+            if(kind === 's' ? gap < -1 : Math.abs(gap) > 1) return best;
+            g.near = Math.abs(gap);
+            return !best || g.near < best.near ? g : best;
+          });
+        });
+      }, Promise.resolve(null)).then(function(b){ return b ? b.l : []; });
+    }).then(function(l){
+      if((l && l.length) || ar || kind !== 's' || nm.ar) return l;
+      return raw('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(name) + '&embed=cast').then(function(j){
+        try {
+          var o = JSON.parse(j);
+          if(words(o.name).join(' ') !== want || (nm.y && o.premiered && +o.premiered.slice(0, 4) > +nm.y + 1)) return l;
+          return o._embedded.cast.map(function(x){ return x.person.name; }).filter(function(x, i, a){ return a.indexOf(x) === i; }).slice(0, 6);
+        } catch(e){ return l; }
+      });
+    }).then(function(l){
+      log('cast ' + key + ' n=' + (l ? l.length : '-'));
+      if(l) castSave(key, l);
+      return l || [];
+    });
+  }
+  function castFill(it, t, cat){
+    var box = document.getElementById('cast');
+    castFind(t, cat).then(function(l){
+      if(!l.length || !box || !box.isConnected || document.getElementById('sheet').__item !== it) return;
+      box.innerHTML = '<b>بطولة:</b> ' + l.map(function(n){ return '<bdi>' + esc(n) + '</bdi>'; }).join('، ');
+      box.hidden = false;
+      fitActs(); invalidateRects();
+      var f = document.querySelector('.focus');
+      try { if(f && !PL) f.scrollIntoView({ block:'nearest' }); } catch(e){}
+    }).catch(function(e){ log('cast ERR ' + e); });
+  }
+
   function openItem(it){
     var sheet = document.getElementById('sheet');
     mode = 'sheet'; sheet.classList.add('on');
@@ -2907,6 +2998,7 @@
         '<div class="meta">' + esc((d && d.cat) || '') + ((d && d.date) ? ' · ' + esc(d.date) : '') +
           (q ? ' · جودة ' + esc(q) + 'p' : '') + '</div>' +
         '<div class="story">' + esc(story) + '</div>' +
+        '<div class="cast" id="cast" hidden></div>' +
         '<div class="acts" id="facts">' +
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u, it.t) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
@@ -2953,6 +3045,7 @@
         return true;
       });
       fitActs();
+      castFill(it, t, (d && d.cat) || '');
       sheet.querySelector('#trl').addEventListener('click', function(){ trailer(it, t); });
       var cwd = sheet.querySelector('#cwdel');
       if(cwd) cwd.addEventListener('click', function(){ cwAsk(it, cwd); });
