@@ -2805,7 +2805,7 @@
 
   /* sajo-trailer: the film's trailer from YouTube, played over its screen. Only a video that says it is a trailer and
      carries the film's name plays by itself; otherwise the YouTube results are shown for him to pick */
-  var TRL = /إعلان|اعلان|برومو|تريلر|تشويق|trailer|teaser|promo/i;
+  var TRL = /إعلان|اعلان|برومو|البرومو|قريب[اًا]|في السينمات|تريلر|تشويق|trailer|teaser|promo/i;
   var NOTTRL = /reaction|review|breakdown|explained|fan ?made|concept|parody|behind the scenes|مراجعه|رد فعل|ملخص|تحليل|كواليس|تقليد/i;
   function plainAr(x){ return String(x || '').toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
   function trailerName(t){
@@ -2826,25 +2826,17 @@
   }
   function words(x){ return plainAr(x).split(/[^a-z0-9\u0600-\u06ff]+/).filter(Boolean); }
   /* the results that are this film's trailers and nothing else: the official ones first */
-  function trailerPick(html, nm){
-    /* a title belongs to the video id just before it */
-    var re = /videoId(?:\\x22|"):(?:\\x22|")([A-Za-z0-9_-]{11})|title(?:\\x22|"):\{(?:\\x22|")runs(?:\\x22|"):\[\{?(?:\\x22|")text(?:\\x22|"):(?:\\x22|")((?:\\(?!x22).|[^"\\])*)/g;
-    var m, id = '', n = 0, seen = {}, out = [], nw = words(nm.n.replace(/(الموسم|الجزء)\s+[^\s]+/g, ' ')).filter(function(w){ return w.length > 1; });
+  function trailerPick(items, nm){
+    var out = [], nw = words(nm.n.replace(/(الموسم|الجزء)\s+[^\s]+/g, ' ')).filter(function(w){ return w.length > 1; });
     if(!nw.length) nw = words(nm.n);
-    while((m = re.exec(html || '')) && n < 25){
-      if(m[1]){ id = m[1]; continue; }
-      if(!id) continue;
-      n++;
-      var v = id; id = '';
-      if(seen[v]) continue;
-      seen[v] = 1;
-      var raw = m[2].replace(/\\u([0-9a-f]{4})/gi, function(a, h){ return String.fromCharCode(parseInt(h, 16)); }), tw = words(raw);
-      var hit = nw.filter(function(w){ return tw.indexOf(w) >= 0; }).length, se = seasonOf(raw), ys = raw.match(/\b(?:19|20)\d\d\b/g) || [];
-      if(!TRL.test(raw) || NOTTRL.test(plainAr(raw)) || !nw.length || hit < Math.ceil(nw.length * 0.7)) continue;
-      if(se && nm.s && se !== nm.s) continue;   /* another season */
-      if(nm.y && ys.length && !ys.some(function(y){ return Math.abs(y - nm.y) <= 1 || nw.indexOf(y) >= 0; })) continue;   /* an older film of the same name */
-      out.push({ id:v, t:raw, k:(/official|رسمي/i.test(raw) ? 0 : 1) + (/teaser|تشويق/i.test(raw) ? 0.5 : 0), i:out.length });
-    }
+    items.slice(0, 25).forEach(function(it){
+      var raw = it.t || '', tw = words(raw);
+      var hit = nw.filter(function(w){ return tw.indexOf(w) >= 0 || tw.indexOf('ل' + w) >= 0 || tw.indexOf('و' + w) >= 0; }).length, se = seasonOf(raw), ys = raw.match(/\b(?:19|20)\d\d\b/g) || [];
+      if(!TRL.test(raw) || NOTTRL.test(plainAr(raw)) || !nw.length || hit < Math.ceil(nw.length * 0.7)) return;
+      if(se && nm.s && se !== nm.s) return;   /* another season */
+      if(nm.y && ys.length && !ys.some(function(y){ return Math.abs(y - nm.y) <= 1 || nw.indexOf(y) >= 0; })) return;   /* an older film of the same name */
+      out.push({ id:it.id, t:raw, k:(/official|رسمي/i.test(raw) ? 0 : 1) + (/teaser|تشويق/i.test(raw) ? 0.5 : 0), i:out.length });
+    });
     return out.sort(function(a, b){ return a.k - b.k || a.i - b.i; }).slice(0, 6);
   }
   function arNum(n){ return String(n).replace(/\d/g, function(c){ return '٠١٢٣٤٥٦٧٨٩'.charAt(+c); }); }
@@ -2865,11 +2857,11 @@
     var sheet = document.getElementById('sheet'), b = sheet.querySelector('#trl'), nm = trailerName(t);
     if(!b || b.__busy) return;
     b.__busy = 1; say('بدوّر على الإعلان…');
-    get('https://www.youtube.com/results?search_query=' + encodeURIComponent(nm.q) + '&hl=ar&gl=EG').then(function(html){
+    get('https://www.youtube.com/results?search_query=' + encodeURIComponent(nm.q) + '&hl=ar&gl=EG').then(function(html){ return ytTitles(ytParse(html), 25); }).then(function(items){
       b.__busy = 0;
       if(sheet.__item !== it || !b.isConnected || PL) return;   /* he went on to something else */
-      var vs = trailerPick(html, nm);
-      log('trailer q=' + nm.q + ' -> ' + vs.map(function(v){ return v.id + ' ' + v.t; }).join(' | '));
+      var vs = trailerPick(items, nm);
+      log('trailer q=' + nm.q + ' of ' + items.length + ' -> ' + vs.map(function(v){ return v.id + ' ' + v.t; }).join(' | '));
       if(vs.length === 1){ ytPlay(vs[0].id, vs[0].t, true); return; }
       if(vs.length){ trailerList(it, t, vs); return; }
       say('مش لاقي إعلان مؤكد — دي نتايج يوتيوب');
@@ -3322,15 +3314,43 @@
 
   /* ---------- يوتيوب جوه التطبيق ---------- */
   var YT = { seq:0 };
+  /* sajo-yttitles: YouTube sends the results in several shapes (the phone page puts the title before the id, and escapes
+     every bracket), so each video is read as a piece of its own, whatever the order inside it */
   function ytParse(html){
     if(!html) return [];
-    var ids = [], tits = [], seen = {}, out = [], m;
-    var ri = /videoId(?:\\x22|"):(?:\\x22|")([A-Za-z0-9_-]{11})/g;
-    while((m = ri.exec(html))){ if(!seen[m[1]]){ seen[m[1]] = 1; ids.push(m[1]); } }
-    var rt = /title(?:\\x22|"):\{(?:\\x22|")runs(?:\\x22|"):\[(?:\\x22|")text(?:\\x22|"):(?:\\x22|")((?:\\.|[^"\\])*)/g;
-    while((m = rt.exec(html))){ tits.push(m[1].replace(/\\u0026/g, '&').replace(/\\(.)/g, '$1')); }
-    for(var i = 0; i < ids.length; i++) out.push({ id:ids[i], t:tits[i] || ids[i] });
+    var h = html, out = [], seen = {};
+    if(/\\x22/.test(h)) h = h.replace(/\\x([0-9a-f]{2})/gi, function(a, x){ return String.fromCharCode(parseInt(x, 16)); }).replace(/\\\\/g, '\\');
+    var re = /"(?:videoWithContextRenderer|videoRenderer|compactVideoRenderer|lockupViewModel|shortsLockupViewModel|reelItemRenderer)":\{/g, at = [], m;
+    while((m = re.exec(h))) at.push(m.index);
+    function str(x){ try { return JSON.parse('"' + x + '"'); } catch(e){ return x.replace(/\\(.)/g, '$1'); } }
+    var S = '"((?:\\\\.|[^"\\\\])*)"';
+    at.forEach(function(a, i){
+      var c = h.slice(a, Math.min(at[i + 1] || h.length, a + 30000));
+      var id = (c.match(/"(?:videoId|contentId)":"([A-Za-z0-9_-]{11})"/) || [])[1];
+      if(!id || seen[id]) return;
+      seen[id] = 1;
+      var k = c.search(/"(?:headline|title|primaryText)":\{/), t = '';
+      if(k >= 0){
+        var q = c.slice(k, k + 3000), g = q.match(new RegExp('"(?:text|simpleText|content)":' + S)) || q.match(new RegExp('"label":' + S));
+        if(g) t = str(g[1]);
+      }
+      out.push({ id:id, t:t });
+    });
+    if(!out.length){   /* a shape not known yet: the ids alone, their titles are asked for */
+      var ri = /"videoId":"([A-Za-z0-9_-]{11})"/g;
+      while((m = ri.exec(h))) if(!seen[m[1]]){ seen[m[1]] = 1; out.push({ id:m[1], t:'' }); }
+    }
     return out;
+  }
+  /* the titles the page did not give, from YouTube's own title service */
+  function ytTitles(items, max){
+    var need = items.slice(0, max).filter(function(x){ return !x.t; });
+    if(!need.length) return Promise.resolve(items);
+    return Promise.all(need.map(function(x){
+      return raw('https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + x.id) + '&format=json').then(function(j){
+        try { x.t = JSON.parse(j).title || ''; } catch(e){}
+      });
+    })).then(function(){ log('yt titles asked ' + need.length + ' got ' + need.filter(function(x){ return x.t; }).length); return items; });
   }
   function ytScreen(q){
     var sheet = document.getElementById('sheet');
@@ -3364,7 +3384,7 @@
       var g = items.slice(0, 40).map(function(it){
         return '<div class="card foc" data-v="' + it.id + '">' +
           '<img src="https://i.ytimg.com/vi/' + it.id + '/mqdefault.jpg" loading="lazy">' +
-          '<div class="cap">' + esc(it.t) + '</div></div>';
+          '<div class="cap">' + esc(it.t || '…') + '</div></div>';
       }).join('');
       h.innerHTML = '<div class="meta">' + items.length + ' نتيجة</div><div class="grid">' + g + '</div>';
       [].slice.call(h.querySelectorAll('.card')).forEach(function(c){
@@ -3372,6 +3392,11 @@
           var cap = c.querySelector('.cap');
           ytPlay(c.getAttribute('data-v'), cap ? cap.textContent : '');
         });
+      });
+      ytTitles(items, 40).then(function(){   /* sajo-yttitles */
+        if(seq !== YT.seq || !h.isConnected) return;
+        [].forEach.call(h.querySelectorAll('.card'), function(c, i){ var cap = c.querySelector('.cap'); if(cap && items[i] && items[i].t) cap.textContent = items[i].t; });
+        invalidateRects();
       });
     });
   }
