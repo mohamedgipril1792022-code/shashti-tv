@@ -24,6 +24,7 @@
   }
   function minD(){return /\/selftest/.test(location.pathname)?3:ytId()?120:600;}
   function record(v,force){
+    if(/[?&]sajotrl=1/.test(location.search))return;   // a trailer is not something to continue
     if(!v||v.tagName!=='VIDEO'||!Number.isFinite(v.duration)||v.duration<minD()||!Number.isFinite(v.currentTime)||v.currentTime<1)return;
     if(document.querySelector('.ad-showing,.ad-interrupting'))return;
     var s=state(v),now=Date.now(),kind=type(),id=ytId();

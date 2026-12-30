@@ -1809,11 +1809,15 @@ public class MainActivity extends Activity {
             c.setPadding((int) (18 * d), (int) (7 * d), (int) (18 * d), (int) (7 * d));
             c.setOnClickListener(v -> web.evaluateJavascript("window.__sajoChip&&__sajoChip(" + idx + ")", null));
             android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(-2, -2);
-            clp.leftMargin = (int) (6 * d); clp.rightMargin = (int) (6 * d); clp.bottomMargin = (int) (10 * d);
+            clp.leftMargin = (int) (6 * d); clp.rightMargin = (int) (6 * d);
             chips.addView(c, clp);
             osdChips[i] = c;
         }
-        bot.addView(chips, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        /* the space under the chips belongs to the row: as the chips' own bottom margin it pushed them up, and their top edge was cut */
+        chips.setBaselineAligned(false);
+        android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        rlp.bottomMargin = (int) (10 * d);
+        bot.addView(chips, rlp);
         osdMsg = osdText(18, true);
         osdMsg.setTextDirection(View.TEXT_DIRECTION_RTL);
         osdMsg.setGravity(android.view.Gravity.CENTER);

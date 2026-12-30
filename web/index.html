@@ -438,6 +438,9 @@
   body.light .big.alt{background:#e1d5ff}
   .big.alt.on{background:#7b3dff; color:#fff}
   #cwask .big.alt,#pchoose .big.alt{color:#fff; background:rgba(255,255,255,.18)}
+  /* sajo-oneline: the film's buttons stand side by side on the TV; fitActs picks the size that lets them */
+  body:not(.phone) #facts{gap:12px}
+  body:not(.phone) #facts .big{font-size:var(--bf,24px); padding:.62em .95em; gap:.4em; white-space:nowrap}
   .big.focus{border-color:var(--ring); outline:none; box-shadow:0 0 0 5px var(--glow); transform:scale(1.03)}
   #cwask,#pchoose{background:rgba(16,9,40,.93)}
   #toast{background:#3a2a78; box-shadow:0 10px 28px rgba(0,0,0,.35)}
@@ -2743,6 +2746,63 @@
   function epLabel(e){ return { e:e, lbl:String(e.ep ? 'حلقة ' + e.ep : (e.t || '')).trim() }; }
   function epWatch(e){ return e.u.replace(/\/$/, '') + '/watch/'; }
   function epButton(x){ return '<button class="btn foc epbtn" data-w="' + esc(epWatch(x.e)) + '">▶ ' + esc(x.lbl) + '</button>'; }
+  function fitActs(){   /* sajo-oneline */
+    var box = document.getElementById('facts'); if(!box || PHONE) return;
+    function fits(px, under){
+      box.style.setProperty('--bf', px + 'px'); box.style.clear = under ? 'both' : 'none';
+      var tops = [].map.call(box.children, function(b){ return b.offsetTop; });
+      return Math.max.apply(null, tops) - Math.min.apply(null, tops) < 6;
+    }
+    /* beside the poster if they fit there at a good size, else under it across the whole screen */
+    if(![24, 22, 20, 18].some(function(px){ return fits(px, false); }) &&
+       ![24, 22, 20, 19, 18, 17, 16].some(function(px){ return fits(px, true); })) fits(19, true);
+    invalidateRects();
+  }
+  window.addEventListener('resize', fitActs);
+
+  /* sajo-trailer: the film's trailer from YouTube, played over its screen. Only a video that says it is a trailer and
+     carries the film's name plays by itself; otherwise the YouTube results are shown for him to pick */
+  var TRL = /إعلان|اعلان|برومو|تريلر|تشويق|trailer|teaser|promo/i;
+  function plainAr(x){ return String(x || '').toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
+  function trailerName(t){
+    var s = String(t || '').replace(/\s*(الحلقة|حلقة)\s*[0-9٠-٩]+.*$/, ''), y = (s.match(/(?:^|\s)((?:19|20)[0-9]{2})(?=\s|$)/) || [])[1] || '';
+    s = s.replace(/^\s*(فيلم|مسلسل|مشاهدة|مسرحية|برنامج)\s+/, '').replace(/(^|\s)(مترجمة?|مدبلجة?|كاملة?|اون لاين|أون لاين|بجودة|HD)(?=\s|$)/gi, ' ')
+      .replace(/(^|\s)(19|20)[0-9]{2}(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    var lat = s.replace(/[\u0600-\u06ff]+/g, ' ').replace(/\s+/g, ' ').trim();
+    var ar = !/[a-z]{2}/i.test(lat), n = ar ? s : lat;
+    return { n:n, y:y, ar:ar, q:n + (y ? ' ' + y : '') + (ar ? ' الإعلان الرسمي' : ' official trailer') };
+  }
+  function trailerPick(html, nm){
+    /* a title belongs to the video id just before it */
+    var re = /videoId(?:\\x22|"):(?:\\x22|")([A-Za-z0-9_-]{11})|title(?:\\x22|"):\{(?:\\x22|")runs(?:\\x22|"):\[\{?(?:\\x22|")text(?:\\x22|"):(?:\\x22|")((?:\\(?!x22).|[^"\\])*)/g;
+    var m, id = '', n = 0, words = plainAr(nm.n).split(/[^a-z0-9\u0600-\u06ff]+/).filter(function(w){ return w.length > 1; });
+    while((m = re.exec(html || '')) && n < 15){
+      if(m[1]){ id = m[1]; continue; }
+      if(!id) continue;
+      n++;
+      var raw = m[2].replace(/\\u([0-9a-f]{4})/gi, function(a, h){ return String.fromCharCode(parseInt(h, 16)); }), tt = plainAr(raw);
+      var hit = words.filter(function(w){ return (' ' + tt.replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ') + ' ').indexOf(' ' + w + ' ') >= 0; }).length;
+      if(TRL.test(raw) && words.length && hit >= Math.ceil(words.length * 0.7)) return { id:id, t:raw };
+      id = '';
+    }
+    return null;
+  }
+  function trailer(it, t){
+    var sheet = document.getElementById('sheet'), b = sheet.querySelector('#trl'), nm = trailerName(t);
+    if(!b || b.__busy) return;
+    b.__busy = 1; say('بدوّر على الإعلان…');
+    get('https://www.youtube.com/results?search_query=' + encodeURIComponent(nm.q) + '&hl=ar&gl=EG').then(function(html){
+      b.__busy = 0;
+      if(sheet.__item !== it || !b.isConnected || PL) return;   /* he went on to something else */
+      var v = trailerPick(html, nm);
+      log('trailer q=' + nm.q + ' -> ' + (v ? v.id + ' ' + v.t : 'none'));
+      if(v){ ytPlay(v.id, v.t, true); return; }
+      say('مش متأكد أنهي إعلان — اختار من يوتيوب');
+      sheet.__ret = it;
+      ytScreen(nm.q);
+    });
+  }
+
   function openItem(it){
     var sheet = document.getElementById('sheet');
     mode = 'sheet'; sheet.classList.add('on');
@@ -2776,9 +2836,10 @@
         '<div class="meta">' + esc((d && d.cat) || '') + ((d && d.date) ? ' · ' + esc(d.date) : '') +
           (q ? ' · جودة ' + esc(q) + 'p' : '') + '</div>' +
         '<div class="story">' + esc(story) + '</div>' +
-        '<div class="acts">' +
+        '<div class="acts" id="facts">' +
           '<button class="big foc" id="play">▶ ' + (res ? 'كمّل من ' + res : 'شغّل') + '</button>' +
           '<button class="big alt foc" id="fav">' + (isFollowed(it.u, it.t) ? '★ بتتابعه' : '☆ متابعة') + '</button>' +
+          '<button class="big alt foc" id="trl">🎬 مشاهدة الإعلان</button>' +   /* sajo-trailer */
           '<button class="big alt foc" id="dl1">⬇ تحميل</button>' +   /* sajo-dl: on the box too */
           ((it.eps && it.eps.length > 1) ? '<button class="big alt foc" id="dlall">⬇ كل الحلقات</button>' : '') +   /* sajo-dlall */
           (it.keys ? '<button class="big alt foc" id="cwdel">🗑 شيله من كمّل المشاهدة</button>' : '') +   /* sajo-cwdel2 */
@@ -2818,12 +2879,15 @@
         invalidateRects();
         return true;
       });
+      fitActs();
+      sheet.querySelector('#trl').addEventListener('click', function(){ trailer(it, t); });
       var cwd = sheet.querySelector('#cwdel');
       if(cwd) cwd.addEventListener('click', function(){ cwAsk(it, cwd); });
       sheet.querySelector('#fav').addEventListener('click', function(){
         var on = toggleFollow({ u:it.u, t:(it.eps && it.eps.length) ? it.t : t, p:poster, eps:it.eps });
         this.textContent = on ? '★ بتتابعه' : '☆ متابعة';
         this.classList.toggle('on', on);
+        fitActs();
         say(on ? 'تمت الإضافة لبتتابع' : 'شلناه من بتتابع');
       });
       /* sajo-phone4: شريط الأزرار المكرر اتشال، والتحميل بقى في نفس صف شغّل/متابعة */
@@ -3019,6 +3083,8 @@
 
   function closeSheet(){
     if(PL){ closePlayer(); return; }
+    var rs = document.getElementById('sheet'), ri = rs.__ret;   /* sajo-trailer: from the YouTube results back to the film */
+    if(ri){ rs.__ret = null; openItem(ri); return; }
     mode = 'rows';
     var sheet = document.getElementById('sheet'), tb = TABBACK, tab = sheet.__row;
     TABBACK = null; sheet.__item = null; sheet.__row = null;
@@ -3147,8 +3213,9 @@
      box's YouTube app or to SmartTube instead. ytMode: 3 or 1 = inside Sajo, 0 = YouTube app, 2 = SmartTube */
   function ytWhere(){ try { return (window.Android && Android.ytMode) ? +Android.ytMode() : 3; } catch(e){ return 3; } }
   window.__sajoYtClose = function(){ if(PL) closePlayer(); };
-  function ytPlay(id, t){
-    closeSheet();
+  function ytPlay(id, t, trl){   /* trl: a trailer, over the film's screen, and not kept in continue watching */
+    trl = trl || !!document.getElementById('sheet').__ret;
+    if(!(trl && mode === 'sheet' && document.getElementById('facts'))) closeSheet();
     var wm = ytWhere();
     if(wm === 0 || wm === 2){
       log('yt app ' + id + ' ' + (t || ''));
@@ -3160,9 +3227,9 @@
     p.id = 'player';
     /* sajo-ytresume: our own YouTube player starts where the video was left */
     var st = 0;
-    try { var wo = watchData()['https://www.youtube.com/watch?v=' + id] || {}; if(+wo.t > 30 && (!(+wo.d) || +wo.t < +wo.d * 0.97)) st = Math.floor(+wo.t - 3); } catch(e){}
+    try { var wo = trl ? {} : (watchData()['https://www.youtube.com/watch?v=' + id] || {}); if(+wo.t > 30 && (!(+wo.d) || +wo.t < +wo.d * 0.97)) st = Math.floor(+wo.t - 3); } catch(e){}
     if(st > 0) say('كمّلنا من ' + fmt(st));
-    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1' + (st > 0 ? '&start=' + st : '') + '" ' +
+    p.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1' + (st > 0 ? '&start=' + st : '') + (trl ? '&sajotrl=1' : '') + '" ' +
       'allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="flex:1;width:100%;border:0;background:#000"></iframe>' +
       '<div class="pbar"><button id="pclose">✕ قفل</button></div>';
     document.body.appendChild(p);
