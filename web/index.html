@@ -313,8 +313,6 @@
   body.phone .story{font-size:16px; line-height:1.85}
   body.phone .big{font-size:19px; padding:14px 24px; width:100%; justify-content:center}
   body.phone .acts{gap:10px}
-  body.phone #eps{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px}
-  body.phone #eps .btn{padding:14px 6px; font-size:15px}
   body.phone .back{position:sticky; top:0; z-index:5; width:100%; margin-bottom:12px; padding:14px}
   body.phone .grid{grid-template-columns:repeat(3,1fr); gap:10px}
   body.phone .field{font-size:16px}
@@ -438,6 +436,27 @@
   body.light .big.alt{background:#e1d5ff}
   .big.alt.on{background:#7b3dff; color:#fff}
   #cwask .big.alt,#pchoose .big.alt{color:#fff; background:rgba(255,255,255,.18)}
+  /* sajo-epgrid: episodes as numbered squares: watched = dim with a tick, the one he is at = coloured, a line = how far he got */
+  #eps{display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:12px; margin-top:8px}
+  body.phone #eps{grid-template-columns:repeat(5,1fr); gap:8px}
+  #eps .epbtn,body.phone #eps .epbtn{position:relative; min-width:0; height:72px; padding:0 6px; border-radius:18px; font-size:30px; font-weight:800; line-height:1.2; text-align:center}
+  body.phone #eps .epbtn{height:58px; font-size:22px; border-radius:14px}
+  #eps .epbtn.txt{grid-column:span 2; font-size:17px; overflow:hidden}
+  #eps .epbtn.done{opacity:.55}
+  #eps .epbtn.done:after{content:'✓'; position:absolute; top:5px; left:10px; font-size:15px; color:#6be39a}
+  body.light #eps .epbtn.done:after{color:#12803f}
+  #eps .epbtn.now{background:var(--hot); color:#fff}
+  #eps .epbtn.focus{opacity:1}
+  #eps .epbtn i{display:none; position:absolute; right:12px; left:12px; bottom:9px; height:5px; border-radius:4px; background:rgba(140,140,160,.45); overflow:hidden}
+  #eps .epbtn.part i{display:block}
+  #eps .epbtn i u{position:absolute; right:0; top:0; bottom:0; background:#ff3d77}
+  #eps .epbtn.now i{background:rgba(255,255,255,.35)} #eps .epbtn.now i u{background:#fff}
+  /* sajo-trailers */
+  #trls{grid-template-columns:repeat(3,1fr)}
+  body.phone #sheet #trls{grid-template-columns:repeat(2,1fr)}
+  #trls .card{width:100%; max-width:none}
+  #trls .card img,body.phone #trls .card img{height:auto; aspect-ratio:16/9}
+  #trls .card .cap{font-size:19px; text-align:center; padding:8px; margin:0}
   /* sajo-oneline: the film's buttons stand side by side on the TV; fitActs picks the size that lets them */
   body:not(.phone) #facts{gap:12px}
   body:not(.phone) #facts .big{font-size:var(--bf,24px); padding:.62em .95em; gap:.4em; white-space:nowrap}
@@ -2508,6 +2527,7 @@
     osdHide();
     PL.remove(); PL = null;
     try{ if(window.Android && Android.playerState) Android.playerState(0); }catch(e){}
+    try { epPaint(); } catch(e){}   /* sajo-epgrid: what he has just watched */
   }
 
   /* sajo-play2: the in-app player comes first. On the tv the page never leaves for the site page:
@@ -2745,7 +2765,26 @@
 
   function epLabel(e){ return { e:e, lbl:String(e.ep ? 'حلقة ' + e.ep : (e.t || '')).trim() }; }
   function epWatch(e){ return e.u.replace(/\/$/, '') + '/watch/'; }
-  function epButton(x){ return '<button class="btn foc epbtn" data-w="' + esc(epWatch(x.e)) + '">▶ ' + esc(x.lbl) + '</button>'; }
+  function epButton(x){   /* sajo-epgrid */
+    var num = /^\d+$/.test(String(x.e.ep || ''));
+    return '<button class="btn foc epbtn' + (num ? '' : ' txt') + '" data-w="' + esc(epWatch(x.e)) + '" data-l="' + esc(x.lbl) + '" aria-label="' + esc(x.lbl) + '">' +
+      esc(num ? x.e.ep : x.lbl) + '<i><u></u></i></button>';
+  }
+  function epPaint(){
+    var bs = [].slice.call(document.querySelectorAll('#eps .epbtn')); if(!bs.length) return;
+    var wd = watchData(), last = null, lastAt = 0;
+    bs.forEach(function(b){
+      var o = wd[normKey(b.dataset.w)] || {}, t = +o.t || 0, d = +o.d || 0, part = t > 30 && d > 0, done = part && t / d >= 0.92;
+      b.classList.remove('now');
+      b.classList.toggle('done', done);
+      b.classList.toggle('part', part && !done);
+      b.querySelector('u').style.width = part && !done ? Math.max(4, Math.round(t / d * 100)) + '%' : '0';
+      if(part && (+o.at || 0) >= lastAt){ last = b; lastAt = +o.at || 0; }
+    });
+    /* the one he is at: the last one he opened, or the one after it when he finished that */
+    if(last && last.classList.contains('done')) last = bs[bs.indexOf(last) + 1] || null;
+    if(last && !last.classList.contains('done')) last.classList.add('now');
+  }
   function fitActs(){   /* sajo-oneline */
     var box = document.getElementById('facts'); if(!box || PHONE) return;
     function fits(px, under){
@@ -2763,6 +2802,7 @@
   /* sajo-trailer: the film's trailer from YouTube, played over its screen. Only a video that says it is a trailer and
      carries the film's name plays by itself; otherwise the YouTube results are shown for him to pick */
   var TRL = /إعلان|اعلان|برومو|تريلر|تشويق|trailer|teaser|promo/i;
+  var NOTTRL = /reaction|review|breakdown|explained|fan ?made|concept|parody|behind the scenes|مراجعه|رد فعل|ملخص|تحليل|كواليس|تقليد/i;
   function plainAr(x){ return String(x || '').toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
   function trailerName(t){
     var s = String(t || '').replace(/\s*(الحلقة|حلقة)\s*[0-9٠-٩]+.*$/, ''), y = (s.match(/(?:^|\s)((?:19|20)[0-9]{2})(?=\s|$)/) || [])[1] || '';
@@ -2770,22 +2810,52 @@
       .replace(/(^|\s)(19|20)[0-9]{2}(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
     var lat = s.replace(/[\u0600-\u06ff]+/g, ' ').replace(/\s+/g, ' ').trim();
     var ar = !/[a-z]{2}/i.test(lat), n = ar ? s : lat;
-    return { n:n, y:y, ar:ar, q:n + (y ? ' ' + y : '') + (ar ? ' الإعلان الرسمي' : ' official trailer') };
+    return { n:n, y:y, ar:ar, s:seasonOf(t), q:n + (y ? ' ' + y : '') + (ar ? ' الإعلان الرسمي' : ' official trailer') };
   }
+  var SEASONS = { 'اول':1, 'ثاني':2, 'ثالث':3, 'رابع':4, 'خامس':5, 'سادس':6, 'سابع':7, 'ثامن':8, 'تاسع':9, 'عاشر':10 };
+  function seasonOf(x){   /* 0 = says none */
+    var a = plainAr(x).replace(/[٠-٩]/g, function(c){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); });
+    var m = a.match(/(?:season|موسم|الجزء|\bs)\s*0?(\d{1,2})(?!\d)/);
+    if(m) return +m[1];
+    m = a.match(/(?:الموسم|الجزء)\s+ال([\u0600-\u06ff]+)/);
+    return (m && SEASONS[m[1]]) || 0;
+  }
+  function words(x){ return plainAr(x).split(/[^a-z0-9\u0600-\u06ff]+/).filter(Boolean); }
+  /* the results that are this film's trailers and nothing else: the official ones first */
   function trailerPick(html, nm){
     /* a title belongs to the video id just before it */
     var re = /videoId(?:\\x22|"):(?:\\x22|")([A-Za-z0-9_-]{11})|title(?:\\x22|"):\{(?:\\x22|")runs(?:\\x22|"):\[\{?(?:\\x22|")text(?:\\x22|"):(?:\\x22|")((?:\\(?!x22).|[^"\\])*)/g;
-    var m, id = '', n = 0, words = plainAr(nm.n).split(/[^a-z0-9\u0600-\u06ff]+/).filter(function(w){ return w.length > 1; });
-    while((m = re.exec(html || '')) && n < 15){
+    var m, id = '', n = 0, seen = {}, out = [], nw = words(nm.n.replace(/(الموسم|الجزء)\s+[^\s]+/g, ' ')).filter(function(w){ return w.length > 1; });
+    if(!nw.length) nw = words(nm.n);
+    while((m = re.exec(html || '')) && n < 25){
       if(m[1]){ id = m[1]; continue; }
       if(!id) continue;
       n++;
-      var raw = m[2].replace(/\\u([0-9a-f]{4})/gi, function(a, h){ return String.fromCharCode(parseInt(h, 16)); }), tt = plainAr(raw);
-      var hit = words.filter(function(w){ return (' ' + tt.replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ') + ' ').indexOf(' ' + w + ' ') >= 0; }).length;
-      if(TRL.test(raw) && words.length && hit >= Math.ceil(words.length * 0.7)) return { id:id, t:raw };
-      id = '';
+      var v = id; id = '';
+      if(seen[v]) continue;
+      seen[v] = 1;
+      var raw = m[2].replace(/\\u([0-9a-f]{4})/gi, function(a, h){ return String.fromCharCode(parseInt(h, 16)); }), tw = words(raw);
+      var hit = nw.filter(function(w){ return tw.indexOf(w) >= 0; }).length, se = seasonOf(raw), ys = raw.match(/\b(?:19|20)\d\d\b/g) || [];
+      if(!TRL.test(raw) || NOTTRL.test(plainAr(raw)) || !nw.length || hit < Math.ceil(nw.length * 0.7)) continue;
+      if(se && nm.s && se !== nm.s) continue;   /* another season */
+      if(nm.y && ys.length && !ys.some(function(y){ return Math.abs(y - nm.y) <= 1 || nw.indexOf(y) >= 0; })) continue;   /* an older film of the same name */
+      out.push({ id:v, t:raw, k:(/official|رسمي/i.test(raw) ? 0 : 1) + (/teaser|تشويق/i.test(raw) ? 0.5 : 0), i:out.length });
     }
-    return null;
+    return out.sort(function(a, b){ return a.k - b.k || a.i - b.i; }).slice(0, 6);
+  }
+  function arNum(n){ return String(n).replace(/\d/g, function(c){ return '٠١٢٣٤٥٦٧٨٩'.charAt(+c); }); }
+  function trailerList(it, t, vs){   /* sajo-trailers: إعلان ١، ٢، ٣ */
+    var sheet = document.getElementById('sheet');
+    sheet.__ret = it;
+    sheet.innerHTML = '<button class="back foc">↩ رجوع</button><h1>' + esc(t) + '</h1><div class="grid" id="trls">' + vs.map(function(v, i){
+      return '<div class="card foc"><img src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><div class="cap">إعلان ' + arNum(i + 1) + '</div></div>';
+    }).join('') + '</div>';
+    sheet.scrollTop = 0;
+    sheet.querySelector('.back').addEventListener('click', closeSheet);
+    var cs = [].slice.call(sheet.querySelectorAll('#trls .card'));
+    cs.forEach(function(c, i){ c.addEventListener('click', function(){ setFocus(c); ytPlay(vs[i].id, vs[i].t, true); }); });
+    invalidateRects();
+    setFocus(cs[0]);
   }
   function trailer(it, t){
     var sheet = document.getElementById('sheet'), b = sheet.querySelector('#trl'), nm = trailerName(t);
@@ -2794,10 +2864,11 @@
     get('https://www.youtube.com/results?search_query=' + encodeURIComponent(nm.q) + '&hl=ar&gl=EG').then(function(html){
       b.__busy = 0;
       if(sheet.__item !== it || !b.isConnected || PL) return;   /* he went on to something else */
-      var v = trailerPick(html, nm);
-      log('trailer q=' + nm.q + ' -> ' + (v ? v.id + ' ' + v.t : 'none'));
-      if(v){ ytPlay(v.id, v.t, true); return; }
-      say('مش متأكد أنهي إعلان — اختار من يوتيوب');
+      var vs = trailerPick(html, nm);
+      log('trailer q=' + nm.q + ' -> ' + vs.map(function(v){ return v.id + ' ' + v.t; }).join(' | '));
+      if(vs.length === 1){ ytPlay(vs[0].id, vs[0].t, true); return; }
+      if(vs.length){ trailerList(it, t, vs); return; }
+      say('مش لاقي إعلان مؤكد — دي نتايج يوتيوب');
       sheet.__ret = it;
       ytScreen(nm.q);
     });
@@ -2857,12 +2928,13 @@
       sheet.querySelector('#play').addEventListener('click', function(){ PLAYCTX = { k:normKey(it.u), p:poster, t:t }; playOrFallback(watch, t); });
       function epClick(b){
         b.addEventListener('click', function(){
-          var lbl = (b.textContent || '').replace(/^\s*▶\s*/, '');
+          var lbl = b.dataset.l || '';
           PLAYCTX = { k:normKey(b.dataset.w), p:poster, t:t + (lbl ? ' ' + lbl : '') };
           playOrFallback(b.dataset.w, t + (lbl ? ' · ' + lbl : ''));
         });
       }
       [].slice.call(sheet.querySelectorAll('#eps .btn')).forEach(epClick);
+      epPaint();
       if(pe.eps.length >= 40) moreEps(pe.all, function(){ return sheet.__item === it; }, function(got){   /* sajo-alleps: a long series */
         var was = it.eps.length, box = sheet.querySelector('#eps');
         it.eps = mergeEps(it.eps, got);
@@ -2876,6 +2948,7 @@
           var nb = tmp.firstChild; epClick(nb); box.insertBefore(nb, box.children[i] || null);
         });
         sheet.querySelector('#epsn').textContent = 'الحلقات (' + box.children.length + ')';
+        epPaint();
         invalidateRects();
         return true;
       });
@@ -2899,7 +2972,7 @@
       if(dla) dla.addEventListener('click', function(){
         var bs = [].slice.call(sheet.querySelectorAll('#eps .btn'));
         if(!bs.length){ say('مش لاقي الحلقات'); return; }
-        var q = bs.map(function(b){ return { w:b.getAttribute('data-w'), t:t + ' · ' + (b.textContent || '').replace(/^[▶\s]+/, '') }; });
+        var q = bs.map(function(b){ return { w:b.getAttribute('data-w'), t:t + ' · ' + (b.dataset.l || '') }; });
         dlQueueAdd(q);
         this.textContent = '⬇ ' + q.length + ' حلقة في الطابور';
       });
@@ -3215,7 +3288,7 @@
   window.__sajoYtClose = function(){ if(PL) closePlayer(); };
   function ytPlay(id, t, trl){   /* trl: a trailer, over the film's screen, and not kept in continue watching */
     trl = trl || !!document.getElementById('sheet').__ret;
-    if(!(trl && mode === 'sheet' && document.getElementById('facts'))) closeSheet();
+    if(!(trl && mode === 'sheet' && (document.getElementById('facts') || document.getElementById('trls')))) closeSheet();
     var wm = ytWhere();
     if(wm === 0 || wm === 2){
       log('yt app ' + id + ' ' + (t || ''));
