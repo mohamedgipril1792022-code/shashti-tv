@@ -1735,7 +1735,7 @@ public class MainActivity extends Activity {
     private FrameLayout osdView;
     private android.widget.TextView osdTitle, osdMsg, osdCur, osdDur;
     /* sajo-bar: quality / subtitles / speed chips inside the player's own bar */
-    private final android.widget.TextView[] osdChips = new android.widget.TextView[3];
+    private final android.widget.TextView[] osdChips = new android.widget.TextView[4];   /* sajo-fit: quality, subtitles, speed, picture */
     private int osdChipFocus = -1;
     /* sajo-find2: a page read for the launcher goes back to it through the same callback as fetchPage */
     private void deliverPage(String id, String html) {
@@ -1807,7 +1807,7 @@ public class MainActivity extends Activity {
         chips.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         chips.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         chips.setGravity(android.view.Gravity.CENTER);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             final int idx = i;
             android.widget.TextView c = osdText(16, true);
             c.setSingleLine(true);
@@ -5565,15 +5565,20 @@ public class MainActivity extends Activity {
 
         /** sajo-bar: the bar's quality / subtitles / speed chips and which one has the remote (-1 = none). */
         @JavascriptInterface
-        public void osdChips(String q, String sub, String spd, int focus) {
+        public void osdChips(String q, String sub, String spd, int focus) { osdChips4(q, sub, spd, null, focus); }
+
+        /** sajo-fit: the same with the fourth chip (how the picture fills the screen). */
+        @JavascriptInterface
+        public void osdChips4(String q, String sub, String spd, String fit, int focus) {
             runOnUiThread(() -> {
                 osdBuild();
                 osdChipFocus = focus;
-                String[] lb = {q, sub, spd};
+                String[] lb = {q, sub, spd, fit};
                 float dd = getResources().getDisplayMetrics().density;
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < 4; i++) {
                     if (osdChips[i] == null) continue;
                     osdChips[i].setText(lb[i] == null ? "" : lb[i]);
+                    osdChips[i].setVisibility(lb[i] == null || lb[i].isEmpty() ? View.GONE : View.VISIBLE);
                     android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
                     bg.setCornerRadius(999 * dd);
                     if (i == focus) { bg.setColor(0x59E00613); bg.setStroke((int) (2 * dd), 0xFFE00613); }

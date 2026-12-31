@@ -1856,6 +1856,11 @@
       if(/#sajodl(stop)?$/.test(pt)){ var dlr = dlItems(); var dn0 = dlNowInfo(); if(dn0) dlr.unshift({ u:'#dlnow', t:dn0.t || 'بيتحمّل', sub:'بيتحمّل ' + (dn0.pct || 0) + '% · دوس عشان توقفه', dlNow:true }); if(dlr.length){ var rdl = addRow('تحميلاتي'); rdl.loaded = true; fillRow(rdl, dlr); } }   /* the walk downloads, then plays it from here */
       if(/#sajodl$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dlw = pt.replace(/#sajodl$/, ''); setTimeout(function(){ if(/\.m3u8$|\.mp4$/.test(dlw)) dlGot(dlw, 'http://10.0.2.2:8000/', 'تجربة تحميل ' + (/m3u8/.test(dlw) ? 'HLS' : 'ملف')); else dlStart(dlw, 'تجربة تحميل'); }, 2500); }
       if(/#sajoadd$/.test(pt)){ var rms = addRow('مواقعي'); rms.loaded = true; fillRow(rms, mySites().concat([{ u:'#addsite', t:'أضف موقع', addSite:true, sub:'رابط أي موقع' }])); }   /* the walk checks an added site's tile */
+      if(/#sajonext$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1;   /* the walk: an episode that ends goes on to the next one */
+        var nxb = pt.replace(/#sajonext$/, ''), nxl = [{ w:nxb + '?ep=1', l:'حلقة 1' }, { w:nxb + '?ep=2', l:'حلقة 2' }];
+        setTimeout(function(){ PLAYCTX = { k:normKey(nxl[0].w), p:'', t:'مسلسل تجربة حلقة 1', base:'مسلسل تجربة', list:nxl, idx:0 }; playOrFallback(nxl[0].w, 'مسلسل تجربة · حلقة 1'); }, 2500);
+        setTimeout(function(){ var v = pVideo(); log('NEXTTEST at end d=' + (v ? v.duration : '-')); if(v && v.duration) v.currentTime = v.duration - 4; }, 20000);
+      }
       var ptv = (pt.match(/youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})/) || [])[1];   /* sajo-ytsajo: the walk can ask for a YouTube video */
       if(pt && /#sajosite$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; log('playtest site ' + pt); setTimeout(function(){ location.href = pt.replace(/#sajosite$/, ''); }, 2500); }   /* the walk opens a site tile */
       else if(pt && /#sajoadd$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ addSiteSheet(pt.replace(/#sajoadd$/, '')); }, 2500); }   /* the walk adds a site */
@@ -2080,8 +2085,13 @@
      OK steps to the next value, Down/Back leaves the bar. */
   var barFocus = -1;
   function chipLabels(){
-    return ['⚙ ' + curQualityLabel(), '💬 ' + curSubLabel(), '⏩ السرعة: ' + arNum(pspeedPref()) + '×'];
+    return ['⚙ ' + curQualityLabel(), '💬 ' + curSubLabel(), '⏩ السرعة: ' + arNum(pspeedPref()) + '×', '🖼 الصورة: ' + FITS[pfitPref()].l];
   }
+  /* sajo-fit: how the picture fills the screen. «كاملة» shows all of it (black bars), «ملء الشاشة» cuts the edges
+     to fill it, «مشدودة» stretches it */
+  var FITS = { contain:{ l:'كاملة' }, cover:{ l:'ملء الشاشة' }, fill:{ l:'مشدودة' } };
+  function pfitPref(){ var f = LS.getItem('v2fit') || 'contain'; return FITS[f] ? f : 'contain'; }
+  function applyFit(){ var v = pVideo(); if(v) v.style.objectFit = pfitPref(); }
   function pmenuLabels(){
     if(!PL) return;
     var lb = chipLabels();
@@ -2089,11 +2099,15 @@
     if(q) q.textContent = lb[0];
     if(s) s.textContent = lb[1];
     if(sp) sp.textContent = lb[2];
+    var pf = PL.querySelector('#pfit'); if(pf) pf.textContent = lb[3];
     PL.querySelectorAll('.ochip').forEach(function(c, i){
       c.textContent = lb[i];
       c.classList.toggle('focus', barFocus === i);
     });
-    try { if(window.Android && Android.osdChips) Android.osdChips(lb[0], lb[1], lb[2], barFocus); } catch(e){}
+    try {
+      if(window.Android && Android.osdChips4) Android.osdChips4(lb[0], lb[1], lb[2], lb[3], barFocus);
+      else if(window.Android && Android.osdChips) Android.osdChips(lb[0], lb[1], lb[2], barFocus);
+    } catch(e){}
   }
   function barEnter(){
     if(!pVideo()) return false;
@@ -2113,7 +2127,10 @@
   function chipCycle(i){
     var v = pVideo(); if(!v) return;
     try {
-      if(i === 2){
+      if(i === 3){
+        var fo = Object.keys(FITS), fn = fo[(fo.indexOf(pfitPref()) + 1) % fo.length];
+        LS.setItem('v2fit', fn); applyFit();
+      } else if(i === 2){
         var speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
         var n = speeds[(speeds.indexOf(pspeedPref()) + 1) % speeds.length];
         LS.setItem('v2speed', String(n)); v.playbackRate = n;
@@ -2289,10 +2306,10 @@
     var isHls = /\/m\.m3u8\?|\/dl\/d\d+\/index\.m3u8$/.test(u);   /* sajo-sniff: a stream list caught from the site's player plays through hls.js */
     p.innerHTML = '<video' + (isHls ? '' : ' src="' + esc(u) + '"') + ' autoplay playsinline></video>' +
       '<div class="pbar"><button id="pdl">⬇ تحميل الحلقة</button><button id="pqual">⚙ الجودة</button>' +
-      '<button id="psub">💬 الترجمة</button><button id="pspeed">⏩ السرعة</button>' +
+      '<button id="psub">💬 الترجمة</button><button id="pspeed">⏩ السرعة</button><button id="pfit">🖼 الصورة</button>' +
       '<button id="psite">↗ مشغل الموقع</button><button id="pclose">✕ قفل</button></div>' +
       '<div class="osd"><div class="otop"></div><div class="omid"></div><div class="obot">' +
-      '<div class="ochips"><button class="ochip"></button><button class="ochip"></button><button class="ochip"></button></div>' +
+      '<div class="ochips"><button class="ochip"></button><button class="ochip"></button><button class="ochip"></button><button class="ochip"></button></div>' +
       '<div class="omsg"></div>' +
       '<div class="obar"><i></i><b></b><u></u></div><div class="otime"><span class="ocur">0:00</span><span class="odur">--:--</span></div></div></div>';
     document.body.appendChild(p);
@@ -2300,7 +2317,7 @@
     p.__w = watchUrl;   /* sajo-pchoose: the site's own page, for «مشغل الموقع» from inside the player */
     try { p.querySelector('#psite').addEventListener('click', function(){ toSitePlayer(); }); } catch(e){}
     /* sajo-bar: the bar's own buttons step to the next value, no separate panel */
-    ['#pqual', '#psub', '#pspeed'].forEach(function(sel, i){
+    ['#pqual', '#psub', '#pspeed', '#pfit'].forEach(function(sel, i){
       try { p.querySelector(sel).addEventListener('click', function(){ chipCycle(i); }); } catch(e){}
     });
     p.querySelectorAll('.ochip').forEach(function(c, i){
@@ -2314,6 +2331,7 @@
       var v = p.querySelector('video'); if(!v) return;
       var ctx = PLAYCTX || { k:normKey(watchUrl), p:'', t:title }, lastSave = 0, resumed = false;
       v.playbackRate = pspeedPref();   /* sajo-pmenu */
+      applyFit();   /* sajo-fit */
       addSideSubs(p, v);
       v.addEventListener('loadedmetadata', function(){ pmenuLabels(); applySubPref(); });
       v.addEventListener('playing', function once(){
@@ -2405,11 +2423,116 @@
         }
       }, 10000);   /* sajo-fast: no picture in 10 s: the site's own player takes over */
     })();
+    pWatch(p, u, isHls);   /* sajo-pwatch */
     if(isHls){ hlsAttach(p.querySelector('video'), u); }
     var dlb0 = p.querySelector('#pdl');
     if(/^https:\/\/appassets\.androidplatform\.net\/dl\//.test(u)) dlb0.style.display = 'none';   /* already downloaded */
     dlb0.addEventListener('click', function(){ dlGot(u, watchUrl, (PLAYCTX && PLAYCTX.t) || title || 'حلقة', this); });
     return true;
+  }
+  /* sajo-pwatch: once the film plays, three things keep it going.
+     1. While it waits for the network the bar says so, instead of a frozen picture with nothing on it.
+     2. If it waits 20 s, or the file breaks off in the middle, it is asked again from the same second (3 times,
+        then the error says so plainly and Back leaves).
+     3. At the end of an episode the next one starts by itself after 10 s: OK starts it now, Back stays. */
+  var NEXTUP = null;
+  function nextCancel(why){
+    if(!NEXTUP) return false;
+    clearInterval(NEXTUP.tick); NEXTUP = null;
+    log('next cancel ' + (why || ''));
+    if(why === 'back') osdShow('اتلغت الحلقة الجاية');
+    return true;
+  }
+  function nextGo(){
+    var n = NEXTUP; if(!n) return false;
+    clearInterval(n.tick); NEXTUP = null;
+    var c = n.ctx, e = c.list[c.idx + 1];
+    log('next play ' + e.w);
+    closePlayer();
+    PLAYCTX = { k:normKey(e.w), p:c.p, t:c.base + (e.l ? ' ' + e.l : ''), base:c.base, list:c.list, idx:c.idx + 1 };
+    playOrFallback(e.w, c.base + (e.l ? ' · ' + e.l : ''));
+    return true;
+  }
+  function nextStart(ctx){
+    var e = ctx.list[ctx.idx + 1], left = 10;
+    nextCancel();
+    NEXTUP = { ctx:ctx, tick:0 };
+    function line(){ return 'الحلقة الجاية' + (e.l ? ' (' + e.l + ')' : '') + ' هتشتغل بعد ' + arNum(left) + ' ثواني · OK دلوقتي · رجوع للإلغاء'; }
+    osdShow(line());
+    log('next in 10 ' + e.w);
+    NEXTUP.tick = setInterval(function(){
+      left--;
+      if(left <= 0){ nextGo(); return; }
+      osdShow(line());
+    }, 1000);
+  }
+  window.__sajoNext = function(){ return NEXTUP ? 'counting' : 'none'; };
+  function pWatch(p, u, isHls){
+    var v = p.querySelector('video'); if(!v) return;
+    var started = false, waitAt = 0, tries = 0, lastTry = 0, wtick = 0, broken = false;
+    p.__wt = 0;
+    v.addEventListener('playing', function(){
+      started = true;
+      if(waitAt){ log('pwatch played after ' + Math.round((Date.now() - waitAt) / 1000) + 's'); waitAt = 0; osdShow(''); }
+    });
+    v.addEventListener('waiting', function(){
+      if(!started || waitAt) return;
+      waitAt = Date.now();
+      setTimeout(function(){ if(waitAt && PL === p) osdShow('بيحمّل… النت بطيء شوية'); }, 800);
+    });
+    v.addEventListener('seeking', function(){ nextCancel('seek'); });
+    function again(why){
+      if(PL !== p || broken) return;
+      var now = Date.now();
+      if(now - lastTry < 15000) return;
+      lastTry = now;
+      tries++;
+      var t = v.currentTime || 0;
+      if(tries > 3){
+        broken = true; waitAt = 0;
+        log('pwatch gave up ' + why);
+        osdShow('الفيلم وقف من السيرفر ومرجعش. دوس رجوع وجرّب تاني بعد شوية، أو ↓ مرتين لمشغل الموقع');
+        return;
+      }
+      log('pwatch again ' + tries + ' ' + why + ' t=' + Math.round(t));
+      osdShow('الاتصال وقف، بنرجّع الفيلم من ' + clockH(t) + '…');
+      if(isHls && v.__hls){
+        try { v.__hls.stopLoad(); v.__hls.startLoad(t); } catch(e){}
+        try { var pr0 = v.play(); if(pr0 && pr0.catch) pr0.catch(function(){}); } catch(e){}
+        return;
+      }
+      var src = v.currentSrc || v.src;
+      if(!src) return;
+      v.__again = 1;
+      try {
+        v.src = src;
+        v.addEventListener('loadedmetadata', function once(){
+          v.removeEventListener('loadedmetadata', once);
+          try { if(t > 1) v.currentTime = t; } catch(e){}
+          v.playbackRate = pspeedPref();
+          var pr = v.play(); if(pr && pr.catch) pr.catch(function(){});
+          setTimeout(function(){ v.__again = 0; }, 3000);
+        });
+      } catch(e){ log('pwatch ERR ' + e); }
+    }
+    p.__again = again;
+    wtick = setInterval(function(){
+      if(PL !== p){ clearInterval(wtick); return; }
+      if(SELFTEST && (++p.__wt % 5) === 0) log('PWT t=' + Math.round(v.currentTime || 0) + ' paused=' + v.paused + ' wait=' + (waitAt ? Math.round((Date.now() - waitAt) / 1000) : 0) + ' tries=' + tries + ' fit=' + (v.style.objectFit || '-'));
+      if(!started || v.paused || v.ended) { if(v.paused) waitAt = 0; return; }
+      if(waitAt){
+        var w = Date.now() - waitAt;
+        if(w > 20000){ waitAt = Date.now(); again('waiting'); }
+        else if(w > 3000) osdShow('بيحمّل… النت بطيء شوية');
+      }
+    }, 2000);
+    v.addEventListener('error', function(){ if(started && !(PL && PL.__qRevert)) again('error'); });
+    v.addEventListener('ended', function(){
+      var c = PLAYCTX;
+      log('pwatch ended idx=' + (c && c.list ? c.idx + '/' + c.list.length : '-'));
+      if(c && c.list && c.idx >= 0 && c.idx + 1 < c.list.length) nextStart(c);
+      else osdShow('خلص · دوس رجوع للخروج');
+    });
   }
   /* sajo-osd: our player's own control bar. Any key shows it; it hides by itself after 4 s while the film plays
      and stays while it is paused. */
@@ -2452,16 +2575,28 @@
     try { if(osdNative()) Android.osd(null, 0, 0, 0, false, null, 0); } catch(e){}
     if(PL){ var o = PL.querySelector('.osd'); if(o){ o.classList.remove('on'); clearTimeout(o.__t); } }
   }
+  /* sajo-end: the title line says at what time the film ends, at the speed it plays */
+  function endAt(st){
+    if(!st.d || st.d - st.t < 30) return '';
+    var v = pVideo(), r = (v && v.playbackRate > 0) ? v.playbackRate : 1;
+    var e = new Date(Date.now() + (st.d - st.t) / r * 1000), h = e.getHours(), m = e.getMinutes();
+    return arNum((h % 12 || 12) + ':' + ('0' + m).slice(-2)) + (h < 12 ? ' ص' : ' م');
+  }
+  function osdTitleLine(st){
+    var t = String((PL && PL.__osdTitle) || ''), e = endAt(st);
+    return e ? t + '   ·   بيخلص ' + e : t;
+  }
   function osdShow(msg){
     if(!PL || !PL.classList.contains('full')) return false;
     var o = PL.querySelector('.osd'), v = PL.querySelector('video');
     if(!o || !v) return false;
     if(osdNative()){
       var st = osdState(PL);
-      try { Android.osd(String(PL.__osdTitle || ''), st.t, st.d, st.b, st.paused, msg === undefined ? null : msg, 1); } catch(e){ log('osd ERR ' + e); }
+      try { Android.osd(osdTitleLine(st), st.t, st.d, st.b, st.paused, msg === undefined ? null : msg, 1); } catch(e){ log('osd ERR ' + e); }
       return true;
     }
     if(msg !== null && msg !== undefined) o.querySelector('.omsg').textContent = msg;
+    o.querySelector('.otop').textContent = osdTitleLine(osdState(PL));
     if(PL.__osdDraw) PL.__osdDraw();
     o.classList.add('on');
     clearTimeout(o.__t);
@@ -2482,6 +2617,7 @@
       var v = window.__sajoYtVideo();
       if(v){
         var ours = PL && v === PL.querySelector('video');
+        if(op === 'toggle' && ours && NEXTUP){ nextGo(); return 'next'; }   /* sajo-next */
         if(op === 'toggle'){
           if(v.paused){ v.play(); } else { v.pause(); }
           if(ours) osdShow(v.paused ? 'إيقاف مؤقت' : 'تشغيل');
@@ -2535,6 +2671,8 @@
           try { log('hls ' + d.type + ' ' + d.details + (d.fatal ? ' fatal' : '')); } catch(x){}
           if(!d.fatal) return;
           if(d.type === Hls.ErrorTypes.MEDIA_ERROR && !v.__hlsRec){ v.__hlsRec = 1; try { h.recoverMediaError(); } catch(x){} return; }
+          /* sajo-pwatch: in the middle of the film a network break is asked again from the same second, not the end of it */
+          if(d.type === Hls.ErrorTypes.NETWORK_ERROR && v.currentTime > 1 && PL && PL.__again && v === PL.querySelector('video')){ PL.__again('hls ' + d.details); return; }
           try { h.destroy(); } catch(x){}
           v.__hls = null;
           try { v.dispatchEvent(new Event('error')); } catch(x){}
@@ -2562,6 +2700,7 @@
   }
   function closePlayer(){
     pmenuClose();   /* sajo-pmenu */
+    if(NEXTUP){ clearInterval(NEXTUP.tick); NEXTUP = null; }   /* sajo-next */
     try { if(window.Android && Android.ytKeep) Android.ytKeep(0); } catch(e){}
     if(!PL) return;
     try { if(PL.__save) PL.__save(); } catch(e){}
@@ -3083,7 +3222,10 @@
       function epClick(b){
         b.addEventListener('click', function(){
           var lbl = b.dataset.l || '';
-          PLAYCTX = { k:normKey(b.dataset.w), p:poster, t:t + (lbl ? ' ' + lbl : '') };
+          /* sajo-next: the player knows the episodes after this one, so the next one starts by itself at the end */
+          var all = [].slice.call(sheet.querySelectorAll('#eps .epbtn')).map(function(x){ return { w:x.dataset.w, l:x.dataset.l || '' }; });
+          var at = all.map(function(x){ return x.w; }).indexOf(b.dataset.w);
+          PLAYCTX = { k:normKey(b.dataset.w), p:poster, t:t + (lbl ? ' ' + lbl : ''), base:t, list:all, idx:at };
           playOrFallback(b.dataset.w, t + (lbl ? ' · ' + lbl : ''));
         });
       }
@@ -4138,7 +4280,7 @@
     if(PL && PL.classList.contains('full') && barFocus >= 0){   /* sajo-bar: the bar chips have the remote */
       e.preventDefault();
       if(k === 'Escape' || code === 4 || code === 27 || k === 'ArrowDown' || code === 20){ barLeave(); return; }
-      if(k === 'ArrowLeft' || code === 21){ barFocus = Math.min(2, barFocus + 1); pmenuLabels(); osdShow(null); return; }
+      if(k === 'ArrowLeft' || code === 21){ barFocus = Math.min(window.Android && Android.osdChips4 || !osdNative() ? 3 : 2, barFocus + 1); pmenuLabels(); osdShow(null); return; }
       if(k === 'ArrowRight' || code === 22){ barFocus = Math.max(0, barFocus - 1); pmenuLabels(); osdShow(null); return; }
       if(k === 'Enter' || code === 13 || code === 23){ chipCycle(barFocus); return; }
       osdShow(null);
@@ -4216,6 +4358,7 @@
   /* sajo-back: زر الرجوع جوه التطبيق ما يخرجش منه - يقفل اللي مفتوح الأول */
   window.__sajoBack = function(){
     try {
+      if(nextCancel('back')) return 1;   /* sajo-next: Back stays on this episode */
       if(barLeave()) return 1;   /* sajo-bar */
       if(pmenuClose()) return 1;   /* sajo-pmenu */
       if(cwAskClose()){ buildHome(); return 1; }   /* sajo-cwdel */
