@@ -34,13 +34,14 @@ step next
 A shell setprop debug.shashti.tv 1; A logcat -c
 S(){ A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-$CHUNK-$1.png >/dev/null; }
 K(){ echo "KEY $*"; A shell input keyevent "$@"; sleep 3; }
+st "http://10.0.2.2:8000/long.mp4?chip"; sleep 14
+K 19; K 21; K 21; K 21; S 3chip; K 23; sleep 2; S 4fill; K 23; K 23; K 20
 st "http://10.0.2.2:8000/long.mp4#sajonext"; sleep 28; S 1count
 sleep 14; S 2ep2
-K 19; K 21; K 21; K 21; S 3chip; K 23; sleep 2; S 4fill; K 23; K 23; K 20
 step drop
 st "http://10.0.2.2:8000/drop.mp4"; sleep 50; S 5drop; sleep 30; S 6drop
 step slow
-st "http://10.0.2.2:8000/slow.mp4"; sleep 40; S 7slow; sleep 30; S 8slow
+st "http://10.0.2.2:8000/slow.mp4"; sleep 25; S 7slow; sleep 20; S 8slow
 timeout 60 "$ADB" logcat -d -s SajoV2:I sajo-play:I | grep -E "next|NEXT|pwatch|PWT|chip|PKEY|player|playtest|hls" | grep -v "sajo-play: req" | cut -c1-260 | sed 's/^/RES: /' | tee -a $R
 timeout 60 "$ADB" logcat -d -s AndroidRuntime:E ActivityManager:I | grep -iE "shashti|FATAL" | cut -c1-260 | sed 's/^/LOG: /' | tee -a $R
 A logcat -d -b crash | tail -30 | sed 's/^/CRASH: /' | tee -a $R

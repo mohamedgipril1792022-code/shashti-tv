@@ -2470,15 +2470,24 @@
   function pWatch(p, u, isHls){
     var v = p.querySelector('video'); if(!v) return;
     var started = false, waitAt = 0, tries = 0, lastTry = 0, wtick = 0, broken = false;
+    var shown = '', clearAt = 0, stalls = [], hintAt = 0;
     p.__wt = 0;
+    function line(m){ shown = m; clearAt = 0; osdShow(m); }
     v.addEventListener('playing', function(){
       started = true;
-      if(waitAt){ log('pwatch played after ' + Math.round((Date.now() - waitAt) / 1000) + 's'); waitAt = 0; osdShow(''); }
+      if(waitAt){ waitAt = 0; if(shown) clearAt = Date.now() + 3000; }   /* the line stays a moment, so a film that stops and goes does not blink */
     });
     v.addEventListener('waiting', function(){
       if(!started || waitAt) return;
-      waitAt = Date.now();
-      setTimeout(function(){ if(waitAt && PL === p) osdShow('بيحمّل… النت بطيء شوية'); }, 800);
+      var now = Date.now();
+      waitAt = now; clearAt = 0;
+      stalls.push(now); stalls = stalls.filter(function(x){ return now - x < 30000; });
+      setTimeout(function(){
+        if(!waitAt || PL !== p || broken) return;
+        /* it keeps stopping: the line says what helps */
+        if(stalls.length >= 4 && now - hintAt > 60000){ hintAt = now; log('pwatch slow hint stalls=' + stalls.length); line('النت بطيء والفيلم بيقف كتير · ممكن تختار جودة أقل من ↑ ⚙'); return; }
+        if(!shown) line('بيحمّل… النت بطيء شوية');
+      }, 800);
     });
     v.addEventListener('seeking', function(){ nextCancel('seek'); });
     function again(why){
@@ -2491,11 +2500,11 @@
       if(tries > 3){
         broken = true; waitAt = 0;
         log('pwatch gave up ' + why);
-        osdShow('الفيلم وقف من السيرفر ومرجعش. دوس رجوع وجرّب تاني بعد شوية، أو ↓ مرتين لمشغل الموقع');
+        shown = ''; osdShow('الفيلم وقف من السيرفر ومرجعش. دوس رجوع وجرّب تاني بعد شوية، أو ↓ مرتين لمشغل الموقع');
         return;
       }
       log('pwatch again ' + tries + ' ' + why + ' t=' + Math.round(t));
-      osdShow('الاتصال وقف، بنرجّع الفيلم من ' + clockH(t) + '…');
+      line('الاتصال وقف، بنرجّع الفيلم من ' + clockH(t) + '…');
       if(isHls && v.__hls){
         try { v.__hls.stopLoad(); v.__hls.startLoad(t); } catch(e){}
         try { var pr0 = v.play(); if(pr0 && pr0.catch) pr0.catch(function(){}); } catch(e){}
@@ -2516,6 +2525,13 @@
       } catch(e){ log('pwatch ERR ' + e); }
     }
     p.__again = again;
+    var stick = setInterval(function(){   /* the waiting line: kept on screen while it waits, taken off when it plays again */
+      if(PL !== p){ clearInterval(stick); return; }
+      if(!shown || broken) return;
+      if(v.paused && !waitAt){ shown = ''; return; }
+      if(clearAt && Date.now() > clearAt && !waitAt){ shown = ''; clearAt = 0; osdShow(''); return; }
+      osdShow(shown);
+    }, 1000);
     wtick = setInterval(function(){
       if(PL !== p){ clearInterval(wtick); return; }
       if(SELFTEST && (++p.__wt % 5) === 0) log('PWT t=' + Math.round(v.currentTime || 0) + ' paused=' + v.paused + ' wait=' + (waitAt ? Math.round((Date.now() - waitAt) / 1000) : 0) + ' tries=' + tries + ' fit=' + (v.style.objectFit || '-'));
@@ -2523,7 +2539,6 @@
       if(waitAt){
         var w = Date.now() - waitAt;
         if(w > 20000){ waitAt = Date.now(); again('waiting'); }
-        else if(w > 3000) osdShow('بيحمّل… النت بطيء شوية');
       }
     }, 2000);
     v.addEventListener('error', function(){ if(started && !(PL && PL.__qRevert)) again('error'); });
