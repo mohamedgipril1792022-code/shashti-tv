@@ -36,6 +36,7 @@ S(){ A shell screencap -p /sdcard/k.png; A pull /sdcard/k.png $O/res-$CHUNK-$1.p
 K(){ echo "KEY $*"; A shell input keyevent "$@"; sleep 3; }
 st "http://10.0.2.2:8000/long.mp4?chip"; sleep 14
 K 19; K 21; K 21; K 21; S 3chip; K 23; sleep 2; S 4fill; K 23; K 23; K 20
+if [ -f diag/chip-only ]; then sleep 8; timeout 60 "$ADB" logcat -d -s SajoV2:I | grep -E "chip|PWT" | cut -c1-260 | sed 's/^/RES: /' | tee -a $R; kill $MOCK; exit 0; fi
 st "http://10.0.2.2:8000/long.mp4#sajonext"; sleep 28; S 1count
 sleep 14; S 2ep2
 step drop

@@ -2091,7 +2091,11 @@
      to fill it, «مشدودة» stretches it */
   var FITS = { contain:{ l:'كاملة' }, cover:{ l:'ملء الشاشة' }, fill:{ l:'مشدودة' } };
   function pfitPref(){ var f = LS.getItem('v2fit') || 'contain'; return FITS[f] ? f : 'contain'; }
-  function applyFit(){ var v = pVideo(); if(v) v.style.objectFit = pfitPref(); }
+  function applyFit(){
+    var f = pfitPref(), v = pVideo();
+    window.__sajoOF = f;   /* the app's own full-screen fit (FIT_JS) reads this, and it sets the size with !important */
+    if(v) v.style.setProperty('object-fit', f, 'important');
+  }
   function pmenuLabels(){
     if(!PL) return;
     var lb = chipLabels();
@@ -2534,7 +2538,7 @@
     }, 1000);
     wtick = setInterval(function(){
       if(PL !== p){ clearInterval(wtick); return; }
-      if(SELFTEST && (++p.__wt % 5) === 0) log('PWT t=' + Math.round(v.currentTime || 0) + ' paused=' + v.paused + ' wait=' + (waitAt ? Math.round((Date.now() - waitAt) / 1000) : 0) + ' tries=' + tries + ' fit=' + (v.style.objectFit || '-'));
+      if(SELFTEST && (++p.__wt % 5) === 0) log('PWT t=' + Math.round(v.currentTime || 0) + ' paused=' + v.paused + ' wait=' + (waitAt ? Math.round((Date.now() - waitAt) / 1000) : 0) + ' tries=' + tries + ' fit=' + (v.style.getPropertyValue('object-fit') || '-') + '/' + getComputedStyle(v).objectFit);
       if(!started || v.paused || v.ended) { if(v.paused) waitAt = 0; return; }
       if(waitAt){
         var w = Date.now() - waitAt;
