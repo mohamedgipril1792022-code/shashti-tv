@@ -1737,6 +1737,11 @@ public class MainActivity extends Activity {
     /* sajo-bar: quality / subtitles / speed chips inside the player's own bar */
     private final android.widget.TextView[] osdChips = new android.widget.TextView[3];
     private int osdChipFocus = -1;
+    /* sajo-find2: a page read for the launcher goes back to it through the same callback as fetchPage */
+    private void deliverPage(String id, String html) {
+        final String js = "window.__pageCb&&window.__pageCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(html == null ? "" : html) + ")";
+        runOnUiThread(() -> { if (pageUrl == null) web.evaluateJavascript(js, null); });
+    }
     private OsdBar osdBar;
     private View osdPause;
     private final Runnable osdHide = () -> { if (osdView != null) { osdView.setVisibility(View.GONE); if (osdMsg != null) osdMsg.setText(""); } };
@@ -5146,6 +5151,72 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void importWatch(final String json) { if (json != null) new Thread(() -> mergeWatch(json)).start(); }
         /** launcher only: downloads a page (no CORS here) and hands the HTML to window.__pageCb(id, html) */
+        @JavascriptInterface
+        /** sajo-find2: a site behind a browser check (Cloudflare's «Just a moment…», Shahid4u) answers plain requests
+            with the check page. This reads it in a hidden page instead, as a browser, with the cookies the main page
+            already earned there, waits until the check has let it through, and hands the page's HTML back. */
+        public void fetchRendered(final String url, final String id) {
+            if (pageUrl != null || url == null || id == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
+            runOnUiThread(() -> {
+                final WebView w;
+                try {
+                    w = new WebView(MainActivity.this);
+                    w.setLayoutParams(new FrameLayout.LayoutParams(2, 2));
+                    w.setAlpha(0f);
+                    root.addView(w, 0);
+                } catch (Throwable t) { deliverPage(id, ""); return; }
+                final String host = Uri.parse(url).getHost();
+                final boolean[] over = {false};
+                final long t0 = SystemClock.uptimeMillis();
+                try {
+                    WebSettings ws = w.getSettings();
+                    ws.setJavaScriptEnabled(true);
+                    ws.setDomStorageEnabled(true);
+                    ws.setMediaPlaybackRequiresUserGesture(true);
+                    ws.setSupportMultipleWindows(false);
+                    ws.setUserAgentString(web.getSettings().getUserAgentString());
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+                } catch (Throwable ignored) { }
+                w.setWebViewClient(new WebViewClient() {
+                    @Override public boolean onRenderProcessGone(WebView gv, android.webkit.RenderProcessGoneDetail gd) { return true; }   /* sajo-gone */
+                    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                        String h = r.getUrl().getHost();   /* the check may move it on its own site; nothing else */
+                        return h == null || host == null || !(h.equals(host) || h.endsWith("." + host) || host.endsWith("." + h));
+                    }
+                    @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                        try { if (adblock != null && !r.isForMainFrame() && adblock.match(r.getUrl().toString(), host, typeOf(r)) != null) return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream(new byte[0])); } catch (Throwable ignored) { }
+                        return null;
+                    }
+                });
+                final Runnable[] poll = new Runnable[1];
+                poll[0] = () -> {
+                    if (over[0]) return;
+                    w.evaluateJavascript("(function(){try{var t=document.title||'',h=document.documentElement.outerHTML||'';"
+                            + "var chk=/just a moment|attention required|checking your browser|لحظة من فضلك|cf-browser-verification|challenge-platform/i.test(t+' '+h.slice(0,4000));"
+                            + "return JSON.stringify({c:chk,r:document.readyState,h:h})}catch(e){return ''}})()", val -> {
+                        if (over[0]) return;
+                        String html = ""; boolean chk = true; String rs = "";
+                        try {
+                            Object o = new org.json.JSONTokener(val == null ? "\"\"" : val).nextValue();
+                            if (o instanceof String && !((String) o).isEmpty()) {
+                                org.json.JSONObject j = new org.json.JSONObject((String) o);
+                                html = j.optString("h", ""); chk = j.optBoolean("c", true); rs = j.optString("r", "");
+                            }
+                        } catch (Throwable ignored) { }
+                        long el = SystemClock.uptimeMillis() - t0;
+                        boolean ready = !chk && "complete".equals(rs) && html.length() > 1500;
+                        if (ready || el > 25000) {
+                            over[0] = true;
+                            android.util.Log.i("sajo-find", "fetchRendered " + (ready ? "ok" : "gave up") + " " + el + "ms bytes=" + html.length() + " " + url);
+                            deliverPage(id, ready ? html : "");
+                            w.postDelayed(() -> { try { root.removeView(w); w.destroy(); } catch (Throwable ignored) { } }, 300);
+                        } else w.postDelayed(poll[0], 1200);
+                    });
+                };
+                try { w.loadUrl(url); } catch (Throwable t) { over[0] = true; deliverPage(id, ""); return; }
+                w.postDelayed(poll[0], 1500);
+            });
+        }
         @JavascriptInterface
         public void fetchPage(final String url, final String id) {
             if (pageUrl != null || url == null || id == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;

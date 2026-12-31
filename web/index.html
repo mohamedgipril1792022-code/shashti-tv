@@ -1844,6 +1844,12 @@
         openItem({ u:epb + 'ep-12/', t:'مسلسل تجربة', p:'', eps:eps });
       }, 2500); }   /* the walk checks the episodes grid and «كل الحلقات» */
       if(/#sajoepsrun$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ epsRun(pt.replace(/#sajoepsrun$/, '')); }, 2500); }
+      if(/#sajofind$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1;   /* the walk: Shahid4u's row in the search results */
+        var fb = pt.replace(/#sajofind$/, ''), real = /shiid4u/.test(fb), fq = real ? 'الفرنساوي' : 'اختبار';
+        if(!real){ var fov = jget('v2urls', {}); fov['شاهد فور يو'] = { u:fb }; jset('v2urls', fov); }
+        setTimeout(function(){ searchHome(fq); setTimeout(function(){ if(FINDNOW) FINDNOW(); }, 500); }, 2500);
+        setTimeout(function(){ rows.forEach(function(r){ try { var h = r.el.querySelector('h2'); Android.v2log('FIND row ' + (h ? h.textContent : '-') + ' cards=' + r.el.querySelectorAll('.card').length + ' first=' + ((r.el.querySelector('.card .cap') || {}).textContent || '-')); } catch(e){} }); Android.v2log('FIND done'); }, 55000);
+      }
       if(/#sajobatch$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; setTimeout(function(){ batchRun(pt.replace(/#sajobatch$/, '')); }, 2500); }
       if(/#sajorow$/.test(pt)){ window.__sajoPtDone = 1; var rrw = addRow('اختبار التبويب'); try { loadRow(rrw, pt.replace(/#sajorow$/, '')); } catch(e){ log('rowtest ERR ' + e); } }   /* the walk scrolls a whole section */
       if(/#sajodlstop$/.test(pt) && !window.__sajoPtDone){ window.__sajoPtDone = 1; var dsw = pt.replace(/#sajodlstop$/, ''); setTimeout(function(){ dlGot(dsw, 'http://10.0.2.2:8000/', 'تجربة وقف'); setTimeout(function(){ buildHome(); }, 3000); }, 2500); }
@@ -3559,11 +3565,30 @@
     return '';
   }
   function sameBrand2(a, b){ a = a.replace(/^www\./, ''); return a === b || sameBrand(a, b); }
+  /* sajo-find2: a site behind a browser check answers a plain read with the check page (or nothing).
+     Then it is read again in a hidden page, as a browser, which waits until the check lets it through. */
+  function isCheckPage(h){ return !h || /just a moment|attention required|checking your browser|cf-browser-verification|challenge-platform/i.test(String(h).slice(0, 6000)); }
+  function rendered(url){
+    return new Promise(function(res){
+      if(!(window.Android && Android.fetchRendered)){ res(''); return; }
+      var id = 'r' + Math.random().toString(36).slice(2), done = false;
+      cbs[id] = function(h){ if(!done){ done = true; res(h); } };
+      setTimeout(function(){ if(!done){ done = true; delete cbs[id]; log('rendered timeout ' + url); res(''); } }, 32000);
+      try { Android.fetchRendered(url, id); } catch(e){ if(!done){ done = true; delete cbs[id]; res(''); } }
+    });
+  }
+  function readPage(url){
+    return raw(url).then(function(h){
+      if(h && !isCheckPage(h)) return h;
+      log('find check page, reading as a browser ' + url);
+      return rendered(url).then(function(h2){ return (h2 && !isCheckPage(h2)) ? h2 : ''; });
+    });
+  }
   function findUrl(site, q){
     var k = encodeURIComponent(q), o = originOf(site.u), known = !site.own && FIND[site.t], sv = jget('v2find', {});
     if(known) return Promise.resolve(o + known + k);
     if(sv[o]) return Promise.resolve(sv[o] + k);
-    return raw(site.u).then(function(html){
+    return readPage(site.u).then(function(html){   /* sajo-find2 */
       var f = findForm(html, site.u);
       if(f){ sv = jget('v2find', {}); sv[o] = f; jset('v2find', sv); }
       log('find form ' + o + ' -> ' + (f || 'none'));
@@ -3620,7 +3645,7 @@
     if(!site){ done(null); return; }
     if(FCACHE[ck]){ done(FCACHE[ck]); return; }
     findUrl(site, q).then(function(u){
-      return raw(u).then(function(html){
+      return readPage(u).then(function(html){   /* sajo-find2 */
         var items = html ? parseAny(html, u, q) : null;
         if(items && items.length) FCACHE[ck] = items;
         log('find ' + name + ' q=' + q + ' ' + (html ? 'n=' + items.length : 'no answer'));
